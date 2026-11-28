@@ -96,3 +96,4 @@
 95-ax211-wifi-powersave.sh
 96-clock-resync.sh
 97-fingerprint-panel.sh
+98-fingerprint-management.sh
