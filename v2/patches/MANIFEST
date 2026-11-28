@@ -92,3 +92,4 @@
 91-zram-swappiness.sh
 92-battery-20-warning.sh
 93-battery-persistent-warnings.sh
+94-lpmd-meteor-lake.sh
