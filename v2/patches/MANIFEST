@@ -79,3 +79,4 @@
 78-setup-windows-key-icon.sh
 79-etc-placement-step.sh
 80-oomd-enable.sh
+81-hwp-dynamic-boost.sh
