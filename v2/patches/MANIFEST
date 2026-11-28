@@ -81,3 +81,4 @@
 80-oomd-enable.sh
 81-hwp-dynamic-boost.sh
 82-hardware-menu-labels.sh
+83-qml-defer-unplaced.sh
