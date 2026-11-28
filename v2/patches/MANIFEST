@@ -97,3 +97,4 @@
 96-clock-resync.sh
 97-fingerprint-panel.sh
 98-fingerprint-management.sh
+99-once-bin-aur.sh
