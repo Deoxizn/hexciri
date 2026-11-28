@@ -87,3 +87,4 @@
 86-browser-memory-saver.sh
 87-wifi-scanner-defer.sh
 88-agents-panel-stall-fix.sh
+89-luks-drive-unlock-card.sh
