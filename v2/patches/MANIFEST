@@ -95,3 +95,4 @@
 94-lpmd-meteor-lake.sh
 95-ax211-wifi-powersave.sh
 96-clock-resync.sh
+97-fingerprint-panel.sh
