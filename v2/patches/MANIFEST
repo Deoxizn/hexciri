@@ -98,3 +98,4 @@
 97-fingerprint-panel.sh
 98-fingerprint-management.sh
 99-once-bin-aur.sh
+100-lib32-nvidia-580xx-utils.sh
