@@ -84,3 +84,4 @@
 83-qml-defer-unplaced.sh
 84-theme-bg-generate.sh
 85-lock-layout-label.sh
+86-browser-memory-saver.sh
