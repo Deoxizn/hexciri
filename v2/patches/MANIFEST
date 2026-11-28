@@ -90,3 +90,4 @@
 89-luks-drive-unlock-card.sh
 90-lpmd-arrow-wildcat.sh
 91-zram-swappiness.sh
+92-battery-20-warning.sh
