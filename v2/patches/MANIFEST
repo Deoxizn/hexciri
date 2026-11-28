@@ -88,3 +88,4 @@
 87-wifi-scanner-defer.sh
 88-agents-panel-stall-fix.sh
 89-luks-drive-unlock-card.sh
+90-lpmd-arrow-wildcat.sh
