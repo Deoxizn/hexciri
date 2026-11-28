@@ -89,3 +89,4 @@
 88-agents-panel-stall-fix.sh
 89-luks-drive-unlock-card.sh
 90-lpmd-arrow-wildcat.sh
+91-zram-swappiness.sh
