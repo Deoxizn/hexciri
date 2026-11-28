@@ -99,3 +99,4 @@
 98-fingerprint-management.sh
 99-once-bin-aur.sh
 100-lib32-nvidia-580xx-utils.sh
+101-plain-repack.sh
