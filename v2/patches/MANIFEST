@@ -94,3 +94,4 @@
 93-battery-persistent-warnings.sh
 94-lpmd-meteor-lake.sh
 95-ax211-wifi-powersave.sh
+96-clock-resync.sh
