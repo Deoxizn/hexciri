@@ -2,6 +2,14 @@
 # Hexciri fork patch 86: enable browser Memory Saver policy on <=8 GiB machines
 # (upstream PR #20421, dhh).
 #
+# REVISED 2026-11-28: section 3 now anchors on the placement section's
+# final unset LINE by shape, not exact text. The original anchored on
+# the exact pre-81 unset line; patch 81 inserts _HWP_CHANGED into
+# that line, so the original died with "placement-step unset line
+# occurs 0 times" on the first 81-102 update, on every machine.
+# Nothing else changed: sections 1-2 and the policy block are
+# byte-identical to the original.
+#
 # What it does, per file (upstream, verbatim except the renames noted below):
 #   * default/chromium/policies/hexciri-low-memory.json (new): Chromium
 #     managed policy enforcing Memory Saver in Balanced mode
@@ -228,6 +236,14 @@ rm -f "$_PY_OUT"
 # switch. Patch 80's pattern: python edit of v2/install.sh, inserted
 # before the placement section's final unset, so it runs in full mode
 # AND in --re-apply (patch-only hexciri update) mode.
+# Anchor: that final unset LINE by shape (starts with "unset _SYSROOT",
+# contains _OOMD_RESTART), not by exact text. Patch 81 inserts
+# _HWP_CHANGED into the line and later patches append more flags the
+# same way, so an exact-text anchor breaks as soon as any of them runs.
+# If the section is genuinely absent this still dies naming patch 79:
+# in a normal apply.sh run 79 always precedes 86, so an absent section
+# means something is wrong upstream of this patch, and embedding a
+# copy of 79's whole section here would only mask it.
 step "Adding low-memory policy application to the placement step"
 _PY_OUT="$(mktemp)"
 python3 - "$HEXCIRI_REPO_ROOT" >"$_PY_OUT" 2>&1 <<'PY' || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; die "patch 86 install.sh edit failed"; }
@@ -237,8 +253,17 @@ repo = sys.argv[1]
 installer = repo + "/v2/install.sh"
 
 MARKER = "# Patch 86: browser Memory Saver on <=8 GiB machines (upstream PR #20421"
-ANCHOR = "unset _SYSROOT _PROC_SYS _SYSTEMD_CHANGED _LOGIND_CHANGED _OOMD_CHANGED _JOURNALD_CHANGED _SYSCTL_CHANGED _THP_CHANGED _POWER_CHANGED _USER_CHANGED _OOMD_RESTART\n"
 PLACEMENT_MARKER = "# --- Place staged system configs (patches 38, 39, 48, 55, 62, 63, 64, 65) ---"
+
+
+def _unset_lines(text):
+    # The placement section's final unset line, by shape: the one line
+    # starting with "unset _SYSROOT" whose flag list ends with
+    # _OOMD_RESTART. Its exact text changes as patches extend the
+    # placement step (81 inserts _HWP_CHANGED, 91 appends _LOWMEM_*
+    # flags), so only the shape is stable.
+    return [ln for ln in text.splitlines()
+            if ln.startswith("unset _SYSROOT") and "_OOMD_RESTART" in ln]
 
 NEW_BLOCK = r'''# Patch 86: browser Memory Saver on <=8 GiB machines (upstream PR #20421
 # migration, ported inline: the fork runs no upstream migrations, so the
@@ -290,8 +315,8 @@ def _die(msg):
 def _validate(text, where):
     if text.count(MARKER) != 1:
         _die('patch 86 marker occurs %d times in %s, want exactly 1' % (text.count(MARKER), where))
-    if text.count(ANCHOR) != 1:
-        _die('placement-step unset line occurs %d times in %s, want exactly 1' % (text.count(ANCHOR), where))
+    if len(_unset_lines(text)) != 1:
+        _die('placement-step unset line occurs %d times in %s, want exactly 1' % (len(_unset_lines(text)), where))
     if text.count(PLACEMENT_MARKER) != 1:
         _die('placement-step marker occurs %d times in %s, want exactly 1' % (text.count(PLACEMENT_MARKER), where))
     if "browser_policy_low_memory" not in text:
@@ -307,9 +332,10 @@ except FileNotFoundError:
 if MARKER in raw:
     print("install.sh low-memory policy block already present, skipping")
 else:
-    if raw.count(ANCHOR) != 1:
-        _die('placement-step unset line occurs %d times, want exactly 1 (patch 79 placement step not applied?)' % raw.count(ANCHOR))
-    raw = raw.replace(ANCHOR, NEW_BLOCK + ANCHOR, 1)
+    _unset = _unset_lines(raw)
+    if len(_unset) != 1:
+        _die('placement-step unset line occurs %d times, want exactly 1 (patch 79 placement step not applied?)' % len(_unset))
+    raw = raw.replace(_unset[0] + "\n", NEW_BLOCK + _unset[0] + "\n", 1)
     # Validate the edited text BEFORE writing anything, so a failed
     # check can never leave a half-edited install.sh on disk.
     _validate(raw, "edited text (not yet written)")
