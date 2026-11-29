@@ -58,10 +58,22 @@
 #   environment when set (the installer and apply.sh export them);
 #   defaults below match a checkout layout. HEXCIRI_SYSROOT,
 #   HEXCIRI_CPUINFO_PATH and HEXCIRI_POWER_SUPPLY_PATH are test
-#   hooks for the placement block (sims only). Idempotent:
+#   hooks for the placement block (sims only). Idempotent, per file:
 #   re-running on an already-patched tree prints "already present,
-#   skipping" and changes nothing. A partially-patched tree dies
-#   rather than skipping.
+#   skipping" and changes nothing, and a tree where only SOME files
+#   are done applies just the missing ones. The old all-or-nothing
+#   guard died on a mixed state, and a mixed state is the NORMAL
+#   result of one `hexciri update`: if the --re-apply run fails after
+#   this patch (for any reason), the updater falls through to a full
+#   installer re-run, which re-applies the patches onto a FRESH
+#   FORK_OUT (lpmd.sh and the xml unpatched) while the checkout's
+#   v2/install.sh already carries this patch's block from the first
+#   run (git pull preserves local edits to install.sh, which no
+#   incoming commit touches). That is lpmd.sh done=0, xml done=0,
+#   install.sh done=1: not a corrupt tree, the second invocation.
+#   Each section below therefore skips what is already done and only
+#   dies when its own file is genuinely unrecognizable (anchor
+#   missing, validation failing).
 #
 # Syntax check note: the staged xml is validated by python
 # xml.etree (well-formed + the model-170 States block); the staged
@@ -113,11 +125,20 @@ if [ "$_LPMD_DONE" = "1" ] && [ "$_XML_DONE" = "1" ] && [ "$_INSTALL_DONE" = "1"
   info "  patch 94: intel-lpmd Meteor Lake WLT already present, nothing to do"
   exit 0
 fi
-if [ "$_LPMD_DONE" = "1" ] || [ "$_XML_DONE" = "1" ] || [ "$_INSTALL_DONE" = "1" ]; then
-  die "partially patched tree: lpmd.sh done=$_LPMD_DONE, xml done=$_XML_DONE, install.sh done=$_INSTALL_DONE; refusing to skip a half-applied patch 94"
-fi
+# No mixed-state die: a partially-done tree is the normal second
+# invocation of one update (see the header note), so sections 1-3
+# below each skip what is already done and apply what is missing.
+# A file in a genuinely unrecognizable state still dies in its own
+# section (anchor missing, XML invalid, install.sh validation
+# failing), never silently.
 
 # --- 1. lpmd.sh: model-170 drop-in (chained after patch 90) ---
+# Per-file skip: on the second invocation of one update lpmd.sh is
+# fresh (FORK_OUT rebuilt) while install.sh already carries the
+# block, so only edit when the drop-in is missing. The python below
+# would die on an already-edited tail (its anchor is gone after the
+# edit), so it must never re-run on a done file.
+if [ "$_LPMD_DONE" = "0" ]; then
 step "Adding Meteor Lake WLT drop-in to install/hardware/intel/lpmd.sh"
 _PY_OUT="$(mktemp)"
 python3 - "$LPmd" >"$_PY_OUT" 2>&1 <<'PY' || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; die "patch 94 lpmd.sh edit failed"; }
@@ -170,9 +191,17 @@ cat "$_PY_OUT" >>"$_patch_log"
 _PY_EDITS=$(grep -c '^patched: ' "$_PY_OUT" || true)
 CHANGED=$((CHANGED + _PY_EDITS))
 rm -f "$_PY_OUT"
+else
+  printf 'install/hardware/intel/lpmd.sh Meteor Lake drop-in already present, skipping\n' >>"$_patch_log"
+fi
 bash -n "$LPmd" || die "bash -n failed on install/hardware/intel/lpmd.sh"
 
 # --- 2. Stage etc/intel_lpmd/hexciri-mtl.xml ---
+# Per-file skip: the xml is fully owned by this patch (staged from
+# the embedded copy below), so a present-but-wrong file is simply
+# overwritten by the staging; a good copy is left alone and only
+# validated. Validation below runs on either path.
+if [ "$_XML_DONE" = "0" ]; then
 step "Staging etc/intel_lpmd/hexciri-mtl.xml (Meteor Lake WLT Proxy profile)"
 mkdir -p "$(dirname "$XML")"
 cat >"$XML" <<'XML_EOF'
@@ -250,6 +279,11 @@ without cgroup cpuset confinement (Mode=-1). Inert unless passed via -c.
   </States>
 </Configuration>
 XML_EOF
+printf 'patched: etc/intel_lpmd/hexciri-mtl.xml staged\n' >>"$_patch_log"
+CHANGED=$((CHANGED + 1))
+else
+  printf 'etc/intel_lpmd/hexciri-mtl.xml already present, skipping\n' >>"$_patch_log"
+fi
 python3 - "$XML" <<'PY' || die "etc/intel_lpmd/hexciri-mtl.xml is not well-formed XML"
 import sys
 import xml.etree.ElementTree as ET
@@ -262,8 +296,6 @@ assert root.findtext("WLTProxyEnable").strip() == "1", "WLTProxyEnable is not 1"
 assert len(states.findall("State")) == 4, "want exactly 4 WLT states"
 print("hexciri-mtl.xml parses: Meteor Lake model 170, WLT proxy on, 4 states")
 PY
-printf 'patched: etc/intel_lpmd/hexciri-mtl.xml staged\n' >>"$_patch_log"
-CHANGED=$((CHANGED + 1))
 
 # --- 3. Placement-step block in install.sh (migration equivalent) ---
 # Runs after patch 79's section, inside the same fork + placement
