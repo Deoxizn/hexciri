@@ -100,10 +100,19 @@ repo = sys.argv[1]
 installer = repo + "/v2/install.sh"
 
 MARKER = "# --- Patch 95: Intel AX211 (Meteor Lake) Wi-Fi power save ---"
-# The last line of patch 79's placement section. It occurs exactly
-# once after 79 runs (and zero times before it, so a missing anchor
-# dies with "patch 79 not applied" instead of editing blind).
-ANCHOR = "unset _SYSROOT _PROC_SYS _SYSTEMD_CHANGED _LOGIND_CHANGED _OOMD_CHANGED _JOURNALD_CHANGED _SYSCTL_CHANGED _THP_CHANGED _POWER_CHANGED _USER_CHANGED _OOMD_RESTART"
+# The last line of patch 79's placement section, by shape: the one line
+# starting with "unset _SYSROOT" whose flag list ends with _OOMD_RESTART.
+# It occurs exactly once after 79 runs (and zero times before it, so a
+# missing anchor dies with "patch 79 not applied" instead of editing
+# blind). Anchored by shape, not exact text (revised 2026-11-28, same
+# treatment as revised patch 86): patch 81 inserts _HWP_CHANGED into the
+# line and patch 91 appends _LOWMEM_* flags to it, so the exact pre-81
+# text no longer occurs once either of them has run.
+
+
+def _unset_lines(text):
+    return [ln for ln in text.splitlines()
+            if ln.startswith("unset _SYSROOT") and "_OOMD_RESTART" in ln]
 
 NEW_BLOCK = r'''# --- Patch 95: Intel AX211 (Meteor Lake) Wi-Fi power save ---
 # Port of upstream PR #20394 (leaf + migration behavior, not its files:
@@ -229,8 +238,8 @@ def _die(msg):
 def _validate(text, where):
     if text.count(MARKER) != 1:
         _die('patch 95 marker occurs %d times in %s, want exactly 1' % (text.count(MARKER), where))
-    if text.count(ANCHOR) != 1:
-        _die('placement-step unset line occurs %d times in %s, want exactly 1' % (text.count(ANCHOR), where))
+    if len(_unset_lines(text)) != 1:
+        _die('placement-step unset line occurs %d times in %s, want exactly 1' % (len(_unset_lines(text)), where))
     if text.count(PLACEMENT_MARKER) != 1:
         _die('placement-step marker occurs %d times in %s, want exactly 1' % (text.count(PLACEMENT_MARKER), where))
     for needle in ("zz-intel-ax211-wifi-powersave.conf",
@@ -252,9 +261,10 @@ except FileNotFoundError:
 if MARKER in raw:
     print("install.sh AX211 Wi-Fi power save already present, skipping")
 else:
-    if raw.count(ANCHOR) != 1:
-        _die('placement-step unset line occurs %d times, want exactly 1 (patch 79 placement step not applied?)' % raw.count(ANCHOR))
-    raw = raw.replace(ANCHOR, NEW_BLOCK + "\n" + ANCHOR, 1)
+    _unset = _unset_lines(raw)
+    if len(_unset) != 1:
+        _die('placement-step unset line occurs %d times, want exactly 1 (patch 79 placement step not applied?)' % len(_unset))
+    raw = raw.replace(_unset[0] + "\n", NEW_BLOCK + "\n" + _unset[0] + "\n", 1)
     # Validate the edited text BEFORE writing anything, so a failed
     # check can never leave a half-edited install.sh on disk.
     _validate(raw, "edited text (not yet written)")
