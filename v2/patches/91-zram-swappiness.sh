@@ -281,7 +281,11 @@ grep -q '^vm.swappiness=100$' "$FORK_OUT/etc/sysctl.d/zz-hexciri-low-memory.conf
 # (patch 50's pattern). Patch 79's section is added to the running
 # installer at update time, so this edit lands on the post-79/80 text,
 # never on the repo's bare install.sh: the anchors below die loudly
-# when the section is absent.
+# when the section is absent. The flag-init and unset anchors are by
+# SHAPE, not exact text (revised 2026-11-28, same treatment as revised
+# patch 86): patch 81 inserts _HWP_CHANGED into both the flag-init
+# block and the unset line, so the exact pre-81 texts no longer occur
+# once 81 has run in the same apply.sh invocation.
 step "Adding low-memory placement to the install.sh placement step"
 _PY_OUT="$(mktemp)"
 python3 - "$HEXCIRI_REPO_ROOT" >"$_PY_OUT" 2>&1 <<'PY' || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; die "patch 91 install.sh edit failed"; }
@@ -292,8 +296,23 @@ installer = repo + "/v2/install.sh"
 
 MARKER = "# Patch 91: low-memory zram + swappiness (PR #20420)."
 PLACE_ANCHOR = 'place_staged_system_file "etc/tmpfiles.d/hexciri-power-profiles.conf" "$_SYSROOT/etc/tmpfiles.d/hexciri-power-profiles.conf" 644 _POWER_CHANGED'
-FLAG_ANCHOR = "_POWER_CHANGED=0\n_USER_CHANGED=0"
-UNSET_ANCHOR = "unset _SYSROOT _PROC_SYS _SYSTEMD_CHANGED _LOGIND_CHANGED _OOMD_CHANGED _JOURNALD_CHANGED _SYSCTL_CHANGED _THP_CHANGED _POWER_CHANGED _USER_CHANGED _OOMD_RESTART"
+# Flag-init anchor: the "_USER_CHANGED=0" line, by shape. Patch 81 inserts
+# "_HWP_CHANGED=0" between "_POWER_CHANGED=0" and "_USER_CHANGED=0", so the
+# exact pre-81 two-line text no longer occurs after 81 runs; the single
+# _USER_CHANGED=0 line (the last flag init) survives it, and this patch
+# appends its two flag inits after that line, as the original did.
+USER_FLAG = "_USER_CHANGED=0\n"
+
+
+def _unset_lines(text):
+    # The placement section's final unset line, by shape: the one line
+    # starting with "unset _SYSROOT" whose flag list ends with
+    # _OOMD_RESTART. Its exact text changes as patches extend the
+    # placement step (81 inserts _HWP_CHANGED, this patch appends the
+    # _LOWMEM_* flags), so only the shape is stable (revised 2026-11-28,
+    # same treatment as revised patch 86).
+    return [ln for ln in text.splitlines()
+            if ln.startswith("unset _SYSROOT") and "_OOMD_RESTART" in ln]
 RELOAD_ANCHOR = 'if [ "$_SYSTEMD_CHANGED" = "1" ] || [ "$_LOGIND_CHANGED" = "1" ] || [ "$_OOMD_CHANGED" = "1" ] || [ "$_JOURNALD_CHANGED" = "1" ]; then'
 THP_ANCHOR = "# THP madvise + power-profiles seed: tmpfiles --create is idempotent"
 
@@ -409,16 +428,18 @@ if MARKER in raw:
 else:
     for anchor, label in (
         (PLACE_ANCHOR, "patch 65 place line"),
-        (FLAG_ANCHOR, "placement flag init"),
-        (UNSET_ANCHOR, "placement flag unset"),
+        (USER_FLAG, "placement flag init (_USER_CHANGED=0)"),
         (RELOAD_ANCHOR, "placement daemon-reload condition"),
         (THP_ANCHOR, "THP comment"),
     ):
         if raw.count(anchor) != 1:
             _die('%s occurs %d times, want exactly 1 (patch 79 placement step not applied?)' % (label, raw.count(anchor)))
+    _unset = _unset_lines(raw)
+    if len(_unset) != 1:
+        _die('placement flag unset occurs %d times, want exactly 1 (patch 79 placement step not applied?)' % len(_unset))
     raw = raw.replace(PLACE_ANCHOR, PLACE_ANCHOR + PLACE_BLOCK, 1)
-    raw = raw.replace(FLAG_ANCHOR, "_POWER_CHANGED=0\n_USER_CHANGED=0\n_LOWMEM_ZRAM_CHANGED=0\n_LOWMEM_SYSCTL_CHANGED=0", 1)
-    raw = raw.replace(UNSET_ANCHOR, UNSET_ANCHOR + " _LOWMEM_ZRAM_CHANGED _LOWMEM_SYSCTL_CHANGED", 1)
+    raw = raw.replace(USER_FLAG, USER_FLAG + "_LOWMEM_ZRAM_CHANGED=0\n_LOWMEM_SYSCTL_CHANGED=0\n", 1)
+    raw = raw.replace(_unset[0], _unset[0] + " _LOWMEM_ZRAM_CHANGED _LOWMEM_SYSCTL_CHANGED", 1)
     raw = raw.replace(RELOAD_ANCHOR, RELOAD_ANCHOR[:-len("; then")] + ' || [ "$_LOWMEM_ZRAM_CHANGED" = "1" ]; then', 1)
     raw = raw.replace(THP_ANCHOR, ACTIVATE_BLOCK + THP_ANCHOR, 1)
     # Validate the edited text BEFORE writing anything, so a failed
