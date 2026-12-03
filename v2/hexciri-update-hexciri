@@ -220,8 +220,13 @@ else
 fi
 
 # Installer tree sha (2026-11-24 patches refactor): install.sh plus every
-# file in v2/patches/ (content, sorted). Same function as install.sh's
-# installer_tree_sha(), over the synced tree instead of the live one.
+# file in v2/patches/ and v2/repacks/ (content, sorted). Same function as
+# install.sh's installer_tree_sha(), over the synced tree instead of the
+# live one. Keep the two in sync: patch 101 added repacks to install.sh's
+# copy but not to this one, so the marker install.sh writes could never
+# equal NEW_SHA here. Every update since then fell through to a full
+# installer re-run and printed "installer did not finish updating" even
+# though both runs completed (2026-12-03, dokoz log).
 # A patch-only change must count as an installer change, or the update
 # would call the tree up to date and skip it.
 installer_tree_sha() {
@@ -234,6 +239,15 @@ installer_tree_sha() {
       done
     else
       printf 'missing patches dir %s\n' "$_root/v2/patches"
+    fi
+    # Repacks (patch 101): install.sh's installer_tree_sha() hashes
+    # v2/repacks/*/* too. This copy must match it exactly.
+    if [ -d "$_root/v2/repacks" ]; then
+      for _ts in "$_root"/v2/repacks/*/*; do
+        [ -f "$_ts" ] && sha256sum "$_ts"
+      done
+    else
+      printf 'missing repacks dir %s\n' "$_root/v2/repacks"
     fi
   } | sha256sum | cut -d' ' -f1
 }
