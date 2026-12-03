@@ -106,3 +106,4 @@
 105-installer-self-patch-race.sh
 106-plugin-add-branch.sh
 107-settings-fresh-install.sh
+108-nvidia-580xx-dracut.sh
