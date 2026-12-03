@@ -71,6 +71,11 @@
 70-libreoffice-qt6.sh
 71-bluetooth-rfkill-hci.sh
 72-cups-socket-activate.sh
+# 110 runs before 73: it only pre-installs the prebuilt screensaver +
+# ttfx binaries and their stamps, so 73/77 then no-op their cargo builds;
+# a failed download leaves everything for the source build. Out of
+# numeric order deliberately: apply.sh reads MANIFEST top to bottom.
+110-screensaver-prebuilt.sh
 73-screensaver.sh
 74-windows-key.sh
 75-wider-key-sweep.sh
