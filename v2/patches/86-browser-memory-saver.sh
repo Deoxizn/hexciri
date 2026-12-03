@@ -59,6 +59,11 @@
 #   changes nothing. A file missing from FORK_OUT is warned and skipped
 #   (partial sim trees); a present file whose anchor is not found dies,
 #   so a real upstream drift fails loud instead of shipping unpatched.
+# 2026-12-03 installer consolidation: the v2/install.sh edit this patch
+# used to make is folded into the committed v2/install.sh. This patch
+# now only does its FORK_OUT / other-file work and no longer writes
+# install.sh.
+#
 
 set -euo pipefail
 FORK_OUT="${1:-${FORK_OUT:-}}"
@@ -229,160 +234,8 @@ _PY_EDITS=$(grep -c '^patched: ' "$_PY_OUT" || true)
 CHANGED=$((CHANGED + _PY_EDITS))
 rm -f "$_PY_OUT"
 
-# --- 3. Port the upstream migration into the patch-79 placement step ---
-# Existing installs never re-run browser_policy_setup_dir on update (only
-# fresh installs, image first boots, and theme switches do), so without
-# this block the policy would only land for them at the next theme
-# switch. Patch 80's pattern: python edit of v2/install.sh, inserted
-# before the placement section's final unset, so it runs in full mode
-# AND in --re-apply (patch-only hexciri update) mode.
-# Anchor: that final unset LINE by shape (starts with "unset _SYSROOT",
-# contains _OOMD_RESTART), not by exact text. Patch 81 inserts
-# _HWP_CHANGED into the line and later patches append more flags the
-# same way, so an exact-text anchor breaks as soon as any of them runs.
-# If the section is genuinely absent this still dies naming patch 79:
-# in a normal apply.sh run 79 always precedes 86, so an absent section
-# means something is wrong upstream of this patch, and embedding a
-# copy of 79's whole section here would only mask it.
-step "Adding low-memory policy application to the placement step"
-_PY_OUT="$(mktemp)"
-python3 - "$HEXCIRI_REPO_ROOT" >"$_PY_OUT" 2>&1 <<'PY' || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; die "patch 86 install.sh edit failed"; }
-import sys
-
-repo = sys.argv[1]
-installer = repo + "/v2/install.sh"
-
-MARKER = "# Patch 86: browser Memory Saver on <=8 GiB machines (upstream PR #20421"
-PLACEMENT_MARKER = "# --- Place staged system configs (patches 38, 39, 48, 55, 62, 63, 64, 65) ---"
-
-
-def _unset_lines(text):
-    # The placement section's final unset line, by shape: the one line
-    # starting with "unset _SYSROOT" whose flag list ends with
-    # _OOMD_RESTART. Its exact text changes as patches extend the
-    # placement step (81 inserts _HWP_CHANGED, 91 appends _LOWMEM_*
-    # flags), so only the shape is stable.
-    return [ln for ln in text.splitlines()
-            if ln.startswith("unset _SYSROOT") and "_OOMD_RESTART" in ln]
-
-NEW_BLOCK = r'''# Patch 86: browser Memory Saver on <=8 GiB machines (upstream PR #20421
-# migration, ported inline: the fork runs no upstream migrations, so the
-# migration file itself is not staged). Fresh installs and image first
-# boots get the policy from browser_policy_install_defaults; existing
-# installs get it here, on the first update after this patch. Runs on
-# every update, both directions, cmp-guarded so a second run changes
-# nothing: install when low memory, remove when not. Dirs whose
-# hardening checks fail are skipped, as in the migration. The policy
-# file comes from the placement copy above
-# ($HEXCIRI_PATH/default/chromium/policies/hexciri-low-memory.json); if
-# it is missing the block warns and moves on, it never dies the update.
-if [ -f "$HEXCIRI_PATH/install/helpers/browser-policy.sh" ] && [ -f "$HEXCIRI_PATH/default/chromium/policies/hexciri-low-memory.json" ]; then
-  # shellcheck disable=SC1091
-  source "$HEXCIRI_PATH/install/helpers/browser-policy.sh"
-  _LOW_MEM_POLICY="$HEXCIRI_PATH/default/chromium/policies/hexciri-low-memory.json"
-  if browser_policy_low_memory; then
-    for _dir in "${BROWSER_POLICY_MANAGED_DIRS[@]}"; do
-      browser_policy_dir_hardened "$_dir" && browser_policy_parents_hardened "$_dir" || continue
-      cmp -s "$_LOW_MEM_POLICY" "$_dir/hexciri-low-memory.json" 2>/dev/null && continue
-      if as_root install -m 644 -o root -g root -T "$_LOW_MEM_POLICY" "$_dir/hexciri-low-memory.json"; then
-        info "Installed browser Memory Saver policy: $_dir/hexciri-low-memory.json (<=8 GiB machine)"
-      else
-        warn "could not install browser Memory Saver policy in $_dir"
-      fi
-    done
-  else
-    for _dir in "${BROWSER_POLICY_MANAGED_DIRS[@]}"; do
-      [ -e "$_dir/hexciri-low-memory.json" ] || continue
-      if as_root rm -f "$_dir/hexciri-low-memory.json"; then
-        info "Removed browser Memory Saver policy: $_dir/hexciri-low-memory.json (>8 GiB machine)"
-      else
-        warn "could not remove browser Memory Saver policy in $_dir"
-      fi
-    done
-  fi
-  unset _LOW_MEM_POLICY _dir
-else
-  warn "browser Memory Saver policy source missing, skipping low-memory policy application"
-fi
-'''
-
-
-def _die(msg):
-    print("ERROR: " + msg, file=sys.stderr)
-    sys.exit(1)
-
-def _write_atomic(path, text):
-    # Patch 105: atomic write (temp file in the same dir + os.replace).
-    # A truncate-and-rewrite of v2/install.sh while bash is executing it
-    # invalidates bash's file offset and crashes the running installer
-    # (Dec 1 2026 laptop update + Dec 3 2026 fresh bootstrap both died at
-    # the menu-jsonc heredoc, install.sh line 3288). os.replace swaps the
-    # inode instead, so the running bash keeps reading the old, consistent
-    # inode; install.sh re-execs itself after the patch phase to pick the
-    # new code up. The target's mode is preserved on the new inode.
-    import os
-    import tempfile
-    _dir = os.path.dirname(path) or "."
-    _fd, _tmp = tempfile.mkstemp(dir=_dir, prefix=".hexciri-atomic-")
-    try:
-        with os.fdopen(_fd, "w") as _f:
-            _f.write(text)
-            _f.flush()
-            os.fsync(_f.fileno())
-        os.chmod(_tmp, os.stat(path).st_mode & 0o7777)
-        os.replace(_tmp, path)
-    except BaseException:
-        try:
-            os.unlink(_tmp)
-        except OSError:
-            pass
-        raise
-
-
-def _validate(text, where):
-    if text.count(MARKER) != 1:
-        _die('patch 86 marker occurs %d times in %s, want exactly 1' % (text.count(MARKER), where))
-    if len(_unset_lines(text)) != 1:
-        _die('placement-step unset line occurs %d times in %s, want exactly 1' % (len(_unset_lines(text)), where))
-    if text.count(PLACEMENT_MARKER) != 1:
-        _die('placement-step marker occurs %d times in %s, want exactly 1' % (text.count(PLACEMENT_MARKER), where))
-    if "browser_policy_low_memory" not in text:
-        _die('patched install.sh lacks browser_policy_low_memory (%s)' % where)
-
-
-try:
-    with open(installer) as f:
-        raw = f.read()
-except FileNotFoundError:
-    _die("%s not found in repo, cannot add the low-memory policy block" % installer)
-
-if MARKER in raw:
-    print("install.sh low-memory policy block already present, skipping")
-else:
-    _unset = _unset_lines(raw)
-    if len(_unset) != 1:
-        _die('placement-step unset line occurs %d times, want exactly 1 (patch 79 placement step not applied?)' % len(_unset))
-    raw = raw.replace(_unset[0] + "\n", NEW_BLOCK + _unset[0] + "\n", 1)
-    # Validate the edited text BEFORE writing anything, so a failed
-    # check can never leave a half-edited install.sh on disk.
-    _validate(raw, "edited text (not yet written)")
-    _write_atomic(installer, raw)
-    print("patched: install.sh placement step now applies the low-memory browser policy (patch 86)")
-
-# --- final on-disk validation: the block must be present exactly once, the guard intact ---
-with open(installer) as f:
-    raw = f.read()
-_validate(raw, "v2/install.sh on disk")
-print("install.sh edit verified (low-memory policy block present once, placement step intact)")
-PY
-cat "$_PY_OUT" >>"$_patch_log"
-_PY_EDITS=$(grep -c '^patched: ' "$_PY_OUT" || true)
-CHANGED=$((CHANGED + _PY_EDITS))
-rm -f "$_PY_OUT"
-
 # --- 4. The edited shell files must still parse ---
 bash -n "$FORK_OUT/install/helpers/browser-policy.sh" || die "browser-policy.sh fails bash -n after the low-memory edit"
-bash -n "$HEXCIRI_REPO_ROOT/v2/install.sh" || die "v2/install.sh fails bash -n after the low-memory policy edit"
 
 printf 'browser memory saver patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"
 info "  patch 86: browser Memory Saver policy on <=8 GiB machines (PR #20421)"

@@ -77,8 +77,6 @@
 76-windows-key-row-remove.sh
 77-screensaver-per-monitor.sh
 78-setup-windows-key-icon.sh
-79-etc-placement-step.sh
-80-oomd-enable.sh
 81-hwp-dynamic-boost.sh
 82-hardware-menu-labels.sh
 83-qml-defer-unplaced.sh
@@ -93,7 +91,6 @@
 92-battery-20-warning.sh
 93-battery-persistent-warnings.sh
 94-lpmd-meteor-lake.sh
-95-ax211-wifi-powersave.sh
 96-clock-resync.sh
 97-fingerprint-panel.sh
 98-fingerprint-management.sh
@@ -103,7 +100,4 @@
 102-superwhisper-bin-repack.sh
 103-icons-sync-strata-hp.sh
 104-hp-scan-missing-icon.sh
-105-installer-self-patch-race.sh
 106-plugin-add-branch.sh
-107-settings-fresh-install.sh
-108-nvidia-580xx-dracut.sh

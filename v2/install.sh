@@ -232,6 +232,14 @@ installer_tree_sha() {
     else
       printf 'missing patches dir %s\n' "$INSTALLER_DIR/patches"
     fi
+    # Repacks (patch 101): see patch_fingerprint() above.
+    if [ -d "$INSTALLER_DIR/repacks" ]; then
+      for _ts in "$INSTALLER_DIR"/repacks/*/*; do
+        [ -f "$_ts" ] && sha256sum "$_ts"
+      done
+    else
+      printf 'missing repacks dir %s\n' "$INSTALLER_DIR/repacks"
+    fi
   } | sha256sum | cut -d' ' -f1
 }
 patch_fingerprint() {
@@ -246,6 +254,13 @@ patch_fingerprint() {
     sed -n '/^# --- Hexciri Settings, Hexciri shell plugin/,/^step "Installing Hexciri theme hooks/p' "$INSTALLER_DIR/install.sh"
     for _ff in "$HEXCIRI_REPO_ROOT/v2/hexciri-update-hexciri" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-ansi" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-env.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-gtk.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-adapta.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-thpm.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-thpm-sync.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-color" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-dorion.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-zed.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook.toml" "$HEXCIRI_REPO_ROOT/v2/hexciri-custom-binds.lua" "$HEXCIRI_REPO_ROOT/v2/hexciri-custom-apps.lua" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-link" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-sync" "$HEXCIRI_REPO_ROOT/v2/hexciri-web-search" "$HEXCIRI_REPO_ROOT/v2/hexciri-settings-tabs" "$HEXCIRI_REPO_ROOT/v2/hexciri-launch-settings" "$HEXCIRI_REPO_ROOT/v2/hexciri-font-maple-cn-present" "$HEXCIRI_REPO_ROOT/bin/hexciri-mime-defaults"; do
       if [ -f "$_ff" ]; then sha256sum "$_ff"; else printf 'missing %s\n' "$_ff"; fi
+    done
+    # Repacks (patch 101): PKGBUILDs vendored at v2/repacks/<pkg>/
+    # are copied into the fork by their patches, so a repack-only
+    # change must move this fingerprint too, or the updater would
+    # reuse the cached fork and never land it.
+    for _rf in "$HEXCIRI_REPO_ROOT"/v2/repacks/*/*; do
+      [ -f "$_rf" ] && sha256sum "$_rf"
     done
   } | sha256sum | cut -d' ' -f1
 }
@@ -1134,6 +1149,10 @@ if [ "$HAS_NVIDIA" -eq 1 ]; then
   elif echo "$GPU_INFO" | grep -qiE 'GTX 10'; then
     step "Nvidia Pascal detected (GTX 1080 Ti, 10xx path). Installing nvidia-580xx from AUR."
     warn "Pascal is legacy. nvidia-580xx is the legacy branch, end of support is coming. Do NOT install nvidia-open on this card."
+    # Note (patch 108): the dracut nouveau fix is NOT here. This branch
+    # is skipped under --re-apply, and the fix must also heal
+    # already-installed machines on `hexciri update`, so it lives in the
+    # unguarded step after the Settings step below.
     # Same conflict as Turing: if the base shipped nvidia-open(*), the
     # 580xx install would die on the conflict prompt. Remove the
     # conflicting driver first, non-interactively, one package at a time.
@@ -3307,6 +3326,596 @@ if ! grep -rl 'hexciri.dock' "$HEXCIRI_PATH/shell/plugins" --include='manifest.j
 fi
 info "PASS: placement verified"
 
+# --- Place staged system configs (patches 38, 39, 48, 55, 62, 63, 64, 65) ---
+# Patches stage files under FORK_OUT/etc/ and FORK_OUT/default/systemd/
+# that do nothing until they are copied to the live system: the placement
+# copy above moves shell/default/themes/bin/install/icons/config/
+# applications to /usr/share/hexciri and never touches etc/ or
+# system-sleep. This is that missing copy, one step for all of them.
+# It sits inside the fork + placement guard, so it runs in full mode
+# AND in --re-apply (patch-only hexciri update) mode, which is exactly
+# when these files change. A patch-only update is the whole point: the
+# files land the first update after their patch, with no re-run needed.
+#
+# General build, not per-machine: nothing here gates on hostnames,
+# hardware, or battery presence. The sleep-stats hook records nothing
+# on a battery-less machine (its own battery reads fail clean), and the
+# MemoryLow/oomd + journal settings are the point for low-RAM CLUG
+# hardware (most of it under 8 GiB), not marginal extras for 32 GiB
+# desktops, so they are never skipped on small machines.
+#
+# Idempotency: every file is installed only when its content differs
+# from the live copy (cmp-skip), and every reload/restart runs only
+# when a file it depends on actually changed (journald/oomd also get
+# the upstream-style live-value checks). A second run changes nothing
+# and restarts nothing. A staged file that should exist but does not
+# dies loudly; a failed install or restart only warns, per the
+# one-off-steps convention in install.sh.
+#
+# Test hooks (defaults are the live paths): HEXCIRI_SYSROOT prefixes
+# every absolute system destination (DESTDIR-style, used by the patch
+# sim's fake root), HEXCIRI_PROC_SYS overrides /proc/sys for the
+# watchdog read. Both are unset in normal use.
+step "Placing staged system configs (patches 38/39/48/55/62/63/64/65)"
+sudo -v 2>/dev/null || warn "sudo timestamp refresh failed, staged system-config installs may be refused (re-run hexciri update)"
+_SYSROOT="${HEXCIRI_SYSROOT:-}"
+_PROC_SYS="${HEXCIRI_PROC_SYS:-/proc/sys}"
+_SYSTEMD_CHANGED=0
+_LOGIND_CHANGED=0
+_OOMD_CHANGED=0
+_JOURNALD_CHANGED=0
+_SYSCTL_CHANGED=0
+_THP_CHANGED=0
+_POWER_CHANGED=0
+_HWP_CHANGED=0
+_USER_CHANGED=0
+_LOWMEM_ZRAM_CHANGED=0
+_LOWMEM_SYSCTL_CHANGED=0
+# place_staged_system_file <fork-rel-path> <live-path> <mode> [changed-flag]
+# sudo install, cmp-skip when the live copy is already identical. Dies
+# when the staged file is missing: every file below is staged by a live
+# patch, so a missing one means the fork is broken, never a skip.
+place_staged_system_file() {
+  local _rel="$1" _dest="$2" _mode="$3" _flag="${4:-}"
+  local _src="$FORK_OUT/$_rel"
+  [ -f "$_src" ] || die "staged system file missing: $_src (the patch that stages it did not run; refusing to place a partial set)"
+  if [ -f "$_dest" ] && cmp -s "$_src" "$_dest"; then
+    return 0
+  fi
+  if sudo install -Dm"$_mode" "$_src" "$_dest"; then
+    info "Installed: $_dest"
+    if [ -n "$_flag" ]; then
+      printf -v "$_flag" 1
+    fi
+  else
+    warn "could not install $_dest"
+  fi
+}
+# place_staged_user_file <fork-rel-path> <live-path> <mode> [changed-flag]
+# Same, but no sudo: user units live in $HOME and must stay user-owned.
+place_staged_user_file() {
+  local _rel="$1" _dest="$2" _mode="$3" _flag="${4:-}"
+  local _src="$FORK_OUT/$_rel"
+  [ -f "$_src" ] || die "staged user file missing: $_src (the patch that stages it did not run; refusing to place a partial set)"
+  if [ -f "$_dest" ] && cmp -s "$_src" "$_dest"; then
+    return 0
+  fi
+  if install -Dm"$_mode" "$_src" "$_dest"; then
+    info "Installed: $_dest"
+    if [ -n "$_flag" ]; then
+      printf -v "$_flag" 1
+    fi
+  else
+    warn "could not install $_dest"
+  fi
+}
+
+# Patch 38: SDDM waits for the real GPU driver before starting.
+place_staged_system_file "etc/systemd/system/sddm.service.d/10-hexciri-wait-drm.conf" "$_SYSROOT/etc/systemd/system/sddm.service.d/10-hexciri-wait-drm.conf" 644 _SYSTEMD_CHANGED
+# Patch 39: a closed laptop on external power does not suspend.
+place_staged_system_file "etc/systemd/logind.conf.d/30-lid-external-power.conf" "$_SYSROOT/etc/systemd/logind.conf.d/30-lid-external-power.conf" 644 _LOGIND_CHANGED
+# Patch 62: session MemoryLow 768M + oomd 60%/10s. All five land
+# together: the user.slice -> user-.slice -> user@.service chain
+# delegates the 768M budget down to session.slice, so a partial set
+# would silently cap the protection at the smallest ancestor.
+place_staged_system_file "etc/systemd/oomd.conf.d/10-hexciri.conf" "$_SYSROOT/etc/systemd/oomd.conf.d/10-hexciri.conf" 644 _OOMD_CHANGED
+place_staged_system_file "etc/systemd/system/user.slice.d/10-hexciri-memory.conf" "$_SYSROOT/etc/systemd/system/user.slice.d/10-hexciri-memory.conf" 644 _SYSTEMD_CHANGED
+place_staged_system_file "etc/systemd/system/user-.slice.d/10-hexciri-memory.conf" "$_SYSROOT/etc/systemd/system/user-.slice.d/10-hexciri-memory.conf" 644 _SYSTEMD_CHANGED
+place_staged_system_file "etc/systemd/system/user@.service.d/20-hexciri-memory.conf" "$_SYSROOT/etc/systemd/system/user@.service.d/20-hexciri-memory.conf" 644 _SYSTEMD_CHANGED
+place_staged_system_file "etc/systemd/user/session.slice.d/10-hexciri.conf" "$_SYSROOT/etc/systemd/user/session.slice.d/10-hexciri.conf" 644 _USER_CHANGED
+# Patch 63: THP madvise + journal cap 100M.
+place_staged_system_file "etc/systemd/journald.conf.d/10-hexciri.conf" "$_SYSROOT/etc/systemd/journald.conf.d/10-hexciri.conf" 644 _JOURNALD_CHANGED
+place_staged_system_file "etc/tmpfiles.d/hexciri-thp.conf" "$_SYSROOT/etc/tmpfiles.d/hexciri-thp.conf" 644 _THP_CHANGED
+# Patch 64: NMI watchdog off.
+place_staged_system_file "etc/sysctl.d/99-hexciri-nmi-watchdog.conf" "$_SYSROOT/etc/sysctl.d/99-hexciri-nmi-watchdog.conf" 644 _SYSCTL_CHANGED
+# Patch 65: balanced profile stays on balance_performance on battery.
+place_staged_system_file "etc/tmpfiles.d/hexciri-power-profiles.conf" "$_SYSROOT/etc/tmpfiles.d/hexciri-power-profiles.conf" 644 _POWER_CHANGED
+# Patch 91: low-memory zram + swappiness (PR #20420).
+# Gate: MemTotal <= 9437184 KiB (9 GiB) AND systemd-zram-generator
+# installed. Without the generator the zram conf is inert and
+# swappiness=100 would push cold pages to disk swap instead of RAM
+# zram, so both confs stay unplaced and a warning names the fix; on a
+# low-RAM machine without it, try installing the generator once,
+# best-effort. Above the gate, stale confs are removed (the staged
+# script's else-branch): a RAM upgrade must not keep full-RAM zram +
+# swappiness 100. An unreadable MemTotal skips the whole block, like
+# the staged script. HEXCIRI_MEMINFO / HEXCIRI_ZRAM_GENERATOR are
+# sim-only overrides for the live paths (79's HEXCIRI_SYSROOT pattern).
+_LOWMEM_MEMINFO="${HEXCIRI_MEMINFO:-/proc/meminfo}"
+_LOWMEM_GENERATOR="${HEXCIRI_ZRAM_GENERATOR:-/usr/lib/systemd/zram-generator}"
+_LOWMEM_TOTAL_KIB="$(awk '$1 == "MemTotal:" { print $2; exit }' "$_LOWMEM_MEMINFO" 2>/dev/null || true)"
+if [[ ! $_LOWMEM_TOTAL_KIB =~ ^[0-9]+$ ]] || (( _LOWMEM_TOTAL_KIB == 0 )); then
+  warn "low-memory check skipped, could not read MemTotal from $_LOWMEM_MEMINFO"
+elif (( _LOWMEM_TOTAL_KIB <= 9437184 )); then
+  if [ ! -x "$_LOWMEM_GENERATOR" ] && [ ! -f "$_LOWMEM_GENERATOR" ]; then
+    if sudo pacman -S --needed --noconfirm zram-generator 2>/dev/null; then
+      info "Installed zram-generator (low-memory zram now available)"
+    else
+      warn "systemd-zram-generator not installed, low-memory zram + swappiness skipped (install by hand: sudo pacman -S zram-generator)"
+    fi
+  fi
+  if [ -x "$_LOWMEM_GENERATOR" ] || [ -f "$_LOWMEM_GENERATOR" ]; then
+    place_staged_system_file "etc/systemd/zram-generator.conf.d/95-hexciri-low-memory.conf" "$_SYSROOT/etc/systemd/zram-generator.conf.d/95-hexciri-low-memory.conf" 644 _LOWMEM_ZRAM_CHANGED
+    place_staged_system_file "etc/sysctl.d/zz-hexciri-low-memory.conf" "$_SYSROOT/etc/sysctl.d/zz-hexciri-low-memory.conf" 644 _LOWMEM_SYSCTL_CHANGED
+  fi
+else
+  for _lowmem_stale in "$_SYSROOT/etc/systemd/zram-generator.conf.d/95-hexciri-low-memory.conf" "$_SYSROOT/etc/sysctl.d/zz-hexciri-low-memory.conf"; do
+    if [ -e "$_lowmem_stale" ]; then
+      if sudo rm -f "$_lowmem_stale" 2>/dev/null; then
+        info "Removed stale low-memory conf: $_lowmem_stale"
+        _LOWMEM_ZRAM_CHANGED=1
+        _LOWMEM_SYSCTL_CHANGED=1
+      else
+        warn "could not remove stale low-memory conf $_lowmem_stale"
+      fi
+    fi
+  done
+  unset _lowmem_stale
+fi
+unset _LOWMEM_MEMINFO _LOWMEM_GENERATOR _LOWMEM_TOTAL_KIB
+
+# Patch 81: Intel HWP dynamic boost (PR #20377). Boot-only tmpfiles
+# write of 1 to hwp_dynamic_boost; a silent no-op where the sysfs
+# node does not exist (AMD, ARM, older Intel).
+place_staged_system_file "etc/tmpfiles.d/hexciri-intel-hwp-boost.conf" "$_SYSROOT/etc/tmpfiles.d/hexciri-intel-hwp-boost.conf" 644 _HWP_CHANGED
+
+# Patch 55: sleep drain telemetry hook (pre/post suspend). Installed
+# unconditionally: the hook itself records nothing on a battery-less
+# machine, and the power panel only shows the sleep row when a
+# last-sleep file exists.
+place_staged_system_file "default/systemd/system-sleep/hexciri-sleep-stats" "$_SYSROOT/usr/lib/systemd/system-sleep/hexciri-sleep-stats" 755
+
+# Reloads and restarts, only for what actually changed. Order:
+# daemon-reload first (new unit files must be loaded before the
+# services that read them are restarted), then the per-service
+# restarts. Every restart is best-effort: a failed restart warns and
+# the update continues, the files are already in place.
+if [ "$_SYSTEMD_CHANGED" = "1" ] || [ "$_LOGIND_CHANGED" = "1" ] || [ "$_OOMD_CHANGED" = "1" ] || [ "$_JOURNALD_CHANGED" = "1" ] || [ "$_LOWMEM_ZRAM_CHANGED" = "1" ]; then
+  sudo systemctl daemon-reload 2>/dev/null && info "systemd daemon-reloaded (new drop-ins live)" || warn "daemon-reload failed, drop-ins apply at the next boot"
+fi
+if [ "$_LOGIND_CHANGED" = "1" ]; then
+  # Reload, not restart: restarting logind tears down the session.
+  # The new lid handling may only take effect on reboot (upstream's
+  # migration checks it over busctl and sets reboot-required).
+  sudo systemctl reload systemd-logind 2>/dev/null && info "Reloaded systemd-logind (closed-lid-on-external-power now ignored; may need a reboot to take effect)" || warn "could not reload systemd-logind, the lid setting applies at the next boot"
+fi
+if [ "$_JOURNALD_CHANGED" = "1" ]; then
+  sudo systemctl restart systemd-journald.service 2>/dev/null && info "Restarted systemd-journald (100M cap now live)" || warn "could not restart systemd-journald, the 100M cap applies at the next journald restart"
+  sudo journalctl --vacuum-size=100M 2>/dev/null && info "Vacuumed journal to 100M" || warn "journal vacuum failed, old journal files remain until the next vacuum"
+fi
+# systemd-oomd must be ENABLED, not just restarted: Arch ships it
+# disabled by default, so try-restart is a no-op on a machine where
+# it never ran (oomctl then fails with "unknown unit"). enable --now
+# is idempotent and starts it when stopped. Gate: the oomd conf
+# changed, or oomd is not currently enabled (catches installs where
+# patch 79 already placed the conf but never enabled the service).
+# Best-effort like the restarts below: a failed enable only warns.
+if [ "$_OOMD_CHANGED" = "1" ] || ! systemctl is-enabled --quiet systemd-oomd.service 2>/dev/null; then
+  sudo systemctl enable --now systemd-oomd.service 2>/dev/null && info "Enabled systemd-oomd (60%/10s protection now live)" || warn "could not enable systemd-oomd, run by hand: sudo systemctl enable --now systemd-oomd.service"
+fi
+# systemd-oomd: restart only when the thresholds actually changed,
+# upstream's own check (PR #20426 migration): if oomd is already
+# running and oomctl does not show 60.00%/10s, it needs the restart
+# even when the conf file itself did not change (e.g. a previous run
+# installed it but the restart failed). try-restart, not restart:
+# on a machine where oomd is not running, nothing starts.
+_OOMD_RESTART=0
+[ "$_OOMD_CHANGED" = "1" ] && _OOMD_RESTART=1
+if [ "$_OOMD_RESTART" = "0" ] && systemctl is-active --quiet systemd-oomd.service 2>/dev/null && command -v oomctl >/dev/null 2>&1; then
+  _OOMCTL_OUT="$(oomctl 2>/dev/null || true)"
+  if [[ "$_OOMCTL_OUT" != *"Default Memory Pressure Limit: 60.00%"* || "$_OOMCTL_OUT" != *"Default Memory Pressure Duration: 10s"* ]]; then
+    _OOMD_RESTART=1
+  fi
+  unset _OOMCTL_OUT
+fi
+if [ "$_OOMD_RESTART" = "1" ]; then
+  sudo systemctl try-restart systemd-oomd.service 2>/dev/null && info "Restarted systemd-oomd (60%/10s now live)" || warn "could not restart systemd-oomd, the 60%/10s thresholds apply at the next oomd restart"
+fi
+# NMI watchdog: apply when the conf changed, or when the live value
+# is still not 0 (upstream migration's condition). The conf line
+# carries a leading `-`, so systemd-sysctl ignores the write on
+# kernels without the watchdog instead of failing.
+if [ "$_SYSCTL_CHANGED" = "1" ] || { [ -r "$_PROC_SYS/kernel/nmi_watchdog" ] && [ "$(cat "$_PROC_SYS/kernel/nmi_watchdog" 2>/dev/null)" != "0" ]; }; then
+  if [ -x /usr/lib/systemd/systemd-sysctl ]; then
+    sudo /usr/lib/systemd/systemd-sysctl "$_SYSROOT/etc/sysctl.d/99-hexciri-nmi-watchdog.conf" 2>/dev/null && info "Applied NMI watchdog off (kernel.nmi_watchdog=0)" || warn "could not apply the NMI watchdog sysctl, it applies at the next boot"
+  else
+    warn "/usr/lib/systemd/systemd-sysctl not found, NMI watchdog applies at the next boot"
+  fi
+fi
+# Patch 91: apply low-memory swappiness + zram sizing when the confs
+# changed. The daemon-reload above already ran when _LOWMEM_ZRAM_CHANGED
+# is set (it is part of that condition). swappiness applies now via
+# systemd-sysctl; the zram device restarts only while it is empty,
+# otherwise the new sizing applies on the next boot (upstream
+# migration's rule). On conf removal there is no restart: the old zram
+# device keeps its sizing until reboot, and the live swappiness keeps
+# its value until reboot too (upstream does not reset it either).
+if [ "$_LOWMEM_SYSCTL_CHANGED" = "1" ] && [ -f "$_SYSROOT/etc/sysctl.d/zz-hexciri-low-memory.conf" ]; then
+  if [ -x /usr/lib/systemd/systemd-sysctl ]; then
+    sudo /usr/lib/systemd/systemd-sysctl "$_SYSROOT/etc/sysctl.d/zz-hexciri-low-memory.conf" 2>/dev/null && info "Applied low-memory swappiness=100" || warn "could not apply the low-memory swappiness, it applies at the next boot"
+  else
+    sudo sysctl -q -p "$_SYSROOT/etc/sysctl.d/zz-hexciri-low-memory.conf" 2>/dev/null && info "Applied low-memory swappiness=100" || warn "could not apply the low-memory swappiness, it applies at the next boot"
+  fi
+fi
+if [ "$_LOWMEM_ZRAM_CHANGED" = "1" ] && [ -f "$_SYSROOT/etc/systemd/zram-generator.conf.d/95-hexciri-low-memory.conf" ]; then
+  _LOWMEM_ZRAM_USED="$(awk '$1 == "/dev/zram0" { print $4; exit }' "${HEXCIRI_SWAPS:-/proc/swaps}" 2>/dev/null || true)"
+  if [ "${_LOWMEM_ZRAM_USED:-0}" = "0" ]; then
+    sudo systemctl restart dev-zram0.swap 2>/dev/null && info "Restarted dev-zram0.swap (full-RAM zstd zram now live)" || warn "could not restart dev-zram0.swap, new zram sizing applies on next boot"
+  else
+    warn "zram0 is in use, new zram sizing applies on next boot"
+  fi
+  unset _LOWMEM_ZRAM_USED
+fi
+# THP madvise + power-profiles seed: tmpfiles --create is idempotent
+# by nature (creates what is missing, rewrites the sysfs value to the
+# same madvise), so it runs whenever its conf changed. The THP write
+# is ignored cleanly on kernels built without THP.
+if [ "$_THP_CHANGED" = "1" ]; then
+  sudo /usr/bin/systemd-tmpfiles --create --boot "$_SYSROOT/etc/tmpfiles.d/hexciri-thp.conf" 2>/dev/null && info "Applied THP madvise (transparent_hugepage enabled now reads [madvise])" || warn "could not apply the THP tmpfiles conf, it applies at the next boot"
+fi
+if [ "$_POWER_CHANGED" = "1" ]; then
+  sudo systemd-tmpfiles --create "$_SYSROOT/etc/tmpfiles.d/hexciri-power-profiles.conf" 2>/dev/null && info "Applied power-profiles tmpfiles seed" || warn "could not apply the power-profiles tmpfiles conf"
+fi
+# Intel HWP dynamic boost: apply when the conf changed, or when the
+# live value is still not 1 (patch 80's OR pattern: a previous run
+# that placed the conf but failed the tmpfiles call still gets the
+# boost on the next update). The node-exists check is upstream's
+# migration guard ([[ -r $boost ]] || exit 0): without the node
+# this is a silent no-op, never an error. HEXCIRI_SYSROOT prefixes
+# the node so a fake root works in the sim; unset in normal use,
+# so this reads the live /sys node.
+if [ -r "$_SYSROOT/sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost" ] && { [ "$_HWP_CHANGED" = "1" ] || [ "$(cat "$_SYSROOT/sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost" 2>/dev/null)" != "1" ]; }; then
+  sudo /usr/bin/systemd-tmpfiles --create --boot "$_SYSROOT/etc/tmpfiles.d/hexciri-intel-hwp-boost.conf" 2>/dev/null && info "Applied Intel HWP dynamic boost (hwp_dynamic_boost=1)" || warn "could not apply the HWP boost tmpfiles conf, it applies at the next boot"
+fi
+# One-time fix for machines that already have a state.ini (patch 65):
+# tmpfiles `f` never overwrites an existing file, so an existing
+# state.ini with battery_aware=true keeps the downgrade. Fix it once
+# here: stop the daemon (only if it is running), flip the line or add
+# it under [State], start the daemon again. A missing file means a
+# fresh install, where tmpfiles already seeded the right value.
+_STATE_INI="$_SYSROOT/var/lib/power-profiles-daemon/state.ini"
+if [ -f "$_STATE_INI" ]; then
+  _PPD_ACTIVE=0
+  systemctl is-active --quiet power-profiles-daemon.service 2>/dev/null && _PPD_ACTIVE=1
+  if grep -q '^battery_aware=true' "$_STATE_INI"; then
+    [ "$_PPD_ACTIVE" = "1" ] && sudo systemctl stop power-profiles-daemon.service 2>/dev/null || true
+    if sudo sed -i 's/^battery_aware=.*/battery_aware=false/' "$_STATE_INI"; then
+      info "Fixed: battery_aware=false in $_STATE_INI (was true)"
+    else
+      warn "could not edit $_STATE_INI, balanced profile still downgrades on battery"
+    fi
+    [ "$_PPD_ACTIVE" = "1" ] && sudo systemctl start power-profiles-daemon.service 2>/dev/null || true
+  elif ! grep -q '^battery_aware=' "$_STATE_INI"; then
+    [ "$_PPD_ACTIVE" = "1" ] && sudo systemctl stop power-profiles-daemon.service 2>/dev/null || true
+    if grep -q '^\[State\]' "$_STATE_INI"; then
+      if sudo sed -i '/^\[State\]/a battery_aware=false' "$_STATE_INI"; then
+        info "Added battery_aware=false under [State] in $_STATE_INI"
+      else
+        warn "could not edit $_STATE_INI"
+      fi
+    else
+      if printf '[State]\nbattery_aware=false\n' | sudo tee -a "$_STATE_INI" >/dev/null; then
+        info "Added [State] battery_aware=false to $_STATE_INI"
+      else
+        warn "could not edit $_STATE_INI"
+      fi
+    fi
+    [ "$_PPD_ACTIVE" = "1" ] && sudo systemctl start power-profiles-daemon.service 2>/dev/null || true
+  fi
+  unset _PPD_ACTIVE
+fi
+unset _STATE_INI
+# Patch 48: icons-sync path/service units. Files go to the user's
+# systemd dir (no sudo, must stay user-owned); the reload + enable
+# need a user bus, so they are skipped with a warning when there is
+# none (upstream's own check, PR #20426 migration).
+place_staged_user_file "etc/systemd/user/hexciri-icons-sync.path" "$HOME/.config/systemd/user/hexciri-icons-sync.path" 644 _USER_CHANGED
+place_staged_user_file "etc/systemd/user/hexciri-icons-sync.service" "$HOME/.config/systemd/user/hexciri-icons-sync.service" 644 _USER_CHANGED
+# Patch 96: clock-resync user units (enable block below). Placed
+# like the icons-sync units above; the timer is what gets
+# enabled, the service only ever runs off the timer.
+place_staged_user_file "etc/systemd/user/hexciri-clock-resync.service" "$HOME/.config/systemd/user/hexciri-clock-resync.service" 644 _USER_CHANGED
+place_staged_user_file "etc/systemd/user/hexciri-clock-resync.timer" "$HOME/.config/systemd/user/hexciri-clock-resync.timer" 644 _USER_CHANGED
+if [ "$_USER_CHANGED" = "1" ]; then
+  if systemctl --user show-environment >/dev/null 2>&1; then
+    systemctl --user daemon-reload 2>/dev/null && info "User systemd daemon-reloaded (session.slice + icons-sync units live)" || warn "user daemon-reload failed, session.slice + icons-sync units apply at the next login"
+    systemctl --user enable --now hexciri-icons-sync.path 2>/dev/null && info "Enabled icons-sync path unit (icons sync on app install)" || warn "could not enable hexciri-icons-sync.path, run by hand: systemctl --user enable --now hexciri-icons-sync.path"
+  else
+    warn "no user systemd bus, icons-sync units installed but not enabled (run by hand after login: systemctl --user enable --now hexciri-icons-sync.path)"
+  fi
+fi
+# --- Patch 96: clock-resync timer enable ---
+# Enable the timer the place calls above installed. The
+# icons-sync block above already daemon-reloaded when
+# _USER_CHANGED is set, so this only enables: it fires when
+# the units changed this run OR when the timer was placed by
+# an earlier run but never enabled (e.g. the first placement
+# ran with no user bus). Best-effort like the restarts: a
+# failed enable only warns. The timer costs no process and
+# no wakeups (OnClockChange/OnTimezoneChange only); enable
+# --now also starts it so the watch is armed in this
+# session, not just at the next login.
+if systemctl --user show-environment >/dev/null 2>&1; then
+  if [ "$_USER_CHANGED" = "1" ] || ! systemctl --user is-enabled --quiet hexciri-clock-resync.timer 2>/dev/null; then
+    systemctl --user enable --now hexciri-clock-resync.timer 2>/dev/null && info "Enabled clock-resync timer (bar clock catches up after resume / clock or zone change)" || warn "could not enable hexciri-clock-resync.timer, run by hand: systemctl --user enable --now hexciri-clock-resync.timer"
+  fi
+fi
+# Patch 86: browser Memory Saver on <=8 GiB machines (upstream PR #20421
+# migration, ported inline: the fork runs no upstream migrations, so the
+# migration file itself is not staged). Fresh installs and image first
+# boots get the policy from browser_policy_install_defaults; existing
+# installs get it here, on the first update after this patch. Runs on
+# every update, both directions, cmp-guarded so a second run changes
+# nothing: install when low memory, remove when not. Dirs whose
+# hardening checks fail are skipped, as in the migration. The policy
+# file comes from the placement copy above
+# ($HEXCIRI_PATH/default/chromium/policies/hexciri-low-memory.json); if
+# it is missing the block warns and moves on, it never dies the update.
+if [ -f "$HEXCIRI_PATH/install/helpers/browser-policy.sh" ] && [ -f "$HEXCIRI_PATH/default/chromium/policies/hexciri-low-memory.json" ]; then
+  # shellcheck disable=SC1091
+  source "$HEXCIRI_PATH/install/helpers/browser-policy.sh"
+  _LOW_MEM_POLICY="$HEXCIRI_PATH/default/chromium/policies/hexciri-low-memory.json"
+  if browser_policy_low_memory; then
+    for _dir in "${BROWSER_POLICY_MANAGED_DIRS[@]}"; do
+      browser_policy_dir_hardened "$_dir" && browser_policy_parents_hardened "$_dir" || continue
+      cmp -s "$_LOW_MEM_POLICY" "$_dir/hexciri-low-memory.json" 2>/dev/null && continue
+      if as_root install -m 644 -o root -g root -T "$_LOW_MEM_POLICY" "$_dir/hexciri-low-memory.json"; then
+        info "Installed browser Memory Saver policy: $_dir/hexciri-low-memory.json (<=8 GiB machine)"
+      else
+        warn "could not install browser Memory Saver policy in $_dir"
+      fi
+    done
+  else
+    for _dir in "${BROWSER_POLICY_MANAGED_DIRS[@]}"; do
+      [ -e "$_dir/hexciri-low-memory.json" ] || continue
+      if as_root rm -f "$_dir/hexciri-low-memory.json"; then
+        info "Removed browser Memory Saver policy: $_dir/hexciri-low-memory.json (>8 GiB machine)"
+      else
+        warn "could not remove browser Memory Saver policy in $_dir"
+      fi
+    done
+  fi
+  unset _LOW_MEM_POLICY _dir
+else
+  warn "browser Memory Saver policy source missing, skipping low-memory policy application"
+fi
+# --- Patch 95: Intel AX211 (Meteor Lake) Wi-Fi power save ---
+# Port of upstream PR #20394 (leaf + migration behavior, not its files:
+# the fork carries no install/hardware/ tree and no omarchy-hw-pci
+# helper, so the leaf's sysfs scan is inline here and the placement
+# step is the vehicle that runs on fresh installs and hexciri updates).
+# Writes /etc/NetworkManager/conf.d/zz-intel-ax211-wifi-powersave.conf
+# with wifi.powersave = 3 scoped by match-device to the AX211 wireless
+# interface(s) only (PCI 8086:7e40). Hexciri ships no global
+# wifi.powersave disable, so this pins power save ON for the AX211
+# explicitly: ~0.7 W saved, Package C10 unlocked, 6.4 ms avg / 8.7 ms
+# max idle-link ping latency (upstream's numbers). Skips entirely when
+# no AX211 is present, and never falls back to driver:iwlwifi when a
+# BE200/BE201/BE211 card (8086:272b/e440/a840) is co-present (the
+# fallback would wrongly cover the BE card, whose firmware drops links
+# when it naps). Best-effort like the restarts above: a failed install
+# or reload only warns, it never aborts the update.
+_hexciri_ax211_wifi_powersave() {
+  local pci_path="${HEXCIRI_PCI_DEVICES_PATH:-/sys/bus/pci/devices}"
+  local conf_dir="$_SYSROOT/etc/NetworkManager/conf.d"
+  local conf_file="$conf_dir/zz-intel-ax211-wifi-powersave.conf"
+  local device vendor dev_id net_dir match_spec tmp_conf
+  local found_ax211=0 found_be=0 conf_changed=0
+  local -a ax211_match=() ax211_ifaces=()
+
+  shopt -s nullglob
+  for device in "$pci_path"/*; do
+    [[ -r $device/vendor && -r $device/device ]] || continue
+    vendor=$(<"$device/vendor")
+    dev_id=$(<"$device/device")
+    case "${vendor,,}:${dev_id,,}" in
+      0x8086:0x7e40)
+        found_ax211=1
+        for net_dir in "$device"/net/*; do
+          [[ -d $net_dir/wireless ]] || continue
+          ax211_match+=("interface-name:=$(basename "$net_dir")")
+          ax211_ifaces+=("$(basename "$net_dir")")
+        done
+        ;;
+      0x8086:0x272b|0x8086:0xe440|0x8086:0xa840)
+        found_be=1
+        ;;
+    esac
+  done
+  shopt -u nullglob
+
+  (( found_ax211 == 1 )) || return 0
+  if (( ${#ax211_match[@]} > 0 )); then
+    match_spec=$(IFS=,; printf '%s' "${ax211_match[*]}")
+  elif (( found_be == 0 )); then
+    # Early first-boot provisioning before iwlwifi binds net/*: match
+    # only iwlwifi when no Intel Wi-Fi 7 (BE200/BE201/BE211) adapter
+    # is present.
+    match_spec="driver:iwlwifi"
+  else
+    return 0
+  fi
+
+  tmp_conf="$(mktemp)"
+  printf '%s\n' \
+    '# Hexciri: Wi-Fi power save ON for Intel Meteor Lake CNVi Wi-Fi 6E (AX211):' \
+    '# unlocks Package C10 and saves ~0.7 W on 6 GHz 160 MHz with 6.4 ms avg / 8.7 ms max' \
+    '# idle-link ping latency. Scoped to the AX211 interface(s) only, so any other' \
+    '# adapter keeps whatever power-save policy applies to it.' \
+    '[connection-intel-ax211-wifi-powersave]' \
+    "match-device=$match_spec" \
+    'wifi.powersave = 3' \
+    >"$tmp_conf"
+  if [ -f "$conf_file" ] && cmp -s "$tmp_conf" "$conf_file"; then
+    rm -f "$tmp_conf"
+  elif sudo install -Dm644 "$tmp_conf" "$conf_file"; then
+    rm -f "$tmp_conf"
+    info "Installed: $conf_file (AX211 Wi-Fi power save on, ~0.7 W, Package C10)"
+    conf_changed=1
+  else
+    rm -f "$tmp_conf"
+    warn "could not install $conf_file"
+    return 0
+  fi
+
+  # NetworkManager only applies wifi.powersave when a connection
+  # activates, so when the conf changed also enable it directly for
+  # the running session on the matching 8086:7e40 device, unless its
+  # active profile explicitly overrides 802-11-wireless.powersave
+  # (1=ignore, 2=disable). Gated on the conf change: a second run
+  # reloads nothing.
+  if (( conf_changed == 1 )); then
+    if command -v nmcli >/dev/null 2>&1; then
+      sudo nmcli general reload conf >/dev/null 2>&1 || warn "could not reload NetworkManager, the AX211 power-save conf applies at the next connection activation"
+    fi
+    if command -v iw >/dev/null 2>&1; then
+      for _iface in "${ax211_ifaces[@]}"; do
+        _uuid=""
+        if command -v nmcli >/dev/null 2>&1; then
+          _uuid=$(nmcli -g GENERAL.CON-UUID dev show "$_iface" 2>/dev/null || true)
+        fi
+        _powersave=""
+        if [[ -n $_uuid && $_uuid != "--" ]] && command -v nmcli >/dev/null 2>&1; then
+          if ! _powersave=$(nmcli -g 802-11-wireless.powersave con show uuid "$_uuid" 2>/dev/null); then
+            continue
+          fi
+        fi
+        if [[ -z $_powersave || $_powersave == 0* || $_powersave == 3* || $_powersave == "default" || $_powersave == "enable" ]]; then
+          sudo iw dev "$_iface" set power_save on 2>/dev/null || true
+        fi
+      done
+      unset _iface _uuid _powersave
+    fi
+  fi
+}
+_hexciri_ax211_wifi_powersave
+unset -f _hexciri_ax211_wifi_powersave
+# --- end patch 95 ---
+unset _SYSROOT _PROC_SYS _SYSTEMD_CHANGED _LOGIND_CHANGED _OOMD_CHANGED _JOURNALD_CHANGED _SYSCTL_CHANGED _THP_CHANGED _POWER_CHANGED _HWP_CHANGED _USER_CHANGED _OOMD_RESTART _LOWMEM_ZRAM_CHANGED _LOWMEM_SYSCTL_CHANGED
+
+# --- Intel-LPMD Meteor Lake WLT (patch 94) ---
+# Patch 94 stages etc/intel_lpmd/hexciri-mtl.xml (Meteor Lake WLT Proxy
+# profile, CPU model 170 only) and extends install/hardware/intel/lpmd.sh
+# to point intel_lpmd at it via -c. The xml does nothing until it is
+# placed here, and the drop-in below is what makes the running daemon
+# use it on existing installs (fresh installs get it from lpmd.sh
+# itself the first time it runs). Model 172 (Meteor Lake-S desktop)
+# has no upstream WLT Proxy profile and is left untouched.
+#
+# This block is the migration equivalent of upstream
+# migrations/1795775400.sh (the fork has no migrations runner). The
+# upstream migration pends with exit 75 until the config lands; here
+# the config lands in the place call just above, in the same update,
+# so there is nothing to pend on. The rest only fires on an Intel
+# laptop with a battery and CPU model 170: it makes sure intel-lpmd
+# is installed and enabled, writes the drop-in when its content
+# differs, and reloads + try-restarts the daemon unless the running
+# daemon already uses the config (upstream's own convergence check).
+# Idempotency: the xml installs only when its content differs
+# (place_staged_system_file cmp-skip), the drop-in is written only
+# when its content differs, and the daemon is reloaded/restarted
+# only when it is not already converged.
+#
+# Test hooks (defaults are the live paths): HEXCIRI_SYSROOT prefixes
+# every absolute system destination (DESTDIR-style, used by the patch
+# sim's fake root), HEXCIRI_CPUINFO_PATH and
+# HEXCIRI_POWER_SUPPLY_PATH override /proc/cpuinfo and
+# /sys/class/power_supply (sims only). Both are unset in normal use.
+step "Placing intel-lpmd Meteor Lake config (patch 94)"
+sudo -v 2>/dev/null || warn "sudo timestamp refresh failed, the Meteor Lake drop-in install may be refused (re-run hexciri update)"
+_MTL_SYSROOT="${HEXCIRI_SYSROOT:-}"
+_MTL_CPUINFO="${HEXCIRI_CPUINFO_PATH:-/proc/cpuinfo}"
+_MTL_POWER_SUPPLY="${HEXCIRI_POWER_SUPPLY_PATH:-/sys/class/power_supply}"
+_MTL_CONFIG="$_MTL_SYSROOT/etc/intel_lpmd/hexciri-mtl.xml"
+_MTL_DROPIN_DIR="$_MTL_SYSROOT/etc/systemd/system/intel_lpmd.service.d"
+_MTL_DROPIN="$_MTL_DROPIN_DIR/10-hexciri-mtl.conf"
+_MTL_DROPIN_CONTENT='[Service]
+ExecStart=
+ExecStart=/usr/bin/intel_lpmd --systemd --dbus-enable -c /etc/intel_lpmd/hexciri-mtl.xml'
+place_staged_system_file "etc/intel_lpmd/hexciri-mtl.xml" "$_MTL_CONFIG" 644
+_MTL_CPU_MODEL="$(grep -m1 '^model\s*:' "$_MTL_CPUINFO" 2>/dev/null | cut -d: -f2 | tr -d ' ')"
+_MTL_IS_INTEL=0
+[ -r "$_MTL_CPUINFO" ] && [ "$(grep -m1 '^vendor_id' "$_MTL_CPUINFO" 2>/dev/null | cut -d: -f2 | tr -d ' ')" = "GenuineIntel" ] && _MTL_IS_INTEL=1
+_MTL_HAS_BATTERY=0
+for _MTL_BAT in "$_MTL_POWER_SUPPLY"/*; do
+  [ -r "$_MTL_BAT/present" ] && [ "$(cat "$_MTL_BAT/present" 2>/dev/null)" = "1" ] || continue
+  [ -r "$_MTL_BAT/type" ] && [ "$(cat "$_MTL_BAT/type" 2>/dev/null)" = "Battery" ] || continue
+  [ -r "$_MTL_BAT/scope" ] && [ "$(cat "$_MTL_BAT/scope" 2>/dev/null)" = "Device" ] && continue
+  _MTL_HAS_BATTERY=1
+  break
+done
+unset _MTL_BAT
+if [ "$_MTL_IS_INTEL" = "1" ] && [ "$_MTL_HAS_BATTERY" = "1" ] && [ "$_MTL_CPU_MODEL" = "170" ]; then
+  # The daemon itself, if it is missing (lpmd.sh never ran on this
+  # machine: the fork installer does not invoke install/hardware).
+  # install + enable only; the restart below starts it.
+  if ! pacman -Q intel-lpmd >/dev/null 2>&1; then
+    if command -v hexciri-pkg-add >/dev/null 2>&1; then
+      hexciri-pkg-add intel-lpmd && info "Installed intel-lpmd (Meteor Lake WLT needs it)" || warn "could not install intel-lpmd, the WLT profile waits until it is installed"
+    else
+      sudo pacman -S --noconfirm --needed intel-lpmd && info "Installed intel-lpmd (Meteor Lake WLT needs it)" || warn "could not install intel-lpmd, the WLT profile waits until it is installed"
+    fi
+  fi
+  if pacman -Q intel-lpmd >/dev/null 2>&1 && ! systemctl is-enabled --quiet intel_lpmd.service 2>/dev/null; then
+    sudo systemctl enable intel_lpmd.service 2>/dev/null && info "Enabled intel_lpmd.service (Meteor Lake WLT)" || warn "could not enable intel_lpmd.service"
+  fi
+  # Upstream migration's convergence check: drop-in in place, service
+  # enabled, ExecStart already points at the config, and either the
+  # service is not running (it picks the drop-in up at next start) or
+  # the running daemon's cmdline already carries -c <config>.
+  _MTL_CONVERGED=0
+  if [ -f "$_MTL_DROPIN" ] && systemctl is-enabled --quiet intel_lpmd.service 2>/dev/null &&
+    systemctl show -p ExecStart --value intel_lpmd.service 2>/dev/null | grep -qF "$_MTL_CONFIG"; then
+    if ! systemctl is-active --quiet intel_lpmd.service; then
+      _MTL_CONVERGED=1
+    else
+      _MTL_PID="$(systemctl show -p MainPID --value intel_lpmd.service 2>/dev/null || true)"
+      if [ -n "$_MTL_PID" ] && [ "$_MTL_PID" != "0" ] && [ -r "/proc/$_MTL_PID/cmdline" ] &&
+        tr '\0' ' ' <"/proc/$_MTL_PID/cmdline" | grep -qF -- "-c $_MTL_CONFIG"; then
+        _MTL_CONVERGED=1
+      fi
+      unset _MTL_PID
+    fi
+  fi
+  if [ "$_MTL_CONVERGED" = "1" ]; then
+    info "Meteor Lake WLT already live (intel_lpmd already runs with $_MTL_CONFIG)"
+  elif [ ! -r "$_MTL_CONFIG" ]; then
+    warn "intel_lpmd Meteor Lake config $_MTL_CONFIG not readable, WLT profile pending until it lands (next hexciri update)"
+  else
+    if [ ! -f "$_MTL_DROPIN" ] || ! printf '%s\n' "$_MTL_DROPIN_CONTENT" | cmp -s - "$_MTL_DROPIN"; then
+      if sudo install -d -m 0755 "$_MTL_DROPIN_DIR" && printf '%s\n' "$_MTL_DROPIN_CONTENT" | sudo tee "$_MTL_DROPIN" >/dev/null; then
+        info "Installed: $_MTL_DROPIN (Meteor Lake WLT drop-in)"
+      else
+        warn "could not install $_MTL_DROPIN, the WLT profile applies at the next lpmd.sh run"
+      fi
+    fi
+    sudo systemctl daemon-reload 2>/dev/null && info "systemd daemon-reloaded (Meteor Lake WLT drop-in live)" || warn "daemon-reload failed, the WLT drop-in applies at the next boot"
+    sudo systemctl try-restart intel_lpmd.service 2>/dev/null && info "Restarted intel_lpmd.service (Meteor Lake WLT now live)" || warn "could not restart intel_lpmd.service, the WLT profile applies at its next start"
+  fi
+  unset _MTL_CONVERGED
+fi
+unset _MTL_SYSROOT _MTL_CPUINFO _MTL_POWER_SUPPLY _MTL_CONFIG _MTL_DROPIN_DIR _MTL_DROPIN _MTL_DROPIN_CONTENT _MTL_CPU_MODEL _MTL_IS_INTEL _MTL_HAS_BATTERY
+
 fi # end fork + placement guard (minimal re-apply: skipped in provision-only mode)
 # Minimal re-apply: system-config steps (browser sudoers, lock PAM,
 # SDDM fingerprint/keyring, locale, boot timeout, theme, GTK, EOS
@@ -4107,15 +4716,25 @@ if [ -d "$SETTINGS_PLUGIN_DIR/.git" ]; then
     warn "  settings plugin update failed, building the installed checkout as-is"
   fi
 elif ! "$_HEXCIRI_CLI" plugin add "$SETTINGS_PLUGIN_URL" --enable --yes >/dev/null 2>&1; then
-  # No shell running (bootstrap from tty3): plugin add needs the shell
-  # for rescan/enable, so clone + validate directly and let the first
-  # shell start load Service.qml. Never die the install over this.
-  mkdir -p "$HOME/.config/hexciri/plugins"
-  if git clone -- "$SETTINGS_PLUGIN_URL" "$SETTINGS_PLUGIN_DIR" 2>/dev/null && "$_HEXCIRI_VALIDATE" "$SETTINGS_PLUGIN_DIR" >/dev/null 2>&1; then
-    info "  settings plugin cloned (shell not running, enable happens on first shell start): $SETTINGS_PLUGIN_DIR"
+  # Patch 107: plugin add clones + validates + moves the plugin into
+  # place, then calls hexciri-shell rescanPlugins. With no shell running
+  # (fresh bootstrap from a tty) that IPC call fails and plugin add
+  # exits non-zero AFTER the move, so the checkout is already here and
+  # valid. Keep it instead of re-cloning into the occupied dir: git
+  # clone refuses a non-empty target, and the old fallback then rm -rf'd
+  # the good checkout, leaving no plugin at all. Only clone fresh when
+  # nothing valid is here. Never die the install over this.
+  if [ -f "$SETTINGS_PLUGIN_DIR/manifest.json" ] && "$_HEXCIRI_VALIDATE" "$SETTINGS_PLUGIN_DIR" >/dev/null 2>&1; then
+    info "  settings plugin installed (shell not running, enable happens on first shell start): $SETTINGS_PLUGIN_DIR"
   else
     rm -rf "$SETTINGS_PLUGIN_DIR"
-    warn "  Hexciri Settings plugin could not be installed (network or git), app not built; the next hexciri update retries it"
+    mkdir -p "$HOME/.config/hexciri/plugins"
+    if git clone -- "$SETTINGS_PLUGIN_URL" "$SETTINGS_PLUGIN_DIR" 2>/dev/null && "$_HEXCIRI_VALIDATE" "$SETTINGS_PLUGIN_DIR" >/dev/null 2>&1; then
+      info "  settings plugin cloned (shell not running, enable happens on first shell start): $SETTINGS_PLUGIN_DIR"
+    else
+      rm -rf "$SETTINGS_PLUGIN_DIR"
+      warn "  Hexciri Settings plugin could not be installed (network or git), app not built; the next hexciri update retries it"
+    fi
   fi
 else
   info "  settings plugin installed + enabled: $SETTINGS_PLUGIN_ID"
@@ -4144,6 +4763,58 @@ if [[ -f $_user_menu ]] && grep -q '"settings".*hexciri-launch-settings' "$_user
   info "  menu: removed Settings row from user menu extensions (Super+Ctrl+S / launcher only)"
 fi
 unset SETTINGS_PLUGIN_ID SETTINGS_PLUGIN_DIR SETTINGS_PLUGIN_URL _HEXCIRI_CLI _HEXCIRI_VALIDATE
+
+# --- Nvidia 580xx dracut config (Pascal, patch 108) ---
+# eos-hwtool 1.9 writes /etc/dracut.conf.d/eos_nvidia_580xx.conf with
+# `force_drivers+=" nouveau "` for its nvidia_580xx profile, which is
+# wrong: dracut force-loads nouveau into the initramfs, nouveau grabs
+# the GPU at boot, and the NVIDIA module then refuses to bind (NVRM:
+# GPU already bound to nouveau, No NVIDIA devices probed), so
+# nvidia-smi cannot communicate with the driver and there is no
+# /dev/nvidia*. The nvidia-580xx-utils blacklist in
+# /usr/lib/modprobe.d/ cannot help: dracut loads nouveau before it.
+# This step runs on every invocation (fresh install and update): it
+# sits outside the REAPPLY-guarded region, like the Settings step
+# above, because the Pascal branch that installs the driver is skipped
+# under --re-apply and the fix must also heal already-installed
+# machines. It only acts when the 580xx driver is installed and a
+# dracut conf force-loads nouveau, so Turing/nvidia-open systems are
+# untouched. It backs each touched file up once (.bak, never
+# overwritten), rewrites the force line to the nvidia modules, adds
+# the nouveau omit, and rebuilds the initramfs once. Idempotent, and
+# it never dies the install: failures warn and the rest still lands.
+step "Checking Nvidia 580xx dracut config (nouveau must not be force-loaded)"
+if pacman -Q nvidia-580xx-dkms >/dev/null 2>&1; then
+  _DRACUT_CONF_DIR="${HEXCIRI_DRACUT_CONF_DIR:-/etc/dracut.conf.d}"
+  _DRACUT_FIXED=0
+  for _dc in "$_DRACUT_CONF_DIR"/*.conf; do
+    [ -f "$_dc" ] || continue
+    grep -q 'force_drivers.*nouveau' "$_dc" || continue
+    if [ ! -f "$_dc.bak" ]; then
+      sudo cp "$_dc" "$_dc.bak" 2>/dev/null || warn "  dracut: could not back up $_dc, leaving it alone"
+      [ -f "$_dc.bak" ] || continue
+    fi
+    if sudo sed -i 's|^force_drivers+="[^"]*nouveau[^"]*"|force_drivers+=" nvidia nvidia_modeset nvidia_uvm nvidia_drm "|' "$_dc" 2>/dev/null && ! grep -q 'force_drivers.*nouveau' "$_dc" && grep -q 'force_drivers.*nvidia' "$_dc"; then
+      if ! grep -q 'omit_drivers.*nouveau' "$_dc"; then
+        echo 'omit_drivers+=" nouveau "' | sudo tee -a "$_dc" >/dev/null 2>&1 || warn "  dracut: could not add nouveau omit to $_dc"
+      fi
+      info "  dracut: $_dc now forces nvidia modules and omits nouveau"
+      _DRACUT_FIXED=1
+    else
+      warn "  dracut: could not rewrite $_dc, leaving it alone (check the file by hand)"
+    fi
+  done
+  if [ "$_DRACUT_FIXED" = "1" ]; then
+    if sudo dracut-rebuild >/dev/null 2>&1; then
+      info "  dracut: initramfs rebuilt (dracut-rebuild)"
+    elif sudo reinstall-kernels >/dev/null 2>&1; then
+      info "  dracut: initramfs rebuilt (reinstall-kernels fallback)"
+    else
+      warn "  dracut: initramfs rebuild failed (dracut-rebuild and reinstall-kernels both failed); run one by hand and reboot"
+    fi
+  fi
+  unset _DRACUT_CONF_DIR _DRACUT_FIXED _dc
+fi
 
 # --- Nyxiri plugins, nyx branch (2026-11-24, Devi) ---
 # Nyxiri is Devi's live Omarchy bar/menu/workspaces suite, forked to

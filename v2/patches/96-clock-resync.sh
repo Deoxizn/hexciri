@@ -47,15 +47,14 @@
 # process and no poll. resync() re-reads the time and re-arms the next
 # tick without resetting a browsed calendar month (unlike refresh()).
 #
-# Requires patch 79's placement section to already be present in
-# v2/install.sh at apply time (apply.sh runs patches in numeric order,
-# so 79 runs first). If an anchor is missing, this patch dies loudly
-# rather than silently doing nothing.
+# (Was: required patch 79's placement section in v2/install.sh.
+# Folded 2026-12-03: the placement step is committed install.sh text
+# now, so this patch no longer touches install.sh at all.)
 #
 # Idempotency: staged unit files are written only when absent (or
-# byte-identical); the QML edits and the install.sh edits print
-# "already present, skipping" on re-run and change nothing. A second
-# run is 0 edits, byte-identical.
+# byte-identical); the QML edits print "already present, skipping"
+# on re-run and change nothing. A second run is 0 edits,
+# byte-identical.
 #
 # Standalone: bash v2/patches/96-clock-resync.sh [FORK_OUT]
 #   FORK_OUT may also come from the environment. HEXCIRI_REPO_ROOT,
@@ -64,6 +63,11 @@
 #   defaults below match a checkout layout. Idempotent: re-running on
 #   an already-patched tree prints "already present, skipping" and
 #   changes nothing.
+# 2026-12-03 installer consolidation: the v2/install.sh edit this patch
+# used to make is folded into the committed v2/install.sh. This patch
+# now only does its FORK_OUT / other-file work and no longer writes
+# install.sh.
+#
 
 set -euo pipefail
 FORK_OUT="${1:-${FORK_OUT:-}}"
@@ -300,137 +304,6 @@ cat "$_PY_OUT" >>"$_patch_log"
 _PY_EDITS=$(grep -c '^patched: ' "$_PY_OUT" || true)
 CHANGED=$((CHANGED + _PY_EDITS))
 rm -f "$_PY_OUT"
-
-# --- 3. Extend the placement step: place the units, enable the timer ---
-# Same temp-file pattern as step 2. Two insertions, both anchored on
-# patch 79's text (never on patch 95's, so the two patches stay
-# order-independent): the place calls go right after the icons-sync
-# place calls (before the `if [ "$_USER_CHANGED" = "1" ]` block that
-# reads the flag), and the enable block goes right after that block's
-# closing fi (anchored on its unique no-user-bus warn line).
-step "Extending the placement step for the clock-resync timer"
-_PY_OUT="$(mktemp)"
-python3 - "$HEXCIRI_REPO_ROOT" >"$_PY_OUT" 2>&1 <<'PY' || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; die "patch 96 install.sh edit failed"; }
-import sys
-
-repo = sys.argv[1]
-installer = repo + "/v2/install.sh"
-
-MARKER = "# --- Patch 96: clock-resync timer enable ---"
-PLACE_ANCHOR = ('place_staged_user_file "etc/systemd/user/hexciri-icons-sync.path" "$HOME/.config/systemd/user/hexciri-icons-sync.path" 644 _USER_CHANGED\n'
-                'place_staged_user_file "etc/systemd/user/hexciri-icons-sync.service" "$HOME/.config/systemd/user/hexciri-icons-sync.service" 644 _USER_CHANGED')
-PLACE_NEW = (PLACE_ANCHOR + '\n'
-             '# Patch 96: clock-resync user units (enable block below). Placed\n'
-             '# like the icons-sync units above; the timer is what gets\n'
-             '# enabled, the service only ever runs off the timer.\n'
-             'place_staged_user_file "etc/systemd/user/hexciri-clock-resync.service" "$HOME/.config/systemd/user/hexciri-clock-resync.service" 644 _USER_CHANGED\n'
-             'place_staged_user_file "etc/systemd/user/hexciri-clock-resync.timer" "$HOME/.config/systemd/user/hexciri-clock-resync.timer" 644 _USER_CHANGED')
-ENABLE_ANCHOR = ('    warn "no user systemd bus, icons-sync units installed but not enabled (run by hand after login: systemctl --user enable --now hexciri-icons-sync.path)"\n'
-                 '  fi\n'
-                 'fi')
-ENABLE_NEW = (ENABLE_ANCHOR + '\n'
-              '# --- Patch 96: clock-resync timer enable ---\n'
-              '# Enable the timer the place calls above installed. The\n'
-              '# icons-sync block above already daemon-reloaded when\n'
-              '# _USER_CHANGED is set, so this only enables: it fires when\n'
-              '# the units changed this run OR when the timer was placed by\n'
-              '# an earlier run but never enabled (e.g. the first placement\n'
-              '# ran with no user bus). Best-effort like the restarts: a\n'
-              '# failed enable only warns. The timer costs no process and\n'
-              '# no wakeups (OnClockChange/OnTimezoneChange only); enable\n'
-              '# --now also starts it so the watch is armed in this\n'
-              '# session, not just at the next login.\n'
-              'if systemctl --user show-environment >/dev/null 2>&1; then\n'
-              '  if [ "$_USER_CHANGED" = "1" ] || ! systemctl --user is-enabled --quiet hexciri-clock-resync.timer 2>/dev/null; then\n'
-              '    systemctl --user enable --now hexciri-clock-resync.timer 2>/dev/null && info "Enabled clock-resync timer (bar clock catches up after resume / clock or zone change)" || warn "could not enable hexciri-clock-resync.timer, run by hand: systemctl --user enable --now hexciri-clock-resync.timer"\n'
-              '  fi\n'
-              'fi')
-
-PLACEMENT_MARKER = "# --- Place staged system configs (patches 38, 39, 48, 55, 62, 63, 64, 65) ---"
-
-
-def _die(msg):
-    print("ERROR: " + msg, file=sys.stderr)
-    sys.exit(1)
-
-def _write_atomic(path, text):
-    # Patch 105: atomic write (temp file in the same dir + os.replace).
-    # A truncate-and-rewrite of v2/install.sh while bash is executing it
-    # invalidates bash's file offset and crashes the running installer
-    # (Dec 1 2026 laptop update + Dec 3 2026 fresh bootstrap both died at
-    # the menu-jsonc heredoc, install.sh line 3288). os.replace swaps the
-    # inode instead, so the running bash keeps reading the old, consistent
-    # inode; install.sh re-execs itself after the patch phase to pick the
-    # new code up. The target's mode is preserved on the new inode.
-    import os
-    import tempfile
-    _dir = os.path.dirname(path) or "."
-    _fd, _tmp = tempfile.mkstemp(dir=_dir, prefix=".hexciri-atomic-")
-    try:
-        with os.fdopen(_fd, "w") as _f:
-            _f.write(text)
-            _f.flush()
-            os.fsync(_f.fileno())
-        os.chmod(_tmp, os.stat(path).st_mode & 0o7777)
-        os.replace(_tmp, path)
-    except BaseException:
-        try:
-            os.unlink(_tmp)
-        except OSError:
-            pass
-        raise
-
-
-def _validate(text, where):
-    if text.count(MARKER) != 1:
-        _die('patch 96 marker occurs %d times in %s, want exactly 1' % (text.count(MARKER), where))
-    if text.count(PLACE_ANCHOR) != 1:
-        _die('icons-sync place calls occur %d times in %s, want exactly 1' % (text.count(PLACE_ANCHOR), where))
-    if text.count(ENABLE_ANCHOR) != 1:
-        _die('icons-sync user-block close occurs %d times in %s, want exactly 1' % (text.count(ENABLE_ANCHOR), where))
-    if text.count(PLACEMENT_MARKER) != 1:
-        _die('placement-step marker occurs %d times in %s, want exactly 1' % (text.count(PLACEMENT_MARKER), where))
-    for needle in ('place_staged_user_file "etc/systemd/user/hexciri-clock-resync.service"',
-                   'place_staged_user_file "etc/systemd/user/hexciri-clock-resync.timer"',
-                   'systemctl --user enable --now hexciri-clock-resync.timer'):
-        if needle not in text:
-            _die('patched install.sh lacks %r (%s)' % (needle, where))
-
-
-try:
-    with open(installer) as f:
-        raw = f.read()
-except FileNotFoundError:
-    _die("%s not found in repo, cannot extend the placement step" % installer)
-
-if MARKER in raw:
-    print("install.sh clock-resync timer enable already present, skipping")
-else:
-    if raw.count(PLACE_ANCHOR) != 1:
-        _die('icons-sync place calls occur %d times, want exactly 1 (patch 79 placement step not applied?)' % raw.count(PLACE_ANCHOR))
-    if raw.count(ENABLE_ANCHOR) != 1:
-        _die('icons-sync user-block close occurs %d times, want exactly 1 (patch 79 placement step not applied?)' % raw.count(ENABLE_ANCHOR))
-    raw = raw.replace(PLACE_ANCHOR, PLACE_NEW, 1)
-    raw = raw.replace(ENABLE_ANCHOR, ENABLE_NEW, 1)
-    # Validate the edited text BEFORE writing anything, so a failed
-    # check can never leave a half-edited install.sh on disk.
-    _validate(raw, "edited text (not yet written)")
-    _write_atomic(installer, raw)
-    print("patched: install.sh placement step now places + enables the clock-resync timer (patch 96)")
-
-# --- final on-disk validation: both insertions present exactly once, the section intact ---
-with open(installer) as f:
-    raw = f.read()
-_validate(raw, "v2/install.sh on disk")
-print("install.sh edit verified (clock-resync place calls + enable block present once, placement section intact)")
-PY
-cat "$_PY_OUT" >>"$_patch_log"
-_PY_EDITS=$(grep -c '^patched: ' "$_PY_OUT" || true)
-CHANGED=$((CHANGED + _PY_EDITS))
-rm -f "$_PY_OUT"
-
-# --- 4. The edited installer must still parse ---
-bash -n "$HEXCIRI_REPO_ROOT/v2/install.sh" || die "v2/install.sh fails bash -n after the clock-resync edit"
 
 printf 'clock resync patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"
 info "  patch 96: stock clock gains resync(), placement step places + enables the clock-resync timer (PR #20255)"

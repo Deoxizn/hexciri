@@ -24,8 +24,9 @@
 #   4. The call site switches to it: hexciri-default-editor's plain
 #      arm now runs hexciri-pkg-repack-add plain.
 #   5. Fingerprints: v2/repacks/* is hashed into patch_fingerprint()
-#      and installer_tree_sha() in v2/install.sh, and into
-#      installer_tree_sha() in v2/hexciri-update-hexciri, so a
+#      and installer_tree_sha() in v2/install.sh (folded into the
+#      committed file 2026-12-03), and into installer_tree_sha() in
+#      v2/hexciri-update-hexciri (still done here, section 4), so a
 #      repack-only change (e.g. a future plain version bump with no
 #      patch edit) still moves the fingerprints and the updater does
 #      not reuse the cached fork or light-sync past it.
@@ -46,6 +47,11 @@
 #   changes nothing. A missing source file or anchor dies loudly, so
 #   a real upstream drift or an unstaged repack fails loud instead of
 #   shipping unpatched.
+# 2026-12-03 installer consolidation: the v2/install.sh fingerprint
+# edits (4a, 4b) are folded into the committed v2/install.sh. This
+# patch keeps the default-editor edit, the new bin, the repack
+# vendoring, and the v2/hexciri-update-hexciri fingerprint edit (4c).
+#
 
 set -euo pipefail
 FORK_OUT="${1:-${FORK_OUT:-}}"
@@ -217,13 +223,16 @@ for _rf in PKGBUILD plain.install; do
 done
 unset _rf
 
-# --- 4. Fingerprints: a repack-only change must move them ---
-# v2/repacks/* is hashed into patch_fingerprint() and installer_tree_sha()
-# in v2/install.sh, and into installer_tree_sha() in
-# v2/hexciri-update-hexciri. Without this, a future plain version bump
-# that touches only v2/repacks/plain/PKGBUILD would leave every hash
-# unchanged and the updater would reuse the cached fork / light-sync
-# past it, so the bump would never land.
+# --- 4. Fingerprint: a repack-only change must move the updater hash ---
+# 2026-12-03 installer consolidation: the v2/install.sh halves of this
+# section (4a patch_fingerprint, 4b installer_tree_sha) are folded into
+# the committed v2/install.sh. Only the v2/hexciri-update-hexciri half
+# (4c) remains here: the updater computes NEW_SHA with its own copy of
+# installer_tree_sha(), so it needs the same hash or a repack-only bump
+# would look unchanged and the update would skip before the installer
+# ever runs. Without this, a future plain version bump that touches only
+# v2/repacks/plain/PKGBUILD would leave every hash unchanged and the
+# updater would reuse the cached fork / light-sync past it.
 step "Hashing v2/repacks/* into the fingerprints"
 _PY_OUT="$(mktemp)"
 python3 - "$HEXCIRI_REPO_ROOT" "$INSTALLER_DIR" >"$_PY_OUT" 2>&1 <<'PY' || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; die "patch 101 fingerprint edit failed"; }
@@ -282,59 +291,6 @@ def _edit(path, anchor, new, marker, label):
     print("patched: %s" % label)
 
 
-# 4a. install.sh patch_fingerprint(): hash the repack files after the
-# fixed repo-file loop. The _ff loop is unique to this function.
-installer = installer_dir + "/install.sh"
-_ff_tail = ('      if [ -f "$_ff" ]; then sha256sum "$_ff"; else printf \'missing %s\\n\' "$_ff"; fi\n'
-            '    done\n')
-_ff_new = (_ff_tail
-           + '    # Repacks (patch 101): PKGBUILDs vendored at v2/repacks/<pkg>/\n'
-           '    # are copied into the fork by their patches, so a repack-only\n'
-           '    # change must move this fingerprint too, or the updater would\n'
-           '    # reuse the cached fork and never land it.\n'
-           '    for _rf in "$HEXCIRI_REPO_ROOT"/v2/repacks/*/*; do\n'
-           '      [ -f "$_rf" ] && sha256sum "$_rf"\n'
-           '    done\n')
-_edit(installer, _ff_tail, _ff_new,
-      'for _rf in "$HEXCIRI_REPO_ROOT"/v2/repacks/*/*',
-      "install.sh patch_fingerprint() now hashes v2/repacks/*")
-
-# 4b. install.sh installer_tree_sha(): same hash, INSTALLER_DIR-based.
-# The anchor carries the _ts loop plus the following patch_fingerprint
-# line, because the missing-patches-dir else branch alone is identical
-# in this function and in patch_fingerprint().
-_tree_anchor = ('    if [ -d "$INSTALLER_DIR/patches" ]; then\n'
-                '      for _ts in "$INSTALLER_DIR"/patches/*; do\n'
-                '        [ -f "$_ts" ] && sha256sum "$_ts"\n'
-                '      done\n'
-                '    else\n'
-                '      printf \'missing patches dir %s\\n\' "$INSTALLER_DIR/patches"\n'
-                '    fi\n'
-                '  } | sha256sum | cut -d\' \' -f1\n'
-                '}\n'
-                'patch_fingerprint() {\n')
-_tree_new = ('    if [ -d "$INSTALLER_DIR/patches" ]; then\n'
-             '      for _ts in "$INSTALLER_DIR"/patches/*; do\n'
-             '        [ -f "$_ts" ] && sha256sum "$_ts"\n'
-             '      done\n'
-             '    else\n'
-             '      printf \'missing patches dir %s\\n\' "$INSTALLER_DIR/patches"\n'
-             '    fi\n'
-             '    # Repacks (patch 101): see patch_fingerprint() above.\n'
-             '    if [ -d "$INSTALLER_DIR/repacks" ]; then\n'
-             '      for _ts in "$INSTALLER_DIR"/repacks/*/*; do\n'
-             '        [ -f "$_ts" ] && sha256sum "$_ts"\n'
-             '      done\n'
-             '    else\n'
-             '      printf \'missing repacks dir %s\\n\' "$INSTALLER_DIR/repacks"\n'
-             '    fi\n'
-             '  } | sha256sum | cut -d\' \' -f1\n'
-             '}\n'
-             'patch_fingerprint() {\n')
-_edit(installer, _tree_anchor, _tree_new,
-      'for _ts in "$INSTALLER_DIR"/repacks/*/*',
-      "install.sh installer_tree_sha() now hashes v2/repacks/*")
-
 # 4c. v2/hexciri-update-hexciri installer_tree_sha(): the updater
 # computes NEW_SHA with its own copy of this function, so it needs the
 # same hash or a repack-only bump would look unchanged and the update
@@ -369,7 +325,6 @@ rm -f "$_PY_OUT"
 # --- 5. Everything edited must still parse; the vendored PKGBUILD too ---
 bash -n "$FORK_OUT/bin/hexciri-default-editor" || die "bash -n failed on patched hexciri-default-editor"
 bash -n "$FORK_OUT/bin/hexciri-pkg-repack-add" || die "bash -n failed on new hexciri-pkg-repack-add"
-bash -n "$INSTALLER_DIR/install.sh" || die "bash -n failed on install.sh after the fingerprint edit"
 bash -n "$HEXCIRI_REPO_ROOT/v2/hexciri-update-hexciri" || die "bash -n failed on hexciri-update-hexciri after the fingerprint edit"
 bash -n "$_REPACK_DST/PKGBUILD" || die "bash -n failed on vendored plain PKGBUILD"
 ( cd "$_REPACK_DST" && bash -c 'source ./PKGBUILD; [ "$pkgname" = "plain" ] && [ -n "$pkgver" ]' ) || die "vendored plain PKGBUILD does not source as plain with a version"
