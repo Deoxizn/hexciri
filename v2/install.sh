@@ -1012,37 +1012,30 @@ else
   warn "LocalSend install failed (yay/AUR unreachable), menu Share > Receive will fail until it is installed. Install by hand: yay -S localsend-bin"
 fi
 
-# --- Maple Mono NF (Devi's default font, 2026-11-24), AUR, best-effort ---
-# maplemono-nf (AUR 7.9-1, NOT ttf-maple-mono-nf: no such package) is the
-# Nerd Font build of Maple Mono: family "Maple Mono NF", spacing=100, so it
-# passes hexciri-font-list's :spacing=100 filter (verified with fc-scan on
-# the real v7.9 files). It is not in the Arch repos and was never installed
-# by the base packages, so Appearance > Font could never list it and
-# Install > Style > Font had no row for it: the only route was yay +
-# hexciri-font-set by hand. Installing it here makes it show up in the
-# menu font list like any other installed font.
-# maplemono-nf-cn (Devi's actual variant) is deliberately NOT auto-installed
-# here: 16 TTFs, 320 MiB (PR #16025's reason, and Devi already has it). It
-# is one click away in Install > Style > Font > Maple Mono CN instead.
-step "Installing Maple Mono NF (AUR maplemono-nf, best-effort)"
-# 2026-11-24 reinstall fix (Devi: update re-installed Maple Mono NF CN
-# when he already had it via AUR): the old guard was fc-list only, a
-# family-name/fontconfig-cache check, never a pacman check. And
-# maplemono-nf / maplemono-nf-cn are split packages of ONE pkgbase
-# (maplemono, AUR 7.9-1): makepkg downloads ALL 11 source zips whatever
-# split you ask for, including MapleMono-NF-CN.zip (320 MiB), so running
-# yay here at all re-fetches CN. Guard on pacman first, over every known
-# Maple NF package name (both AUR namings, plain + CN + unhinted): any
-# one installed means the font is already there, skip, no yay, no
-# download. fc-list stays as second guard for hand-installed fonts.
-if pacman -Q maplemono-nf maplemono-nf-cn maplemono-nf-unhinted maplemono-nf-cn-unhinted maple-mono-nf-cn maple-mono-nf-cn-unhinted 2>/dev/null | grep -q .; then
-  info "Maple Mono NF already installed (pacman: $(pacman -Q maplemono-nf maplemono-nf-cn maplemono-nf-unhinted maplemono-nf-cn-unhinted maple-mono-nf-cn maple-mono-nf-cn-unhinted 2>/dev/null | tr '\n' ' ' | sed 's/ *$//'))"
-elif fc-list 2>/dev/null | grep -Fqi "Maple Mono NF"; then
-  info "Maple Mono NF already installed (fontconfig)"
-elif yay -S --needed --noconfirm maplemono-nf 2>/dev/null; then
-  info "Maple Mono NF installed via yay (AUR maplemono-nf)"
+# --- Monospace default: JetBrainsMono Nerd Font (2026-12-03) ---
+# Maple Mono NF was installed here until 2026-12-03. It is Devi's personal
+# font choice, not a default for all installs, so it no longer installs
+# on every install. With it installed, fontconfig's implicit monospace
+# sort picked "Maple Mono NF" on a fresh install (verified with real
+# fontconfig + the real TTFs: Maple wins the sort over JetBrainsMono Nerd
+# Font and Noto Sans Mono when no rule assigns monospace). Removing the
+# install alone fixes the sort, but the sort is scan-order dependent, so
+# pin the default explicitly: /etc/fonts/conf.d/50-hexciri-monospace.conf
+# assigns monospace to JetBrainsMono Nerd Font (the same assign upstream
+# 50-omarchy.conf makes, which Hexciri never placed). A user font-set
+# choice (~/.config/fontconfig/fonts.conf, prepend_first) still wins over
+# this system rule, and Maple Mono stays listable/selectable if the user
+# installs it themselves (Install > Style > Font > Maple Mono CN, or
+# yay -S maplemono-nf). ttf-jetbrains-mono-nerd is in CORE_PKGS and
+# kitty.conf already sets font_family JetBrainsMono Nerd Font.
+if [ -f "$HEXCIRI_REPO_ROOT/v2/hexciri-monospace.conf" ]; then
+  if sudo install -Dm644 "$HEXCIRI_REPO_ROOT/v2/hexciri-monospace.conf" /etc/fonts/conf.d/50-hexciri-monospace.conf 2>/dev/null; then
+    info "Monospace default pinned to JetBrainsMono Nerd Font (/etc/fonts/conf.d/50-hexciri-monospace.conf)"
+  else
+    warn "Could not install /etc/fonts/conf.d/50-hexciri-monospace.conf, monospace default is fontconfig's sort (usually JetBrainsMono once Maple Mono is gone)"
+  fi
 else
-  warn "Maple Mono NF install failed (yay/AUR unreachable), Appearance > Font will not list it until it is installed. Install by hand: yay -S maplemono-nf"
+  warn "v2/hexciri-monospace.conf missing from the repo checkout, monospace default not pinned"
 fi
 
 # --- LocalSend firewall (2026-11-24): discovery is multicast UDP
@@ -4963,6 +4956,24 @@ if pacman -Q nvidia-580xx-dkms >/dev/null 2>&1; then
     fi
   fi
   unset _DRACUT_CONF_DIR _DRACUT_FIXED _dc
+fi
+
+# --- Spicetify needs write access to the Spotify bundle (2026-12-03) ---
+# Spicetify applies themes by writing into /opt/spotify, which the AUR
+# `spotify` package owns as root. Without write access, spicetify fails
+# out of the box. Grant it here, only when both are actually there:
+# Spicetify installed AND the /opt/spotify bundle exists (the
+# spotify-launcher fallback has no /opt/spotify bundle, so there is
+# nothing to chmod and Spicetify cannot theme it anyway). This sits
+# outside the REAPPLY-guarded region, like the Settings and dracut steps,
+# so it also heals already-installed machines on their next update, not
+# just fresh installs. Idempotent, and it never dies the install.
+if command -v spicetify >/dev/null 2>&1 && [ -d /opt/spotify ]; then
+  if sudo chmod a+wr /opt/spotify 2>/dev/null && sudo chmod a+wr /opt/spotify/Apps -R 2>/dev/null; then
+    info "Spicetify can write /opt/spotify (chmod a+wr on /opt/spotify and /opt/spotify/Apps)"
+  else
+    warn "Could not chmod /opt/spotify for Spicetify, spicetify apply may fail until it is writable (sudo chmod a+wr /opt/spotify; sudo chmod a+wr /opt/spotify/Apps -R)"
+  fi
 fi
 
 # --- Nyxiri plugins, nyx branch (2026-11-24, Devi) ---
