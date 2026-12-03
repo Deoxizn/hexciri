@@ -69,7 +69,7 @@ jobs:
           printf '#!/bin/sh\npkill -f '\''[/]usr/lib/hexciri-screensaver/hexciri-screensaver'\''\n' > fork-out/bin/hexciri-system-lock
           chmod +x fork-out/bin/*
           # Hexciri logo art, verbatim from v2/install.sh (the heredoc is the single source of truth).
-          awk '/^HEXCIRI_LOGO_EOF$/{n++; next} n==1' v2/install.sh > fork-out/logo.txt
+          awk 'f{ if (/^HEXCIRI_LOGO_EOF$/) exit; print; next } /<<.HEXCIRI_LOGO_EOF./{f=1}' v2/install.sh > fork-out/logo.txt
           test -s fork-out/logo.txt
           cat > fork-out/default/hexciri/hexciri-menu.jsonc <<'EOF'
           {
