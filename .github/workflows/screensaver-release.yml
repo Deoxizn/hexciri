@@ -1,0 +1,111 @@
+# Builds the Hexciri screensaver + ttfx from the renamed + per-monitor
+# patched source and publishes them as a prebuilt release on Deoxizn/hexciri.
+#
+# How it works: the rename (patch 73) and the per-monitor diff (patch 77)
+# live in this repo's patch files, so the workflow consumes them the same
+# way the installer does: it checks out hexciri nyx, builds a minimal
+# FORK_OUT holding only the files the patches anchor on, then runs the
+# two patches in order. The patches do the real work (source download +
+# SHA check, fork rename, cargo build + test, per-monitor diff + rebuild,
+# post-install verification); this workflow only stages their outputs.
+#
+# Minimal FORK_OUT (the patches need these four anchors, nothing else):
+#   bin/hexciri-launch-screensaver  execs the fork binary path (patch 73 asserts it)
+#   bin/hexciri-system-lock         pkill pattern for the fork binary (patch 73 asserts it)
+#   logo.txt                        Hexciri block art, extracted verbatim from
+#                                   v2/install.sh's heredoc (single source of truth)
+#   default/hexciri/hexciri-menu.jsonc  minimal menu with system.about /
+#                                   system.lock adjacent + a
+#                                   trigger.toggle.screensaver-on row to copy
+#                                   the icon glyph from (patch 73 restores the
+#                                   system.screensaver row into it)
+# The release is tagged `screensaver-v1.3.1` (pinned to the version patch 73
+# builds) with four assets: hexciri-screensaver, hexciri-screensaver.sha256,
+# ttfx, ttfx.sha256. The ttfx asset is required: patch 73's already-current
+# gate needs both binaries, so a screensaver-only release would still
+# trigger a cargo build on every update. Re-runs (patch changes, manual
+# dispatch) re-upload with --clobber onto the same tag.
+#
+# Triggers: patch 73/77/110 changes, or manual dispatch (e.g. after an
+# upstream omarchy-screensaver tag bump, once patch 73 is re-pinned).
+#
+# Install on Devi's PC: copy this file to
+# Deoxizn/hexciri/.github/workflows/screensaver-release.yml via the GitHub
+# web UI (the Muse GitHub connector cannot push workflow files).
+# The first run after that publishes the release for the current patches.
+name: Screensaver prebuilt release
+
+on:
+  push:
+    branches: [nyx]
+    paths:
+      - v2/patches/73-screensaver.sh
+      - v2/patches/77-screensaver-per-monitor.sh
+      - v2/patches/110-screensaver-prebuilt.sh
+      - .github/workflows/screensaver-release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    env:
+      SS_VER: "1.3.1"
+      TTFX_VER: "0.5.1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: nyx
+      - name: Install build tools
+        run: |
+          pacman -Sy --noconfirm --needed rust pkgconf libxkbcommon fontconfig patch git python3 curl tar gzip sudo
+      - name: Build a minimal FORK_OUT for the patches to anchor on
+        run: |
+          mkdir -p fork-out/bin fork-out/default/hexciri
+          printf '#!/bin/sh\nexec /usr/lib/hexciri-screensaver/hexciri-screensaver "$@"\n' > fork-out/bin/hexciri-launch-screensaver
+          printf '#!/bin/sh\npkill -f '\''[/]usr/lib/hexciri-screensaver/hexciri-screensaver'\''\n' > fork-out/bin/hexciri-system-lock
+          chmod +x fork-out/bin/*
+          # Hexciri logo art, verbatim from v2/install.sh (the heredoc is the single source of truth).
+          awk '/^HEXCIRI_LOGO_EOF$/{n++; next} n==1' v2/install.sh > fork-out/logo.txt
+          test -s fork-out/logo.txt
+          cat > fork-out/default/hexciri/hexciri-menu.jsonc <<'EOF'
+          {
+            "system.about": {"icon":"A","label":"About","action":"hexciri-about"},
+            "system.lock": {"icon":"L","label":"Lock","action":"hexciri-system-lock"},
+            "trigger.toggle.screensaver-on": {"icon":"S","label":"Screensaver on","action":"hexciri-toggle-screensaver"}
+          }
+          EOF
+      - name: Run patches 73 + 77 (rename, build, per-monitor fix, verify)
+        env:
+          HEXCIRI_SCREENSAVER_SRC_DIR: ${{ github.workspace }}/ss-src
+          HEXCIRI_SCREENSAVER_LIB_DIR: ${{ github.workspace }}/staging/usr/lib/hexciri-screensaver
+          HEXCIRI_SCREENSAVER_TTFX_BIN: ${{ github.workspace }}/staging/usr/local/bin/ttfx
+        run: |
+          bash v2/patches/73-screensaver.sh fork-out
+          bash v2/patches/77-screensaver-per-monitor.sh fork-out
+      - name: Verify the staged binaries
+        run: |
+          staging/usr/lib/hexciri-screensaver/hexciri-screensaver --help | grep -q "Hexciri screensaver"
+          staging/usr/lib/hexciri-screensaver/hexciri-screensaver --headless --frames 5 --effect print --cols 40 --rows 12 --seed 1 | grep -q "frames=5"
+          staging/usr/local/bin/ttfx --version | grep -q "$TTFX_VER"
+      - name: Stage the release assets
+        run: |
+          mkdir -p release
+          cp staging/usr/lib/hexciri-screensaver/hexciri-screensaver release/hexciri-screensaver
+          cp staging/usr/local/bin/ttfx release/ttfx
+          cp /usr/share/licenses/hexciri-screensaver/LICENSE release/LICENSE 2>/dev/null || cp ss-src/omarchy-screensaver-$SS_VER/LICENSE release/LICENSE
+          cp /usr/share/doc/hexciri-screensaver/README.md release/README.md 2>/dev/null || cp ss-src/omarchy-screensaver-$SS_VER/README.md release/README.md
+          (cd release && sha256sum hexciri-screensaver > hexciri-screensaver.sha256 && sha256sum ttfx > ttfx.sha256)
+          cat release/*.sha256
+      - name: Publish the release (tag screensaver-v1.3.1)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="screensaver-v${SS_VER}"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Hexciri screensaver $SS_VER + ttfx $TTFX_VER" --notes "Prebuilt Hexciri screensaver $SS_VER (renamed fork build with the per-monitor fix) + ttfx $TTFX_VER, built by patches 73/77. Patch 110 downloads these first and falls back to the source build on any failure."
+          fi
+          gh release upload "$TAG" release/hexciri-screensaver release/hexciri-screensaver.sha256 release/ttfx release/ttfx.sha256 --clobber
