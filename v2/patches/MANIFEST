@@ -105,3 +105,4 @@
 104-hp-scan-missing-icon.sh
 105-installer-self-patch-race.sh
 106-plugin-add-branch.sh
+107-settings-fresh-install.sh
