@@ -2290,10 +2290,33 @@ PATCHES_DIR="${HEXCIRI_PATCHES_DIR:-$INSTALLER_DIR/patches}"
 # and a fresh git clone has apply.sh 644 too. -x died on every update
 # with "not in the installer tree" even though the patches dir was
 # pulled fine (2026-11-24, Devi 16:54 MST, laptop).
+# Patch 105: snapshot install.sh before the patch phase, so the re-exec
+# below only fires when a patch actually changed this file.
+_INSTALL_SH_SHA_BEFORE_PATCHES="$(sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null | cut -d' ' -f1)"
 if [ -f "$PATCHES_DIR/apply.sh" ]; then
   FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" bash "$PATCHES_DIR/apply.sh" "$FORK_OUT" || die "fork patches failed (v2/patches/apply.sh names the failing patch above)"
 else
   die "v2/patches/apply.sh missing from the installer tree ($PATCHES_DIR), cannot apply fork patches"
+fi
+
+# Patch 105: re-exec after the patch phase (installer self-patch race).
+# Patches rewrite v2/install.sh; they now write atomically (temp file +
+# os.replace), so the running bash keeps reading the OLD inode without
+# crashing -- but it would then run the PRE-patch code for the rest of
+# this invocation and the placement step would not run. Re-exec the new
+# install.sh exactly once so the rest of the run uses the patched code.
+# Guarded by HEXCIRI_INSTALL_REEXECED (exported, so the exec'd process
+# inherits it); only fires when install.sh actually changed, so runs
+# where patches touch only the fork tree pay no double-run cost. "$@" /
+# cwd / env are preserved by exec. The target is checked first because
+# a failed exec exits the shell at once (the || die branch never runs),
+# so the check is what makes a failure loud instead of silent.
+# (2026-12-01 laptop update + 2026-12-03 fresh bootstrap both died at
+# the menu-jsonc heredoc, install.sh line 3288, same token.)
+if [ -z "${HEXCIRI_INSTALL_REEXECED:-}" ] && [ "$(sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null | cut -d' ' -f1)" != "$_INSTALL_SH_SHA_BEFORE_PATCHES" ]; then
+  info "install.sh changed under the patch phase, re-execing the patched installer (once)"
+  [ -f "$INSTALLER_DIR/install.sh" ] || die "re-exec target $INSTALLER_DIR/install.sh missing, refusing to continue on the stale pre-patch copy"
+  exec env HEXCIRI_INSTALL_REEXECED=1 bash "$INSTALLER_DIR/install.sh" "$@"
 fi
 
 # Save the fully patched fork for the next re-run (fork cache,

@@ -237,6 +237,33 @@ def _die(msg):
     print("ERROR: " + msg, file=sys.stderr)
     sys.exit(1)
 
+def _write_atomic(path, text):
+    # Patch 105: atomic write (temp file in the same dir + os.replace).
+    # A truncate-and-rewrite of v2/install.sh while bash is executing it
+    # invalidates bash's file offset and crashes the running installer
+    # (Dec 1 2026 laptop update + Dec 3 2026 fresh bootstrap both died at
+    # the menu-jsonc heredoc, install.sh line 3288). os.replace swaps the
+    # inode instead, so the running bash keeps reading the old, consistent
+    # inode; install.sh re-execs itself after the patch phase to pick the
+    # new code up. The target's mode is preserved on the new inode.
+    import os
+    import tempfile
+    _dir = os.path.dirname(path) or "."
+    _fd, _tmp = tempfile.mkstemp(dir=_dir, prefix=".hexciri-atomic-")
+    try:
+        with os.fdopen(_fd, "w") as _f:
+            _f.write(text)
+            _f.flush()
+            os.fsync(_f.fileno())
+        os.chmod(_tmp, os.stat(path).st_mode & 0o7777)
+        os.replace(_tmp, path)
+    except BaseException:
+        try:
+            os.unlink(_tmp)
+        except OSError:
+            pass
+        raise
+
 
 def _edit(path, anchor, new, marker, label):
     try:
@@ -250,8 +277,7 @@ def _edit(path, anchor, new, marker, label):
     if s.count(anchor) != 1:
         _die('anchor occurs %d times in %s, want exactly 1 (%s)' % (s.count(anchor), path, label))
     s = s.replace(anchor, new, 1)
-    with open(path, "w") as f:
-        f.write(s)
+    _write_atomic(path, s)
     changed.append(label)
     print("patched: %s" % label)
 

@@ -103,3 +103,4 @@
 102-superwhisper-bin-repack.sh
 103-icons-sync-strata-hp.sh
 104-hp-scan-missing-icon.sh
+105-installer-self-patch-race.sh
