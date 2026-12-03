@@ -287,7 +287,7 @@ if [[ $FORCE -eq 0 && -n $OLD_SHA && $NEW_SHA != "$OLD_SHA" && -n $INSTALLED_UP 
   detail "nyx fingerprints: upstream=${_new_up:0:12} patch=${_new_patch:0:12} provision=${_new_prov:0:12} system=${_new_sys:0:12}"
   if [[ -n $_new_up && -n $_new_patch && -n $_new_prov && -n $_new_sys && $_new_up == "$INSTALLED_UP" && $_new_patch == "$INSTALLED_PATCH" && $_new_prov == "$INSTALLED_PROV" && $_new_sys == "$INSTALLED_SYS" ]]; then
     detail "fingerprints match, light sync (no installer re-run)"
-    echo "Hexciri is up to date${SHORT:+ ($SHORT)} (light sync, no installer re-run)"
+    echo "Hexciri is up to date${SHORT:+ ($SHORT)}"
     if bash "$SOURCE_ROOT/v2/install.sh" --light-sync; then
       [[ -n ${TARBALL_WORKDIR:-} ]] && rm -rf "$TARBALL_WORKDIR"
       exit 0
@@ -295,7 +295,7 @@ if [[ $FORCE -eq 0 && -n $OLD_SHA && $NEW_SHA != "$OLD_SHA" && -n $INSTALLED_UP 
     detail "light sync failed, falling through to a full installer re-run"
   elif [[ -n $_new_up && -n $_new_patch && -n $_new_prov && -n $_new_sys && $_new_up == "$INSTALLED_UP" && $_new_prov == "$INSTALLED_PROV" && $_new_sys == "$INSTALLED_SYS" && $_new_patch != "$INSTALLED_PATCH" ]]; then
     detail "only the fork patch changed, re-apply (fork + placement only, no packages / GPU / SDDM / theme / PAM / trim)"
-    if [[ -n $SHORT ]]; then echo "Updating Hexciri to $SHORT... (re-apply: fork patch only)"; else echo "Updating Hexciri... (re-apply: fork patch only)"; fi
+    if [[ -n $SHORT ]]; then echo "Updating Hexciri to $SHORT..."; else echo "Updating Hexciri..."; fi
     if bash "$SOURCE_ROOT/v2/install.sh" --yes --no-reboot --re-apply; then
       _rm_after="$(cat "$MARKER" 2>/dev/null || true)"
       if [[ $_rm_after == "$NEW_SHA" ]]; then
@@ -308,7 +308,7 @@ if [[ $FORCE -eq 0 && -n $OLD_SHA && $NEW_SHA != "$OLD_SHA" && -n $INSTALLED_UP 
     detail "re-apply failed, falling through to a full installer re-run"
   elif [[ -n $_new_up && -n $_new_patch && -n $_new_prov && -n $_new_sys && $_new_up == "$INSTALLED_UP" && $_new_patch == "$INSTALLED_PATCH" && $_new_sys == "$INSTALLED_SYS" && $_new_prov != "$INSTALLED_PROV" ]]; then
     detail "only the system config changed, re-apply-provision (config steps only, no packages / fork / placement)"
-    if [[ -n $SHORT ]]; then echo "Updating Hexciri to $SHORT... (re-apply: system config only)"; else echo "Updating Hexciri... (re-apply: system config only)"; fi
+    if [[ -n $SHORT ]]; then echo "Updating Hexciri to $SHORT..."; else echo "Updating Hexciri..."; fi
     if bash "$SOURCE_ROOT/v2/install.sh" --yes --no-reboot --re-apply-provision; then
       _rm_after="$(cat "$MARKER" 2>/dev/null || true)"
       if [[ $_rm_after == "$NEW_SHA" ]]; then
@@ -344,7 +344,7 @@ if [[ $FORCE -eq 0 && -n $OLD_SHA && $NEW_SHA != "$OLD_SHA" && -n $INSTALLED_UP 
     fi
     if [[ $_sys_unchanged == "1" ]]; then
       detail "patch/system differ but system inputs unchanged, re-apply (fork patch only, no packages / GPU / SDDM / theme / PAM / trim)"
-      if [[ -n $SHORT ]]; then echo "Updating Hexciri to $SHORT... (re-apply: fork patch only)"; else echo "Updating Hexciri... (re-apply: fork patch only)"; fi
+      if [[ -n $SHORT ]]; then echo "Updating Hexciri to $SHORT..."; else echo "Updating Hexciri..."; fi
       if bash "$SOURCE_ROOT/v2/install.sh" --yes --no-reboot --re-apply; then
         _rm_after="$(cat "$MARKER" 2>/dev/null || true)"
         if [[ $_rm_after == "$NEW_SHA" ]]; then
@@ -420,7 +420,7 @@ fi
 NEW_MARKER="$(cat "$MARKER" 2>/dev/null || true)"
 if [[ $NEW_MARKER != "$NEW_SHA" ]]; then
   detail "marker mismatch after re-run: got '${NEW_MARKER:-none}', expected $NEW_SHA"
-  echo "ERROR: installer did not finish updating, it will retry on the next update (details: $DETAIL_LOG)" >&2
+  echo "ERROR: installer did not finish updating, it will retry on the next update" >&2
 fi
 if [[ -n $SHORT ]]; then
   echo "Hexciri updated to $SHORT"

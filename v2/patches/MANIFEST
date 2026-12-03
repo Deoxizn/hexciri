@@ -109,3 +109,4 @@
 109-theme-set-hexciri-path-default.sh
 111-restart-quiet.sh
 112-progress-bar-complete.sh
+113-reboot-line-cleanup.sh
