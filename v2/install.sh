@@ -2869,7 +2869,9 @@ fi
 # config 2026-12-03, Solitude v9; it matches Deoxizn/dotfiles main
 # starship.toml byte-for-byte, except the pasted copy lost the U+EBAB
 # conflicted glyph in transit, which is restored here; re-sync it if his
-# config changes) and load it in fish with the transient prompt.
+# config changes). Bash init is appended to ~/.bashrc below (2026-12-03):
+# bash is the default shell on all installs unless changed, so that is the
+# init that matters; no fish init is written.
 # The theme engine never touches starship.toml (no starship reference in
 # hexciri-theme-set / theme-set-templates; default/themed/starship.toml.tpl
 # is rendered but never linked), so this default is not overwritten on a
@@ -2881,35 +2883,12 @@ if [ -f "$HEXCIRI_REPO_ROOT/default/starship/starship.toml" ]; then
 else
   warn "default/starship/starship.toml not found in repo, starship prompt uses its built-in default."
 fi
-# Fish init: conf.d is read before config.fish, and conf.d/starship.fish is
-# written unconditionally (mkdir -p) so it works on first fish launch even
-# when ~/.config/fish did not exist yet. Skip when fish already loads
-# starship (conf.d/starship.fish or config.fish), so an existing setup is
-# never duplicated. The transient prompt is fish-side (enable_transience +
-# the two functions), not a toml key. Devi's own transient functions were
-# never committed to dotfiles (only the toml was), so this uses the
-# canonical starship transient pattern; the time module renders nothing
-# (his toml has no [time] section), matching his no-time design.
-mkdir -p "$HOME/.config/fish/conf.d"
-if ! grep -q 'starship init fish' "$HOME/.config/fish/conf.d/starship.fish" 2>/dev/null && ! grep -q 'starship init fish' "$HOME/.config/fish/config.fish" 2>/dev/null; then
-  cat > "$HOME/.config/fish/conf.d/starship.fish" <<'STARSHIP_FISH_EOF'
-# Hexciri 2.0: starship prompt (default config ~/.config/starship.toml)
-if command -q starship
-    starship init fish | source
-end
-
-# Transient prompt: executed lines collapse to just the character.
-enable_transience
-
-function starship_transient_prompt_func
-    starship module character
-end
-
-function starship_transient_rprompt_func
-    starship module time
-end
-STARSHIP_FISH_EOF
-  info "Wrote: ~/.config/fish/conf.d/starship.fish (starship prompt + transient)"
+# Bash init: append once (grep guard), never duplicate, never truncate the
+# file. Only when starship is actually installed; a .bashrc that already
+# has the line is left untouched. >> creates .bashrc if it does not exist.
+if command -v starship >/dev/null 2>&1 && ! grep -q 'starship init bash' "$HOME/.bashrc" 2>/dev/null; then
+  printf '\n# Hexciri: starship prompt\neval "$(starship init bash)"\n' >> "$HOME/.bashrc"
+  info "Appended: ~/.bashrc (starship prompt)"
 fi
 
 # Terminal preference list: launch-terminal's fast path reads
