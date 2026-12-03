@@ -111,7 +111,7 @@ set -euo pipefail
 # Never exit silently again: if any command fails, print where it failed.
 # (2026-11-23: the bootstrap died silently after "Validation passed"
 # with exit 141, from a tar | head pipe under pipefail. Same fix below.)
-trap 'printf "ERROR: [hexciri] failed at line %s, exit %s, command: %s\n" "$LINENO" "$?" "$BASH_COMMAND" >&2' ERR
+trap '_hc_rc=$?; _hc_ln=$LINENO; _hc_cmd=$BASH_COMMAND; printf "ERROR: [hexciri] failed at line %s, exit %s, command: %s\n" "$_hc_ln" "$_hc_rc" "$_hc_cmd" >&2; if [ "${HEXCIRI_COMPACT:-0}" = "1" ]; then { true >&4; } 2>/dev/null && printf "ERROR: [hexciri] failed at line %s, exit %s, command: %s\nFull log: %s\n" "$_hc_ln" "$_hc_rc" "$_hc_cmd" "${INSTALL_DETAIL_LOG:-/tmp/hexciri-install.log}" >&4; fi' ERR
 
 # Args, like v1: --yes answers prompts with yes, --reboot reboots at the
 # end without asking, otherwise the reboot offer still asks (never
@@ -122,6 +122,7 @@ NO_REBOOT=0
 REFORK=0
 LIGHT_SYNC=0
 PRINT_FP=0
+VERBOSE=0
 REAPPLY=0
 REAPPLY_PROV=0
 WITH_CATS=0
@@ -138,8 +139,9 @@ for _a in "$@"; do
     --print-fingerprints) PRINT_FP=1 ;;
     --with-cats) WITH_CATS=1 ;;
     --with-nyxiri) WITH_NYXIRI=1 ;;
-    -h|--help) echo "usage: install.sh [--yes] [--reboot] [--no-reboot] [--refork] [--light-sync] [--print-fingerprints] [--re-apply] [--re-apply-provision] [--with-cats] [--with-nyxiri]"; exit 0 ;;
-    *) printf 'install.sh: unknown arg: %s (usage: install.sh [--yes] [--reboot] [--no-reboot] [--with-cats] [--with-nyxiri])\n' "$_a" >&2; exit 1 ;;
+    --verbose) VERBOSE=1 ;;
+    -h|--help) echo "usage: install.sh [--yes] [--reboot] [--no-reboot] [--refork] [--light-sync] [--print-fingerprints] [--re-apply] [--re-apply-provision] [--with-cats] [--with-nyxiri] [--verbose]"; exit 0 ;;
+    *) printf 'install.sh: unknown arg: %s (usage: install.sh [--yes] [--reboot] [--no-reboot] [--with-cats] [--with-nyxiri] [--verbose])\n' "$_a" >&2; exit 1 ;;
   esac
 done
 unset _a
@@ -167,7 +169,107 @@ FORK_OUT=""
 INSTALLER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 HEXCIRI_REPO_ROOT="$(dirname "$INSTALLER_DIR")"
 
-step() { printf '\n==> %s\n' "$1"; }
+# --- Compact output (2026-12-03, Devi: one line + progress bar) ---
+# Default: per-step detail goes to the log file only; the terminal shows
+# one updating line (phase + count + bar) and a short summary at the end.
+# --verbose or HEXCIRI_VERBOSE=1 restores the full per-step output.
+# (HEXCIRI_INSTALL_VERBOSE / HEXCIRI_UPDATE_VERBOSE also count as verbose.)
+# No escape sequences are ever emitted: the live line uses \r + spaces only,
+# and only when the terminal fd is a real TTY. A non-TTY gets no progress
+# lines at all, just the final summary (and any error).
+_HC_WARN_COUNT=0
+_HC_STEP_N=0
+_HC_STEP_TOTAL=0
+_HC_PREV_LEN=0
+_HC_TERM_WIDTH=80
+# _hc_bar <percent>: a 20-char bar, e.g. [##########----------]
+_hc_bar() {
+  local _pct="${1:-0}" _filled _empty _i _bar
+  _filled=$((_pct * 20 / 100))
+  [ "$_filled" -gt 20 ] && _filled=20
+  [ "$_filled" -lt 0 ] && _filled=0
+  _empty=$((20 - _filled))
+  _bar="["
+  _i=0; while [ "$_i" -lt "$_filled" ]; do _bar="$_bar#"; _i=$((_i + 1)); done
+  _i=0; while [ "$_i" -lt "$_empty" ]; do _bar="$_bar-"; _i=$((_i + 1)); done
+  printf '%s]' "$_bar"
+}
+# _hc_show <label>: show the one progress line on the terminal.
+# TTY: \r in place (space-padded to clear a longer previous line).
+# Non-TTY: nothing (the summary at the end is the output).
+_hc_show() {
+  local _label="$1" _line _pct _bar _max
+  [ "${HEXCIRI_COMPACT:-0}" = "1" ] || return 0
+  { true >&3; } 2>/dev/null || return 0
+  [ -t 3 ] || return 0
+  _pct=0
+  if [ "$_HC_STEP_TOTAL" -gt 0 ]; then _pct=$((_HC_STEP_N * 100 / _HC_STEP_TOTAL)); fi
+  _bar="$(_hc_bar "$_pct")"
+  _line="$_bar $_pct% Step $_HC_STEP_N/$_HC_STEP_TOTAL: $_label"
+  _max=$((_HC_TERM_WIDTH - 1))
+  if [ "${#_line}" -gt "$_max" ]; then _line="${_line:0:$_max}"; fi
+  if [ "${#_line}" -lt "$_HC_PREV_LEN" ]; then
+    _line="$_line$(printf '%*s' $((_HC_PREV_LEN - ${#_line})) '')"
+  fi
+  printf '\r%s' "$_line" >&3
+  _HC_PREV_LEN="${#_line}"
+}
+# _hc_term: print args to the terminal (fd 3 in compact mode, stdout otherwise).
+_hc_term() {
+  if [ "${HEXCIRI_COMPACT:-0}" = "1" ] && { true >&3; } 2>/dev/null; then
+    printf '%s\n' "$*" >&3
+  else
+    printf '%s\n' "$*"
+  fi
+}
+# hc_summary: the short end-of-run report. Prints to the terminal (fd 3 in
+# compact mode, stdout otherwise) and appends the same lines to the log.
+hc_summary() {
+  local _ptotal _papplied _pskipped _themes _reboot _title _line
+  _ptotal=0; _papplied=0; _pskipped=0
+  if [ -f "${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}" ]; then
+    read -r _ptotal _papplied _pskipped < "${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}" 2>/dev/null || true
+  fi
+  if [ "$_ptotal" -eq 0 ] && [ -f "$INSTALLER_DIR/patches/MANIFEST" ]; then
+    _ptotal="$(grep -cve '^[[:space:]]*#' -e '^[[:space:]]*$' "$INSTALLER_DIR/patches/MANIFEST" 2>/dev/null || true)"
+    _ptotal="${_ptotal:-0}"
+  fi
+  _themes="$(find "$HEXCIRI_PATH/themes" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')"
+  _themes="${_themes:-0}"
+  if [ "${IS_RERUN:-0}" = "1" ]; then
+    _title="Hexciri update complete."
+    _reboot="no (the update handles the reboot offer)"
+  else
+    _title="Hexciri install complete."
+    _reboot="yes"
+  fi
+  {
+    printf '%s\n' ""
+    printf '%s\n' "$_title"
+    if [ "$_papplied" -gt 0 ] || [ "$_pskipped" -gt 0 ]; then
+      printf '  Patches: %s total (%s applied, %s already current)\n' "$_ptotal" "$_papplied" "$_pskipped"
+    else
+      printf '  Patches: %s total\n' "$_ptotal"
+    fi
+    printf '  Themes installed: %s\n' "$_themes"
+    printf '  Warnings: %s\n' "${_HC_WARN_COUNT:-0}"
+    if [ "${HC_FAIL:-0}" -gt 0 ]; then
+      printf '  Health issues: %s\n' "$HC_FAIL"
+    fi
+    printf '  Reboot needed: %s\n' "$_reboot"
+    printf '  Full log: %s\n' "${INSTALL_DETAIL_LOG:-/tmp/hexciri-install.log}"
+  } | while IFS= read -r _line; do
+    _hc_term "$_line"
+    printf '%s\n' "$_line" >> "${INSTALL_DETAIL_LOG:-/tmp/hexciri-install.log}" 2>/dev/null || true
+  done
+}
+step() {
+  if [ "${HEXCIRI_COMPACT:-0}" = "1" ]; then
+    _HC_STEP_N=$((_HC_STEP_N + 1))
+  fi
+  printf '\n==> %s\n' "$1"
+  _hc_show "$1"
+}
 
 # Fork detail log: per-file fork noise (Copied bin, Renamed paths, the
 # full fork-out listing) goes here, not to the screen. Screen gets one
@@ -331,8 +433,53 @@ info() {
   fi
   printf '[hexciri] %s\n' "$1"
 }
-warn() { printf 'WARN: %s\n' "$1"; }
-die() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
+warn() {
+  _HC_WARN_COUNT=$(( ${_HC_WARN_COUNT:-0} + 1 ))
+  printf 'WARN: %s\n' "$1"
+}
+die() {
+  printf 'ERROR: %s\n' "$1" >&2
+  if [ "${HEXCIRI_COMPACT:-0}" = "1" ]; then
+    { true >&4; } 2>/dev/null && printf 'ERROR: %s\nFull log: %s\n' "$1" "${INSTALL_DETAIL_LOG:-/tmp/hexciri-install.log}" >&4
+  fi
+  exit 1
+}
+# --- Compact output setup (2026-12-03) ---
+# Decides compact vs verbose, then (compact only) saves the terminal on
+# fds 3/4 and redirects everything else to the detail log. The re-exec
+# (patch 105) inherits fds, so a re-exec'd run skips the redirect: fd 3
+# is already the terminal and stdout/stderr are already the log.
+if [ "${VERBOSE:-0}" = "1" ] || [ "${HEXCIRI_VERBOSE:-0}" = "1" ] || [ "${HEXCIRI_INSTALL_VERBOSE:-0}" = "1" ] || [ "${HEXCIRI_UPDATE_VERBOSE:-0}" = "1" ]; then
+  HEXCIRI_COMPACT=0
+else
+  HEXCIRI_COMPACT=1
+fi
+export HEXCIRI_COMPACT
+# NOTE: --verbose / HEXCIRI_VERBOSE only turn compact OFF (no redirect),
+# they do NOT set HEXCIRI_INSTALL_VERBOSE. That var also flips _patch_log
+# to /dev/stdout, and every patch does >>"$_patch_log": on a pipe owned by
+# another user (sim: root pipe, installer as hexsim) that open fails with
+# EACCES and kills the patch phase. Verbose without it is exactly the old
+# default: step/info/warn on the terminal, patch detail in the fork log.
+# HEXCIRI_INSTALL_VERBOSE / HEXCIRI_UPDATE_VERBOSE stay independent
+# opt-ins for patch detail on the terminal (works on a real TTY).
+if [ "$HEXCIRI_COMPACT" = "1" ]; then
+  _HC_STEP_TOTAL="$(grep -c '^[[:space:]]*step "' "$INSTALLER_DIR/install.sh" 2>/dev/null || true)"
+  _HC_STEP_TOTAL="${_HC_STEP_TOTAL:-0}"
+  if [ -n "${HEXCIRI_INSTALL_REEXECED:-}" ] && { true >&3; } 2>/dev/null; then
+    : # re-exec: fd 3 is already the terminal, stdout/stderr already the log
+  elif : >>"$INSTALL_DETAIL_LOG" 2>/dev/null; then
+    exec 3>&1 4>&2 >>"$INSTALL_DETAIL_LOG" 2>&1
+    printf '=== Hexciri install started %s (compact mode, full log: %s) ===\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$INSTALL_DETAIL_LOG" >>"$INSTALL_DETAIL_LOG" 2>/dev/null || true
+  else
+    HEXCIRI_COMPACT=0
+  fi
+  # Terminal width for the one-line display (fd 3's tty, else 80).
+  if { true >&3; } 2>/dev/null && [ -t 3 ]; then
+    _HC_TERM_WIDTH="$(stty size <&3 2>/dev/null | awk '{print $2}')"
+    [ -n "$_HC_TERM_WIDTH" ] && [ "$_HC_TERM_WIDTH" -gt 20 ] || _HC_TERM_WIDTH=80
+  fi
+fi
 # bootstrap.lua integrity (2026-11-24, second emergency-mode breakage):
 # existence is NOT enough. Hyprland dofiles this file first; a 0-byte or
 # truncated copy passes every -f check and still bricks the next boot
@@ -2313,7 +2460,9 @@ PATCHES_DIR="${HEXCIRI_PATCHES_DIR:-$INSTALLER_DIR/patches}"
 # below only fires when a patch actually changed this file.
 _INSTALL_SH_SHA_BEFORE_PATCHES="$(sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null | cut -d' ' -f1)"
 if [ -f "$PATCHES_DIR/apply.sh" ]; then
-  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" bash "$PATCHES_DIR/apply.sh" "$FORK_OUT" || die "fork patches failed (v2/patches/apply.sh names the failing patch above)"
+  HEXCIRI_PATCH_COUNT_FILE="${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}"
+  rm -f "$HEXCIRI_PATCH_COUNT_FILE" 2>/dev/null || true
+  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" bash "$PATCHES_DIR/apply.sh" "$FORK_OUT" || die "fork patches failed (v2/patches/apply.sh names the failing patch above)"
 else
   die "v2/patches/apply.sh missing from the installer tree ($PATCHES_DIR), cannot apply fork patches"
 fi
@@ -5658,6 +5807,9 @@ Phase 2 is NOT installed. Next steps are separate work:
 EOF
 fi
 
+# --- Compact summary (2026-12-03): one short report before the reboot offer ---
+hc_summary
+
 # --- Reboot offer, like v1 ---
 # Never auto-reboots unless --reboot was passed. Never hangs: with
 # --reboot it reboots outright, with a TTY it asks (default No),
@@ -5684,7 +5836,12 @@ elif [ -t 0 ]; then
     info "health check flagged issues above, a reboot clears session-level ones"
   fi
   REBOOT_ANSWER=""
-  read -r -p "Reboot now? [y/N] " REBOOT_ANSWER || REBOOT_ANSWER=""
+  if [ "${HEXCIRI_COMPACT:-0}" = "1" ]; then
+    if [ -w /dev/tty ]; then printf 'Reboot now? [y/N] ' > /dev/tty; elif { true >&3; } 2>/dev/null; then printf 'Reboot now? [y/N] ' >&3; fi
+    read -r REBOOT_ANSWER || REBOOT_ANSWER=""
+  else
+    read -r -p "Reboot now? [y/N] " REBOOT_ANSWER || REBOOT_ANSWER=""
+  fi
   case "$REBOOT_ANSWER" in
     y|Y|yes|YES)
       info "rebooting..."
