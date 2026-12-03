@@ -2863,6 +2863,55 @@ if [ -d "$HOME/.config/fish" ]; then
   fi
 fi
 
+# Starship prompt (2026-12-03, Devi: the terminal looks horrid without it):
+# starship is already in CORE_PKGS. Place Devi's starship.toml as the
+# default (vendored at default/starship/starship.toml, Devi's pasted
+# config 2026-12-03, Solitude v9; it matches Deoxizn/dotfiles main
+# starship.toml byte-for-byte, except the pasted copy lost the U+EBAB
+# conflicted glyph in transit, which is restored here; re-sync it if his
+# config changes) and load it in fish with the transient prompt.
+# The theme engine never touches starship.toml (no starship reference in
+# hexciri-theme-set / theme-set-templates; default/themed/starship.toml.tpl
+# is rendered but never linked), so this default is not overwritten on a
+# theme switch. place_user_file never overwrites a user's own
+# starship.toml on update; on a fresh install with a pre-existing file it
+# backs up to .bak first.
+if [ -f "$HEXCIRI_REPO_ROOT/default/starship/starship.toml" ]; then
+  place_user_file "$HEXCIRI_REPO_ROOT/default/starship/starship.toml" "$HOME/.config/starship.toml"
+else
+  warn "default/starship/starship.toml not found in repo, starship prompt uses its built-in default."
+fi
+# Fish init: conf.d is read before config.fish, and conf.d/starship.fish is
+# written unconditionally (mkdir -p) so it works on first fish launch even
+# when ~/.config/fish did not exist yet. Skip when fish already loads
+# starship (conf.d/starship.fish or config.fish), so an existing setup is
+# never duplicated. The transient prompt is fish-side (enable_transience +
+# the two functions), not a toml key. Devi's own transient functions were
+# never committed to dotfiles (only the toml was), so this uses the
+# canonical starship transient pattern; the time module renders nothing
+# (his toml has no [time] section), matching his no-time design.
+mkdir -p "$HOME/.config/fish/conf.d"
+if ! grep -q 'starship init fish' "$HOME/.config/fish/conf.d/starship.fish" 2>/dev/null && ! grep -q 'starship init fish' "$HOME/.config/fish/config.fish" 2>/dev/null; then
+  cat > "$HOME/.config/fish/conf.d/starship.fish" <<'STARSHIP_FISH_EOF'
+# Hexciri 2.0: starship prompt (default config ~/.config/starship.toml)
+if command -q starship
+    starship init fish | source
+end
+
+# Transient prompt: executed lines collapse to just the character.
+enable_transience
+
+function starship_transient_prompt_func
+    starship module character
+end
+
+function starship_transient_rprompt_func
+    starship module time
+end
+STARSHIP_FISH_EOF
+  info "Wrote: ~/.config/fish/conf.d/starship.fish (starship prompt + transient)"
+fi
+
 # Terminal preference list: launch-terminal's fast path reads
 # ~/.config/xdg-terminals.list (and hyprland-xdg-terminals.list) first and
 # opens kitty.desktop from it, instead of calling xdg-terminal-exec.
