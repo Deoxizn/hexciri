@@ -107,3 +107,4 @@
 104-hp-scan-missing-icon.sh
 106-plugin-add-branch.sh
 109-theme-set-hexciri-path-default.sh
+111-restart-quiet.sh
