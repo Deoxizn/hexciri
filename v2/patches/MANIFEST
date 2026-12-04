@@ -114,3 +114,5 @@
 115-libreoffice-qt6-revert.sh
 116-hyprland-defaults.sh
 117-gaming-window-rules.sh
+118-floating-window-rules.sh
+119-monitor-settings-fix.sh
