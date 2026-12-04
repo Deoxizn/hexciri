@@ -113,3 +113,4 @@
 114-marker-mismatch.sh
 115-libreoffice-qt6-revert.sh
 116-hyprland-defaults.sh
+117-monitor-settings-fix.sh
