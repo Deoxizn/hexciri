@@ -14,6 +14,13 @@
 # fresh-install "yes" is unchanged, and so is the separate info line
 # later in install.sh that mentions the reboot offer in prose.
 #
+# Robustness (2026-12-04): detection now checks for 113's own
+# functional line (`_reboot="no"`) instead of the whole contiguous
+# block, so a future patch that touches the surrounding lines cannot
+# break the already-present check the way 127's hc_summary edit
+# broke 112's. The anchor is unchanged (127 never touches the
+# reboot lines), and the edit is identical.
+#
 # This patch edits v2/install.sh itself (INSTALLER_DIR/install.sh).
 # install.sh is the running script; the edit is written atomically
 # (temp file in the same directory + rename, mode preserved) so the
@@ -101,7 +108,7 @@ new = (
     "    _reboot=\"no\"\n"
 )
 
-if new in s:
+if '_reboot="no"' in s:
     print("hc_summary bare-no already present, skipping")
     sys.exit(0)
 if s.count(anchor) != 1:

@@ -18,6 +18,16 @@
 # verbose/non-TTY mode (_hc_show returns early there). No rework of the
 # step counting or the total, just make the finished bar honest.
 #
+# Robustness (2026-12-04): patch 127 adds _pstated to the `local` line
+# and the `_ptotal=0` line in hc_summary, so a contiguous anchor or
+# already-present check spanning those lines can never match once 127
+# has run (it only matched a pristine install.sh, which 112 never sees
+# on a re-exec because 127 runs first in the same pass). Detection now
+# checks for 112's own functional line only, and the anchor is a regex
+# on the `local` line that tolerates extra variables on it. The 112
+# block is inserted after the `local` line without re-stating the
+# `local` or `_ptotal=0` lines, so their exact text never matters.
+#
 # This patch edits v2/install.sh itself (INSTALLER_DIR/install.sh).
 # install.sh is the running script; the edit is written atomically
 # (temp file in the same directory + rename, mode preserved) so the
@@ -69,6 +79,7 @@ step "Showing the compact progress bar complete at the end of a run (patch 112)"
 _PY_OUT="$(mktemp)"
 python3 - "$INSTALLER_DIR" >"$_PY_OUT" 2>&1 <<'PY' || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; die "patch 112 hc_summary edit failed"; }
 import os
+import re
 import stat
 import sys
 import tempfile
@@ -89,14 +100,28 @@ try:
 except FileNotFoundError:
     _die("%s not in installer dir, cannot patch hc_summary" % rel)
 
-anchor = (
-    "hc_summary() {\n"
-    "  local _ptotal _papplied _pskipped _themes _reboot _title _line\n"
-    "  _ptotal=0; _papplied=0; _pskipped=0\n"
+# Detection: 112's own functional line only. 127 adds _pstated to the
+# `local` line and the `_ptotal=0` line, so a contiguous-block check
+# spanning them breaks once 127 has run; this line is never touched
+# by 127 (or any other patch), so it detects 112's presence alone.
+MARKER = '_HC_STEP_N="$_HC_STEP_TOTAL"'
+if MARKER in s:
+    print("hc_summary complete-bar already present, skipping")
+    sys.exit(0)
+
+# Anchor: hc_summary() { + the `local` line, tolerating extra variables
+# on it (127 adds _pstated). Insert the 112 block right after the
+# `local` line; do not re-state the `local` or `_ptotal=0` lines, so
+# their exact text never matters.
+pat = re.compile(
+    r"^hc_summary\(\) \{\n  local _ptotal _papplied _pskipped[^\n]*\n",
+    re.MULTILINE,
 )
-new = (
-    "hc_summary() {\n"
-    "  local _ptotal _papplied _pskipped _themes _reboot _title _line\n"
+matches = pat.findall(s)
+if len(matches) != 1:
+    _die("hc_summary anchor occurs %d times, want exactly 1" % len(matches))
+m = pat.search(s)
+block = (
     "  # Patch 112: the bar total counts every step in this file, but a re-run\n"
     "  # skips the fresh-install-only steps and the reboot step, so it only\n"
     "  # runs ~51 of 66 and the bar stops at 77%. The work is done; show the\n"
@@ -106,17 +131,10 @@ new = (
     "    _HC_STEP_N=\"$_HC_STEP_TOTAL\"\n"
     "    _hc_show \"Done\"\n"
     "  fi\n"
-    "  _ptotal=0; _papplied=0; _pskipped=0\n"
 )
-
-if new in s:
-    print("hc_summary complete-bar already present, skipping")
-    sys.exit(0)
-if s.count(anchor) != 1:
-    _die("hc_summary anchor occurs %d times, want exactly 1" % s.count(anchor))
-s = s.replace(anchor, new, 1)
-if s.count(new) != 1:
-    _die("hc_summary patched block occurs %d times after the edit, want exactly 1" % s.count(new))
+s = s[:m.end()] + block + s[m.end():]
+if s.count(MARKER) != 1:
+    _die("hc_summary patched block occurs %d times after the edit, want exactly 1" % s.count(MARKER))
 
 # Atomic write: temp file in the same directory + rename, so a running
 # bash keeps reading the old inode (patch 105 re-execs the new copy).
