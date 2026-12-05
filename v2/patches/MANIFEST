@@ -130,3 +130,4 @@
 141-placement-exclude-user-themes.sh
 142-theme-preserve-user.sh
 143-kernel-desktop-tuning.sh
+144-hybrid-gpu-lib32.sh
