@@ -141,3 +141,4 @@
 152-lid-open.sh
 153-logind-clamshell.sh
 154-screensaver-dbus.sh
+155-workspace-layouts.sh
