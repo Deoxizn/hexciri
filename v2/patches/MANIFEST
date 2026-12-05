@@ -115,9 +115,9 @@
 116-hyprland-defaults.sh
 117-gaming-window-rules.sh
 118-floating-window-rules.sh
-119-monitor-settings-fix.sh
 120-clear-bar.sh
 121-monitor-mirror.sh
 122-monitor-boot-reapply.sh
 123-dock-rework.sh
 124-titlebars.sh
+125-remove-119.sh
