@@ -231,8 +231,14 @@ changed = []
 
 # (file, old, new, label). old must occur exactly once; new already
 # present means this edit is done (idempotent re-run).
+# Anchor note: the xpadneo-dkms and heroic-games-launcher-bin lines
+# below are the POST-patch-13 text. Patch 13 rewrites both
+# `hexciri-pkg-add <pkg>` calls to `hexciri-pkg-aur-add <pkg>` (both
+# packages are AUR-only; plain pkg-add fails with "target not found"),
+# and it runs before 149 in MANIFEST order, so 149's anchors must match
+# the aur-add form and its NEW text must keep it, never revert it.
 OLD_INSTALLER_TOP = """# Install xpadneo to ensure controllers work out of the box
-hexciri-pkg-add xpadneo-dkms
+hexciri-pkg-aur-add xpadneo-dkms
 
 # Prevent xpad/xpadneo driver conflict
 echo blacklist xpad | sudo tee /etc/modprobe.d/blacklist-xpad.conf >/dev/null
@@ -244,7 +250,7 @@ NEW_INSTALLER_TOP = """# Hexciri runs the stock Arch kernel, so the prebuilt sig
 # the driver. The prebuilt/signed installer logic from upstream #21448
 # and #21486 is skipped for that reason; the rest below is the generic
 # part of the stack (wired xpad kept, no input group, BLE privacy).
-hexciri-pkg-add xpadneo-dkms
+hexciri-pkg-aur-add xpadneo-dkms
 
 # Load xpadneo for Bluetooth controllers while keeping xpad available for USB controllers
 echo hid_xpadneo | sudo tee /etc/modules-load.d/xpadneo.conf >/dev/null
@@ -340,9 +346,9 @@ OLD_BNET_PKG = """hexciri-pkg-add umu-launcher
 """
 NEW_BNET_PKG = """hexciri-pkg-add umu-launcher steam-devices
 """
-OLD_HEROIC_PKG = """hexciri-pkg-add heroic-games-launcher-bin
+OLD_HEROIC_PKG = """hexciri-pkg-aur-add heroic-games-launcher-bin
 """
-NEW_HEROIC_PKG = """hexciri-pkg-add heroic-games-launcher-bin steam-devices
+NEW_HEROIC_PKG = """hexciri-pkg-aur-add heroic-games-launcher-bin steam-devices
 """
 OLD_LUTRIS_PKG = """hexciri-pkg-add lutris umu-launcher wine-staging wine-mono wine-gecko winetricks python-protobuf
 """
