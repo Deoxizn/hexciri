@@ -48,6 +48,13 @@
 #
 # General fix, no monitor, hardware, or machine-specific content.
 #
+# Anchor fix (2026-12-04): edit J originally anchored the hc_summary
+# counts change on one contiguous block spanning the `local` line and
+# the `_ptotal=0` line. Patch 112 inserts a block between those two
+# lines, so the anchor counted 0 on every real machine and 127 failed
+# every update. Edit J is now two edits, each anchored on lines 112
+# and 113 never touch, matching pristine and post-112 install.sh alike.
+#
 # This patch edits v2/install.sh itself (INSTALLER_DIR/install.sh)
 # and v2/patches/apply.sh. Both edits are written atomically (temp
 # file in the same directory + rename, mode preserved) so the running
@@ -320,11 +327,24 @@ s = _once(
 )
 
 # Edit J: hc_summary reads the skipped count and shows it.
+# Patch 112 inserts a block between the `local` line and the
+# `_ptotal=0` line, so a single contiguous anchor spanning both can
+# never match on a real machine (it only matched a pristine
+# install.sh, which 127 never sees because 112 runs first). Split
+# into two edits, each anchored on lines 112/113 never touch, so
+# both match on pristine and on post-112 install.sh alike.
 s = _once(
     s,
     "local _ptotal _papplied _pskipped _pstated",
-    "  local _ptotal _papplied _pskipped _themes _reboot _title _line\n  _ptotal=0; _papplied=0; _pskipped=0\n  if [ -f \"${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}\" ]; then\n    read -r _ptotal _papplied _pskipped < \"${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}\" 2>/dev/null || true\n  fi\n",
-    "  local _ptotal _papplied _pskipped _pstated _themes _reboot _title _line\n  _ptotal=0; _papplied=0; _pskipped=0; _pstated=0\n  if [ -f \"${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}\" ]; then\n    read -r _ptotal _papplied _pskipped _pstated < \"${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}\" 2>/dev/null || true\n    _pstated=\"${_pstated:-0}\"\n  fi\n",
+    "  local _ptotal _papplied _pskipped _themes _reboot _title _line\n",
+    "  local _ptotal _papplied _pskipped _pstated _themes _reboot _title _line\n",
+    "install.sh hc_summary counts local",
+)
+s = _once(
+    s,
+    "read -r _ptotal _papplied _pskipped _pstated",
+    "  _ptotal=0; _papplied=0; _pskipped=0\n  if [ -f \"${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}\" ]; then\n    read -r _ptotal _papplied _pskipped < \"${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}\" 2>/dev/null || true\n  fi\n",
+    "  _ptotal=0; _papplied=0; _pskipped=0; _pstated=0\n  if [ -f \"${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}\" ]; then\n    read -r _ptotal _papplied _pskipped _pstated < \"${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}\" 2>/dev/null || true\n    _pstated=\"${_pstated:-0}\"\n  fi\n",
     "install.sh hc_summary counts",
 )
 s = _once(
