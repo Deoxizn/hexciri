@@ -4266,6 +4266,22 @@ if [ -f "$FORK_OUT/etc/sudoers.d/hexciri-theme-browser" ]; then
 else
   warn "fork etc/sudoers.d/hexciri-theme-browser not found, theme switch falls back to pkexec"
 fi
+# Patch 170: disable the sudo first-time lecture (upstream #20531).
+# The fork carries no other etc/sudoers.d files from upstream (only
+# theme-browser is staged), so this one is staged by the patch and
+# installed here, visudo-checked like theme-browser above.
+if [ -f "$FORK_OUT/etc/sudoers.d/hexciri-sudo-no-lecture" ]; then
+  TMP_SUDOERS="$(mktemp)"
+  cp -a "$FORK_OUT/etc/sudoers.d/hexciri-sudo-no-lecture" "$TMP_SUDOERS"
+  if visudo -cf "$TMP_SUDOERS" >/dev/null 2>&1; then
+    sudo install -Dm440 "$TMP_SUDOERS" /etc/sudoers.d/hexciri-sudo-no-lecture && info "Installed: /etc/sudoers.d/hexciri-sudo-no-lecture (sudo first-time lecture disabled)" || warn "could not install /etc/sudoers.d/hexciri-sudo-no-lecture"
+  else
+    warn "sudoers hexciri-sudo-no-lecture failed visudo -cf, NOT installed"
+  fi
+  rm -f "$TMP_SUDOERS"
+else
+  warn "fork etc/sudoers.d/hexciri-sudo-no-lecture not found, sudo first-time lecture stays on"
+fi
 if command -v brave-origin >/dev/null 2>&1; then
   sudo install -d -m 0755 -o root -g root /etc/brave /etc/brave/policies /etc/brave/policies/managed 2>/dev/null && info "Created: /etc/brave/policies/managed (Brave Origin theme color.json goes here)" || warn "could not create /etc/brave/policies/managed, theme-set-browser will skip Brave Origin"
 else
