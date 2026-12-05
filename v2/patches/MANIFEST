@@ -103,7 +103,6 @@
 101-plain-repack.sh
 102-superwhisper-bin-repack.sh
 103-icons-sync-strata-hp.sh
-104-hp-scan-missing-icon.sh
 106-plugin-add-branch.sh
 109-theme-set-hexciri-path-default.sh
 111-restart-quiet.sh

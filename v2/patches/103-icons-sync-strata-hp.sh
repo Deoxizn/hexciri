@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Hexciri fork patch 103: icons-sync Strata + HP fixes (two fixes on top of
-# patch 49). Hexciri-original (no upstream PR).
+# patch 49) + the patch 104 HP Scan missing-icon fallback, folded in
+# 2026-12-05 (patch 104 deleted; its three edits run in this same block,
+# after 103's own edits). Hexciri-original (no upstream PR).
 #
 # Fix 1 — hicolor real-file shadow (Strata): when a template is drawn to
 # ~/.local/state/hexciri/current/icons/<name>.svg but
@@ -78,7 +80,8 @@ fork_detail() {
   fi
 }
 CHANGED=0
-# --- Icons-sync Strata + HP fixes (Hexciri-original, patch 103) ---
+# --- Icons-sync Strata + HP fixes + HP Scan missing-icon fallback ---
+# (Hexciri-original, patch 103; patch 104 folded in 2026-12-05) ---
 PY_COUNT_FILE="$(mktemp)"
 export PY_COUNT_FILE
 python3 - "$FORK_OUT" <<'PY' >>"$_patch_log"
@@ -288,6 +291,96 @@ elif (( GENERATED + RECOLORED + REMOVED + REPOINTED + SHADOWED > 0 )); then
 fi
 """)
 
+# --- Folded from patch 104 (2026-12-05): HP Scan missing-icon fallback. ---
+# 104's edits run in this same block, after 103's: its header anchor
+# (# Patch 103 ...) is created by Fix 1b above, and its guard on
+# ensure_hicolor_shadow_links is subsumed (Fix 1c above inserts it).
+# Header note.
+edit("header: patch 104 note", r"""# Patch 103 (two fixes on top of patch 49):
+""", r"""# Patch 104 (one fix on top of patch 103):
+# 6. HP Scan's themed logo when its entry points at a missing icon:
+#    hplip 3.26.6-2 changed hp-uiscan.desktop to Icon=.../Humanity/.../
+#    printer.svg, and the Humanity theme is not installed, so the file
+#    does not exist: the normal claim phase skips the missing source and
+#    the grid shows Scan with no icon. Only HP Scan gets this treatment:
+#    when its Icon is an absolute path whose file does not exist, it is
+#    pointed at the themed hp_logo.png (the same hicolor copy Device
+#    Manager uses), generating that copy first if it is missing. Driven
+#    off the entry content, never a version number or hostname.
+# Patch 103 (two fixes on top of patch 49):
+""")
+
+# The fallback helper, before the absolute-path claim phase.
+edit("add ensure_hp_scan_logo", r"""# --- absolute-path icons (patch 49) ---
+""", r"""# HP Scan's themed logo when its entry points at a missing icon (patch 104).
+# hplip 3.26.6-2 changed hp-uiscan.desktop to
+# Icon=/usr/share/icons/Humanity/devices/48/printer.svg, and the Humanity
+# theme is not installed, so the file does not exist: the normal claim
+# phase skips the missing source and the grid shows Scan with no icon.
+# Only HP Scan gets this treatment: when its Icon is an absolute path whose
+# file does not exist, point it at the themed hp_logo.png (the same hicolor
+# copy Device Manager uses), generating that copy first if it is missing.
+# Driven off the entry content (missing absolute Icon + hp-uiscan
+# identity), never a version number or hostname, so it also covers a
+# machine whose hplip updates later. Never writes a dangling override: if
+# the hp_logo source itself is missing, warn and leave the entry alone.
+ensure_hp_scan_logo() {
+  # Testing seam: HEXCIRI_HP_LOGO_SRC overrides the logo source path (the
+  # real path is fixed: the HP logo file hplip ships).
+  local logo_src="${HEXCIRI_HP_LOGO_SRC:-/usr/share/hplip/data/images/128x128/hp_logo.png}"
+  local key target need stale dir entry cur
+  key=$(key_for_source "$logo_src")
+  target="$LINKS/$key.png"
+  for dir in "${DESKTOP_DIRS[@]}"; do
+    entry="$dir/hp-uiscan.desktop"
+    [[ -f $entry ]] || continue
+    cur=$(read_icon "$entry")
+    [[ $cur == "$target" ]] && continue
+    [[ $cur == /* ]] || continue
+    [[ -f $cur ]] && continue
+    # Missing absolute icon: the themed copy is the fallback, but only
+    # when its source exists; never write a dangling override.
+    if [[ ! -f $logo_src ]]; then
+      skip "hp_logo" "HP logo source $logo_src not found, leaving HP Scan alone"
+      echo "icons-sync: HP logo source $logo_src not found, leaving HP Scan alone" >&2
+      continue
+    fi
+    need=1
+    if [[ -f $target && -n ${STATE_THEME[$key]:-} && ${STATE_SOURCE[$key]:-} == "$logo_src" ]]; then
+      stale=0
+      (( FORCE == 1 )) && stale=1
+      [[ ${STATE_THEME[$key]} != "$THEME_NAME" ]] && stale=1
+      [[ $(stat -c %Y "$logo_src" 2>/dev/null || echo 0) != "${STATE_MTIME[$key]}" ]] && stale=1
+      (( stale == 0 )) && need=0
+    fi
+    if (( need == 1 )) && ! plan_or_generate_raster "$logo_src" "$key"; then
+      [[ -f $target ]] || { skip "hp_logo" "could not generate the themed HP logo, leaving HP Scan alone"; continue; }
+    fi
+    abs_installed["$key"]=1
+    repoint_desktop_entry "$cur" "$key" "raster" "$entry" "$target" || true
+  done
+}
+
+# --- absolute-path icons (patch 49) ---
+""")
+
+# Call the fallback after the claim phase, before the prune phase, so the
+# normal hp_logo generation (when the source is referenced) has already
+# run and the helper only generates the copy when it is missing.
+edit("call ensure_hp_scan_logo after the claim phase", r"""done
+
+# Prune my generated files for apps no longer installed.
+""", r"""done
+
+# HP Scan's themed logo when its entry points at a missing icon (patch 104):
+# runs after the claim phase so the normal hp_logo generation (when the
+# source is referenced) has already run; the helper generates the copy
+# itself when it is missing.
+ensure_hp_scan_logo
+
+# Prune my generated files for apps no longer installed.
+""")
+
 with open(path, "w") as f:
     f.write(s)
 with open(os.environ["PY_COUNT_FILE"], "w") as f:
@@ -303,4 +396,4 @@ printf 'icons-sync strata-hp patch: %d file edits applied\n' "$total_edits" >>"$
 
 # Syntax-check the edited file.
 bash -n "$FORK_OUT/bin/hexciri-icons-sync" || die "bash -n failed on patched hexciri-icons-sync"
-info "  icons-sync strata-hp: hicolor real-file shadow-link (Strata) + absolute-path repoint for Hidden/NoDisplay entries (HP Scan) (patch 103)"
+info "  icons-sync strata-hp: hicolor real-file shadow-link (Strata) + absolute-path repoint for Hidden/NoDisplay entries (HP Scan) + themed HP logo for a missing-icon HP Scan entry (patch 103, 104 folded in)"
