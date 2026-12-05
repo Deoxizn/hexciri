@@ -137,3 +137,4 @@
 148-system-stats-memory.sh
 149-xbox-controllers.sh
 150-log-timestamps.sh
+151-battery-history.sh
