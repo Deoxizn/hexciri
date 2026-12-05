@@ -146,3 +146,4 @@
 157-menu-search-ink.sh
 158-passwordless-indicators.sh
 159-lock-shake.sh
+161-deleted-worktree-shell.sh
