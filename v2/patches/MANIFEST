@@ -153,3 +153,4 @@
 166-theme-step-skip.sh
 167-browser-prewarm.sh
 168-1password-browser-restart.sh
+169-running-checks.sh
