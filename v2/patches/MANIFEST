@@ -147,3 +147,4 @@
 158-passwordless-indicators.sh
 159-lock-shake.sh
 161-deleted-worktree-shell.sh
+162-polkit-cancel-pill.sh
