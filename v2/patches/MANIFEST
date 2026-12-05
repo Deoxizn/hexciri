@@ -119,3 +119,5 @@
 120-clear-bar.sh
 121-monitor-mirror.sh
 122-monitor-boot-reapply.sh
+123-dock-rework.sh
+124-titlebars.sh
