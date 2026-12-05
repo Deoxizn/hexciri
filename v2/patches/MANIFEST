@@ -135,3 +135,4 @@
 146-high-memory-cap.sh
 147-shader-cache-caps.sh
 148-system-stats-memory.sh
+149-xbox-controllers.sh
