@@ -121,3 +121,4 @@
 123-dock-rework.sh
 124-titlebars.sh
 125-remove-119.sh
+126-git-sync-restore.sh
