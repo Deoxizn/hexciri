@@ -666,7 +666,12 @@ current_theme_name() {
   if [ -f "$HOME/.local/state/hexciri/current/theme.name" ]; then
     _t="$(cat "$HOME/.local/state/hexciri/current/theme.name" 2>/dev/null | tr -d '[:space:]')"
   fi
-  if [ -n "$_t" ] && [ -d "$HEXCIRI_PATH/themes/$_t" ]; then
+  # User-installed themes live in ~/.config/hexciri/themes (patch 142,
+  # 2026-12-04): theme-set checks that dir first and theme-install clones
+  # into it, but this only looked at the shipped $HEXCIRI_PATH/themes, so
+  # a user theme (e.g. pastelppuccin) never resolved here and every
+  # re-run that reached the theme step fell back to the default.
+  if [ -n "$_t" ] && { [ -d "$HEXCIRI_PATH/themes/$_t" ] || [ -d "$HOME/.config/hexciri/themes/$_t" ]; }; then
     printf '%s' "$_t"
     return 0
   fi
@@ -4575,7 +4580,7 @@ unset _cur
 # stomped. Only re-apply when the theme changed or the staged files
 # are missing/different.
 _theme_skip=0
-if [ "${IS_RERUN:-0}" = "1" ] && [ -n "$APPLY_THEME" ] && [ -f "$HOME/.local/state/hexciri/current/theme.name" ] && [ "$(cat "$HOME/.local/state/hexciri/current/theme.name" 2>/dev/null | tr -d '[:space:]')" = "$APPLY_THEME" ] && cmp -s "$HEXCIRI_PATH/themes/$APPLY_THEME/colors.toml" "$HOME/.local/state/hexciri/current/theme/colors.toml" 2>/dev/null; then
+if [ "${IS_RERUN:-0}" = "1" ] && [ -n "$APPLY_THEME" ] && [ -f "$HOME/.local/state/hexciri/current/theme.name" ] && [ "$(cat "$HOME/.local/state/hexciri/current/theme.name" 2>/dev/null | tr -d '[:space:]')" = "$APPLY_THEME" ] && { cmp -s "$HEXCIRI_PATH/themes/$APPLY_THEME/colors.toml" "$HOME/.local/state/hexciri/current/theme/colors.toml" 2>/dev/null || cmp -s "$HOME/.config/hexciri/themes/$APPLY_THEME/colors.toml" "$HOME/.local/state/hexciri/current/theme/colors.toml" 2>/dev/null; }; then
   _theme_skip=1
 fi
 if [ "$_theme_skip" = "1" ]; then
