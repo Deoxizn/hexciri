@@ -106,6 +106,25 @@ theme_set() { # <theme-name>
   fi
   hexciri-hook theme-set "$THEME_NAME"
   echo "theme set: $THEME_NAME"
+
+  # Restart the shell so the new theme's icons take effect (patch 140):
+  # themed icons are rendered per-theme and the running shell reads them
+  # at startup, so a theme change otherwise leaves the bar and menu on
+  # the old theme's icons until the next restart. Same mechanism as the
+  # update's "Restarting shell" step (hexciri-restart-shell). Best-effort:
+  # a failed restart only warns, it never fails the theme change. Skipped
+  # when no shell is running (fresh install, login).
+  if pgrep -x quickshell >/dev/null 2>&1; then
+    if command -v hexciri-restart-shell >/dev/null 2>&1; then
+      hexciri-restart-shell >/dev/null 2>&1 || echo "hexciri-theme-set: shell restart failed, restart the shell manually (run: hexciri-restart-shell)" >&2
+    elif [[ -x $SCRIPT_DIR/hexciri-restart-shell ]]; then
+      "$SCRIPT_DIR/hexciri-restart-shell" >/dev/null 2>&1 || echo "hexciri-theme-set: shell restart failed, restart the shell manually (run: hexciri-restart-shell)" >&2
+    elif [[ -x ${HEXCIRI_PATH:-/usr/share/hexciri}/bin/hexciri-restart-shell ]]; then
+      "${HEXCIRI_PATH:-/usr/share/hexciri}/bin/hexciri-restart-shell" >/dev/null 2>&1 || echo "hexciri-theme-set: shell restart failed, restart the shell manually (run: hexciri-restart-shell)" >&2
+    else
+      echo "hexciri-theme-set: hexciri-restart-shell not found, restart the shell manually for the new icons" >&2
+    fi
+  fi
 }
 
 # ══════════════════════════════════════════════ hexciri-theme-ensure
@@ -210,6 +229,11 @@ theme_install() { # <git-url>
   mkdir -p "$HOME/.config/hexciri/themes"
   git clone "$url" "$dest"
   echo "installed $name (added $entry to the extras list — delete that line to uninstall)"
+
+  # Apply the new theme so its icons take effect immediately (patch 140):
+  # install alone only stages the files, and theme-set restarts the shell.
+  # A set failure warns but does not fail the install.
+  theme_set "$name" || echo "hexciri-theme-install: installed $name but could not apply it (run: hexciri-theme-set $name)" >&2
 }
 
 # ══════════════════════════════════════════════ theme git sync helpers
