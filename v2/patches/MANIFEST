@@ -127,3 +127,4 @@
 130-lpmd-fresh-install.sh
 131-superwhisper-remove-path.sh
 132-display-mode-dedicated.sh
+133-theme-install-strip-prefixes.sh

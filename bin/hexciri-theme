@@ -174,13 +174,13 @@ theme_install() { # <git-url>
   [[ $url =~ ^https://github.com/([^/]+)/(.+?)(\.git)?$ ]] || { echo "url must be github.com/<owner>/<repo>[.git]" >&2; exit 1; }
   owner="${BASH_REMATCH[1]}"
   reponame="${BASH_REMATCH[2]}"
-  # For the dest name: keep the repo slug as-is (no omarchy-/ -theme stripping
-  # for nonconforming repos); only derive the short name from a convention repo.
-  if [[ $reponame =~ ^omarchy-(.+)-theme$ ]]; then
-    name="${BASH_REMATCH[1]}"
-  else
-    name="$reponame"
-  fi
+  # Short name: strip a trailing .git (the URL regex can leave it on,
+  # bash ERE has no non-greedy quantifier), then strip an omarchy- or
+  # hexciri- prefix and a -theme suffix, so omarchy-<name>-theme,
+  # hexciri-<name>-theme, omarchy-<name> and hexciri-<name> all install
+  # as <name>. A plain <name> repo is left as-is.
+  reponame="${reponame%.git}"
+  name="$(printf '%s' "$reponame" | sed -E 's/^(omarchy|hexciri)-//; s/-theme$//')"
   name="$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]' | tr ' ' '-')"
   [[ -n $name ]] || { echo "bad theme name" >&2; exit 1; }
 
@@ -199,7 +199,7 @@ theme_install() { # <git-url>
     sed -E 's/[[:space:]]*#.*$//; s/^[[:space:]]+//; s/[[:space:]]+$//' "$shipped" | rg -v '^$' > "$override"
   fi
   touch "$override"
-  if [[ $reponame =~ ^omarchy-.*-theme$ ]]; then
+  if [[ $reponame =~ ^(omarchy|hexciri)-.*-theme$ ]]; then
     entry="$owner/$name"
     grep -qE "^$owner/$name([[:space:]]|$)" "$override" 2>/dev/null || printf '%s\n' "$entry" >> "$override"
   else
@@ -361,15 +361,19 @@ theme_extras() { # [--run sync|remove]
   }
 
   # The extras list accepts a bare owner/repo (the literal repo path you'd paste
-  # after github.com/, any naming) plus the omarchy-<name>-theme convention:
+  # after github.com/, any naming) plus the omarchy-<name>-theme /
+  # hexciri-<name>-theme conventions:
   #   owner/omarchy-foo-theme  -> literal clone, dir foo
-  #   owner/foo                -> literal owner/foo, fallback to owner/omarchy-foo-theme
+  #   owner/hexciri-foo-theme  -> literal clone, dir foo
+  #   owner/foo                -> literal owner/foo, fallback to owner/omarchy-foo-theme, then owner/hexciri-foo-theme
   #   https://github.com/...   -> explicit full URL (any repo)
-  # short_name() normalizes omarchy-<name>-theme -> <name> so all spellings
-  # reconcile to the same install dir.
+  # short_name() normalizes omarchy-<name>-theme / hexciri-<name>-theme /
+  # omarchy-<name> / hexciri-<name> -> <name> so all spellings
+  # reconcile to the same install dir. A plain <name> is unchanged.
   short_name() {  # <repo-or-name> -> short theme name
     local n="$1"
-    if [[ $n =~ ^omarchy-(.+)-theme$ ]]; then printf '%s\n' "${BASH_REMATCH[1]}"; else printf '%s\n' "$n"; fi
+    n="${n%.git}"
+    printf '%s\n' "$n" | sed -E 's/^(omarchy|hexciri)-//; s/-theme$//'
   }
 
   # Every short theme name the extra list mentions (normalized), for reconcile.
@@ -392,15 +396,17 @@ theme_extras() { # [--run sync|remove]
   split_line() { printf '%s\n' "$1" | sed 's|^\(.*\)/\([^/]*\)$|\1 \2|'; }
 
   op_sync_extra() {
-    local line owner name dest url conv_url count=0 pulled=0 unchanged=0 skipped=0 removed=0 installed listed st
+    local line owner name dest url conv_url conv_url2 count=0 pulled=0 unchanged=0 skipped=0 removed=0 installed listed st
     echo "Syncing Extra themes from $(basename "$(list_for extra)") ..."
     while read -r line; do
       [[ -z $line ]] && continue
       conv_url=""
+      conv_url2=""
       # Lines starting with http:// or https:// are explicit full URLs; all
       # other lines are <owner>/<repo>. A bare owner/repo is the literal repo
       # path (everything after github.com/), with a fallback to the
-      # omarchy-<name>-theme convention so both spellings keep working:
+      # omarchy-<name>-theme / hexciri-<name>-theme conventions so both
+      # spellings keep working:
       #   HANCORE-linux/omarchy-aamis-theme  -> literal (convention repo)
       #   HANCORE-linux/aamis                -> convention fallback
       #   signaldirective/neo-eldritch       -> literal (any naming)
@@ -412,11 +418,12 @@ theme_extras() { # [--run sync|remove]
         [[ -n $owner && -n $repo ]] || continue
         repo="${repo%.git}"
         name="$(short_name "$repo")"
-        if [[ $repo =~ ^omarchy-.+-theme$ ]]; then
+        if [[ $repo =~ ^(omarchy|hexciri)-.+-theme$ ]]; then
           url="https://github.com/$owner/$repo.git"
         else
           url="https://github.com/$owner/$repo.git"
           conv_url="https://github.com/$owner/omarchy-$name-theme.git"
+          conv_url2="https://github.com/$owner/hexciri-$name-theme.git"
         fi
       fi
       if is_default "$name"; then
@@ -443,9 +450,11 @@ theme_extras() { # [--run sync|remove]
         count=$((count+1)); echo "- installed $name"
       elif [[ -n $conv_url && $conv_url != "$url" ]] && GIT_TERMINAL_PROMPT=0 git clone "$conv_url" "$dest" 2>/dev/null; then
         count=$((count+1)); echo "- installed $name (via $conv_url)"
+      elif [[ -n $conv_url2 && $conv_url2 != "$url" && $conv_url2 != "$conv_url" ]] && GIT_TERMINAL_PROMPT=0 git clone "$conv_url2" "$dest" 2>/dev/null; then
+        count=$((count+1)); echo "- installed $name (via $conv_url2)"
       else
         if [[ -n $conv_url && $conv_url != "$url" ]]; then
-          echo "- FAILED $name: no usable repo at $url nor $conv_url (typo? private repo?)"
+          echo "- FAILED $name: no usable repo at $url, $conv_url nor $conv_url2 (typo? private repo?)"
         else
           echo "- FAILED $name: no usable repo at $url (typo? private repo?)"
         fi
@@ -476,7 +485,8 @@ theme_extras() { # [--run sync|remove]
     while read -r line; do
       [[ -z $line ]] && continue
       # Normalize like sync does: basename sans .git, then strip
-      # omarchy-<name>-theme -> <name> so both list spellings remove the same dir.
+      # omarchy-<name>-theme / hexciri-<name>-theme -> <name> so all list
+      # spellings remove the same dir.
       n="$(basename "$(sed 's/\.git$//' <<< "$line")")"
       n="$(short_name "$n")"
       [[ -n $n ]] || continue
