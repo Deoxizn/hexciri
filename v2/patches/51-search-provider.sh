@@ -25,9 +25,14 @@
 # V2-native picker, no Settings tab, no fuzzel. The child rows are
 # GENERATED from the provider table at apply time, not baked in, so a later
 # table change regenerates them on the next update instead of drifting.
-# New rows use icon:"" deliberately: a missing icon renders cleanly (the
+# Provider rows use icon:"" deliberately: a missing icon renders cleanly (the
 # submenu headers already do this), a wrong Nerd Font codepoint would render
 # a tofu box, and the sim cannot verify glyph rendering.
+# 2026-12-05 (patch consolidation, step 7): patch 53 folded in. The three
+# theme rows (Sync Themes List, Sync Theme Icons, Themes list) now carry
+# their sibling rows' icons at creation time (palette / Extra Icons),
+# read from the live menu at apply time, instead of icon:"" + a later
+# copy pass. The final menu is identical to the 51+53 chain.
 #
 # Change 3 -- Update sync rows (same jsonc).
 # After update.themes ("Extra Themes"): "Sync Themes List", which runs
@@ -155,6 +160,34 @@ def checked_value(name):
     return ('[[ "$(cat $HOME/.local/state/hexciri/search-provider '
             '2>/dev/null || echo google)" == "%s" ]]' % name)
 
+try:
+    with open(menu, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+except FileNotFoundError:
+    _die("%s not found in fork output, patch 02 must be applied first" % menu)
+
+
+def parse_menu(raw):
+    stripped = re.sub(r'^\s*//[^\n]*(\n|$)', '', raw, flags=re.M)
+    stripped = re.sub(r',(\s*[}\]])', r'\1', stripped)
+    try:
+        return json.loads(stripped)
+    except Exception as e:  # noqa: BLE001 - any parse failure is fatal here
+        _die("menu jsonc does not parse, shell would show an empty menu: %s" % e)
+
+
+# Theme-row icons (folded in from patch 53): copy the sibling rows' icon
+# values from the live menu, never retype a PUA glyph. Sync Themes List
+# and Themes list take the Extra Themes palette icon; Sync Theme Icons
+# takes the Extra Icons icon.
+_menu_parsed = parse_menu("\n".join(lines) + "\n")
+_themes_icon = (_menu_parsed.get("update.themes") or {}).get("icon")
+_icons_icon = (_menu_parsed.get("update.icons") or {}).get("icon")
+if not _themes_icon:
+    _die("sibling row update.themes has no icon to copy")
+if not _icons_icon:
+    _die("sibling row update.icons has no icon to copy")
+
 block_a = ['  "setup.config.search-provider": {"icon":"","label":"Search provider"},']
 for name, label in providers:
     block_a.append(
@@ -162,20 +195,14 @@ for name, label in providers:
         '"checked":%s,"action":"hexciri-search-provider %s"},'
         % (name, label, json.dumps(checked_value(name)), name))
 block_a.append(
-    '  "setup.config.themes-list": {"icon":"","label":"Themes list",'
+    '  "setup.config.themes-list": {"icon":' + json.dumps(_themes_icon, ensure_ascii=False) + ',"label":"Themes list",'
     '"action":"hexciri-launch-editor \\"$HOME/.config/hexciri/themes.list\\""},')
-block_b = ('  "update.themes-sync": {"icon":"","label":"Sync Themes List",'
+block_b = ('  "update.themes-sync": {"icon":' + json.dumps(_themes_icon, ensure_ascii=False) + ',"label":"Sync Themes List",'
            '"action":"hexciri-launch-floating-terminal-with-presentation '
            '\'hexciri theme sync\'"},')
-block_c = ('  "update.icons-sync": {"icon":"","label":"Sync Theme Icons",'
+block_c = ('  "update.icons-sync": {"icon":' + json.dumps(_icons_icon, ensure_ascii=False) + ',"label":"Sync Theme Icons",'
            '"action":"hexciri-launch-floating-terminal-with-presentation '
            '\'hexciri icons sync\'"},')
-
-try:
-    with open(menu) as f:
-        lines = f.read().splitlines()
-except FileNotFoundError:
-    _die("%s not found in fork output, patch 02 must be applied first" % menu)
 
 
 def key_index(key):
@@ -214,6 +241,23 @@ else:
 
 
 def insert_after(anchor_key, new_line, label):
+    # The new row's own key: if it already exists, never duplicate it.
+    # A pre-fold tree (old 51 rows with icon:"") upgrades in place; a
+    # row already carrying the icon skips; anything else dies.
+    m = re.match(r'\s*"([^"]+)":', new_line)
+    new_key = m.group(1)
+    i = key_index(new_key)
+    if i is not None:
+        if lines[i] == new_line:
+            print("menu: %s already present, skipping" % label)
+            return False
+        if '"icon":""' in lines[i]:
+            lines[i] = new_line
+            changed.append(label + " (icon set)")
+            print("patched: %s (icon set)" % label)
+            return True
+        _die('row "%s" already present with an unexpected icon value, refusing to clobber: %s'
+             % (new_key, lines[i].strip()))
     if new_line in lines:
         print("menu: %s already present, skipping" % label)
         return False
@@ -281,6 +325,13 @@ if "hexciri theme sync" not in sync_row.get("action", ""):
 icons_row = _row("update.icons-sync")
 if "hexciri icons sync" not in icons_row.get("action", ""):
     _die("icons sync row does not call hexciri icons sync")
+# Theme-row icons (folded in from patch 53): must match their siblings.
+if sync_row.get("icon") != parsed["update.themes"].get("icon"):
+    _die("themes sync row icon does not match sibling update.themes")
+if icons_row.get("icon") != parsed["update.icons"].get("icon"):
+    _die("icons sync row icon does not match sibling update.icons")
+if themes_row.get("icon") != parsed["update.themes"].get("icon"):
+    _die("themes list row icon does not match sibling update.themes")
 # No duplicate keys: json.loads keeps the last, so count in the raw text.
 for key in (["setup.config.search-provider", "setup.config.themes-list",
             "update.themes-sync", "update.icons-sync"]
@@ -297,4 +348,4 @@ CHANGED=$((CHANGED + _PY_EDITS))
 rm -f "$_PY_OUT"
 
 printf 'search provider patch: %d menu row blocks applied\n' "$CHANGED" >>"$_patch_log"
-info "  patch 51: search provider picker rows in Setup > Config, themes list row, theme/icon sync rows in Update"
+info "  patch 51: search provider picker rows in Setup > Config, themes list row, theme/icon sync rows in Update (53 folded in: theme rows carry sibling icons)"
