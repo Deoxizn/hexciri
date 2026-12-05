@@ -200,8 +200,10 @@ if all_row.get("label") != "All configs":
     _die("all-configs row label is %r, want 'All configs'" % all_row.get("label"))
 if "hexciri-reinstall-configs" not in all_row.get("action", ""):
     _die("all-configs row does not call hexciri-reinstall-configs")
-# Patch 51's rows must be untouched by this move.
-for key in ("setup.config.search-provider", "setup.config.themes-list",
+# Patch 51's rows must be untouched by this move. (The search-provider
+# picker rows are gone since patch 175; only the themes-list and sync rows
+# remain from patch 51.)
+for key in ("setup.config.themes-list",
             "update.themes-sync", "update.icons-sync"):
     if parsed.get(key) is None:
         _die("menu jsonc lost patch 51 row %s" % key)

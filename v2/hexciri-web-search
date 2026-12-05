@@ -10,6 +10,13 @@
 # Hexciri web search, 2026-11-24 (Devi: in v1 Mod+Shift+S was web search
 # and Mod+Shift+C was calculator).
 #
+# 2026-12-05 (patch 175): the Mod+Shift+S keybind is GONE. Web search
+# now happens through bang searches in the menu/dock search line
+# ("!g query", "!b", "!ddg", "!yt", "!arch", user bangs in
+# ~/.config/hexciri/search-bangs.json). This script stays as a terminal
+# utility: the same prompt flow, the same provider table, the same state
+# file, and Bangs.js mirrors this table for the bang engine.
+#
 # v1 ran `hexciri-fuzzel search`: a fuzzel --dmenu prompt, then xdg-open
 # on the default provider's URL (provider table in hexciri-fuzzel, default
 # google, override in ~/.local/state/hexciri/search-provider). v2 has no

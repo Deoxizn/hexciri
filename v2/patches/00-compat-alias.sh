@@ -146,7 +146,7 @@ else:
 # bindings.lua loader: it would double-register every bindings file
 # hexciri.lua already requires individually.
 _anchor = 'require_optional.module("default.hypr.bindings.applications")'
-_bindline = 'require("default.hypr.bindings.hexciri")  -- Hexciri custom binds: Super+Ctrl+S Settings, Super+Shift+S web search, Super+Shift+C calculator, monocle cycle, Brave incognito, Messenger, screen record'
+_bindline = 'require("default.hypr.bindings.hexciri")  -- Hexciri custom binds: Super+Ctrl+S Settings, Super+Shift+C calculator, monocle cycle, Brave incognito, Messenger, screen record'
 with open(path) as f:
     _c = f.read()
 if "default.hypr.bindings.hexciri" in _c:

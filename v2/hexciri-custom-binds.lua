@@ -49,14 +49,11 @@ o.bind("SUPER + CTRL + S", "Hexciri Settings", "hexciri-launch-settings")
 -- Screen record on Alt+Print. Region/screenshot stay on Omarchy's binds.
 o.bind("ALT + Print", "Screen record", "hexciri-capture-screenrecording")
 
--- Web search / calculator, v1 binds restored 2026-11-24 (Devi).
--- Omarchy's regions/global.lua binds these chords to Google Maps /
--- Hey Calendar webapps; the installer fork patch removes those two
--- lines, so these are the only binds on the chords. Search prompts
--- via hexciri-menu-input (QS menu) and opens in Brave Origin, the
--- v2 default browser, via hexciri-web-search (v1 provider table,
--- default google, state file ~/.local/state/hexciri/search-provider).
-o.bind("SUPER + SHIFT + S", "Web search", "hexciri-web-search")
+-- Calculator, v1 bind restored 2026-11-24 (Devi). Super+Shift+S was
+-- web search in v1 (hexciri-web-search); 2026-12-05 (patch 175) web
+-- search moved to bang searches in the menu/dock search line ("!g
+-- query", "!b", "!ddg", "!yt", "!arch", user bangs in
+-- ~/.config/hexciri/search-bangs.json), so the chord is unbound now.
 -- Calculator is deliberately also on Super+Shift+Q (Omarchy's chord,
 -- applications.lua, gnome-calculator in v2): Q and C are the same app,
 -- and the cheatsheet already lists Calculator as an alternative-chord

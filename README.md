@@ -46,7 +46,6 @@ That is the normal path now. It runs system packages (pacman, AUR via yay, mise)
 | `Mod+Alt+Space` | Menu |
 | `Mod+Ctrl+S` | Hexciri Settings |
 | `Mod+Ctrl+Shift+S` | Share |
-| `Mod+Shift+S` | Web search |
 | `Mod+Shift+C` | Calculator |
 | `Mod+Shift+M` | Spotify |
 | `Mod+Shift+T` | System monitor (`btm`) |

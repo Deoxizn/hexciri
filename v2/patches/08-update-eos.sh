@@ -170,16 +170,18 @@ if [ -f "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-sync" ]; then
 else
   die "v2/hexciri-theme-sync not in the installer tree, hexciri theme sync will not exist"
 fi
-# hexciri-web-search (repo file v2/hexciri-web-search): Super+Shift+S
-# web search. v1 web search without fuzzel: prompt via
-# hexciri-menu-input (QS menu), provider table + state file kept from
-# v1, result opened in Brave Origin via hexciri-launch-browser.
+# hexciri-web-search (repo file v2/hexciri-web-search): terminal web
+# search (the Super+Shift+S keybind is gone since patch 175; web search
+# is bang searches in the menu/dock search line now). v1 web search
+# without fuzzel: prompt via hexciri-menu-input (QS menu), provider
+# table + state file kept from v1, result opened in Brave Origin via
+# hexciri-launch-browser.
 if [ -f "$HEXCIRI_REPO_ROOT/v2/hexciri-web-search" ]; then
   cp -a "$HEXCIRI_REPO_ROOT/v2/hexciri-web-search" "$FORK_OUT/bin/hexciri-web-search"
   chmod +x "$FORK_OUT/bin/hexciri-web-search"
-  info "  web search: hexciri-web-search installed (Super+Shift+S, QS prompt, Brave Origin)"
+  info "  web search: hexciri-web-search installed (terminal use, QS prompt, Brave Origin)"
 else
-  die "v2/hexciri-web-search not in the installer tree, Super+Shift+S web search will not exist"
+  die "v2/hexciri-web-search not in the installer tree, terminal web search will not exist"
 fi
 # hexciri-font-maple-cn-present (repo file v2/hexciri-font-maple-cn-present):
 # exit 0 if any Maple Mono NF CN package is installed (either AUR name).

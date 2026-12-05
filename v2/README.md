@@ -19,7 +19,7 @@ Shell: Omarchy shell, forked and renamed to Hexciri. Hyprland + Quickshell only,
 - `hexciri-theme-hook-gtk.sh`, `hexciri-theme-hook-adapta.sh`, `hexciri-theme-hook-thpm.sh`, `hexciri-theme-hook.toml`, `hexciri-theme-env.sh`, theme-set.d hooks. GTK/signals, Adapta opt-in, THPM.
 - `hexciri-theme-link`, trusted theme symlinks, restores theme Lua. `hexciri theme link <git-url>`.
 - `hexciri-theme-sync`, bulk themes. `hexciri theme sync`, reads `~/.config/hexciri/themes.list`.
-- `hexciri-web-search`, web search, `Mod+Shift+S`, QS prompt, Brave Origin.
+- `hexciri-web-search`, web search, terminal use only (bang searches `!g`, `!b`, `!ddg`, `!yt`, `!arch` in the menu/dock search replaced the `Mod+Shift+S` keybind), QS prompt, Brave Origin.
 - `hexciri-custom-binds.lua`, Hexciri-only binds. `hexciri-custom-apps.lua`, Hexciri-only window rules.
 - `hexciri-font-maple-cn-present`, Maple Mono NF CN installed check, both AUR names.
 - `hexciri-speedtest-client`, curl-based speed test, used by System > Network.

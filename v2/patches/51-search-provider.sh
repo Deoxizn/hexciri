@@ -1,33 +1,23 @@
 #!/usr/bin/env bash
-# Hexciri fork patch 51: search-provider picker + Setup > Config rows + Update sync rows (Devi 2026-11-27).
-# Hexciri-original (no upstream PR): V2 has Super+Shift+S search but no way
-# to change the provider, like V1 had (bin/hexciri-search-provider, fuzzel).
+# Hexciri fork patch 51: Setup > Config rows + Update sync rows (Devi 2026-11-27).
+# Hexciri-original (no upstream PR).
 #
-# Change 1 -- the picker itself (repo file, not a fork file).
-# bin/hexciri-search-provider is rewritten for v2: same state file
-# (~/.local/state/hexciri/search-provider), same NAME-argument path, same
-# notify-send, but the provider table now comes from v2/hexciri-web-search
-# (`providers` subcommand) instead of hexciri-fuzzel, and the no-arg picker
-# is gum choose in a terminal (gum is in hexciri-base.packages) instead of
-# fuzzel --dmenu. This patch only bash -n checks the script; the updater's
-# git sync + ~/.local/bin symlink refresh deploys repo bin/ scripts, so no
-# install step is needed here.
+# 2026-12-05 (patch 175): the "Search provider" picker rows are GONE.
+# They picked the default provider for the Super+Shift+S web search, and
+# that flow is replaced by bang searches in the menu/dock search line
+# ("!g query", "!b", "!ddg", "!yt", "!arch", user bangs in
+# ~/.config/hexciri/search-bangs.json). A per-query bang needs no default
+# provider, so the picker rows and their header are removed by this patch
+# (and never regenerated); bin/hexciri-search-provider and
+# v2/hexciri-web-search stay as terminal utilities for the CLI flow.
+# The removal below converges from the old-51 state (header + provider
+# rows + themes-list row) and from the new state (themes-list row only);
+# a half-present tree (header without themes-list) still dies loud.
 #
-# Change 2 -- Setup > Config rows (default/hexciri/hexciri-menu.jsonc).
-# After setup.config.xcompose, the last Config child: a "Search provider"
-# submenu header, one child row per provider from the live
-# hexciri-web-search table (label from the table, checked expression reads
-# the state file with a google fallback, action hexciri-search-provider
-# <name>), then a "Themes list" row that opens ~/.config/hexciri/themes.list
-# in the editor, following the sibling rows' hexciri-launch-editor
-# convention. The picker rows follow the Setup > Defaults choose-one-of-N
-# pattern (per-option checked + plain setter action); the QS menu is the
-# V2-native picker, no Settings tab, no fuzzel. The child rows are
-# GENERATED from the provider table at apply time, not baked in, so a later
-# table change regenerates them on the next update instead of drifting.
-# Provider rows use icon:"" deliberately: a missing icon renders cleanly (the
-# submenu headers already do this), a wrong Nerd Font codepoint would render
-# a tofu box, and the sim cannot verify glyph rendering.
+# Change 1 -- Setup > Config rows (default/hexciri/hexciri-menu.jsonc).
+# After setup.config.xcompose, the last Config child: a "Themes list" row
+# that opens ~/.config/hexciri/themes.list in the editor, following the
+# sibling rows' hexciri-launch-editor convention.
 # 2026-12-05 (patch consolidation, step 7): patch 53 folded in. The three
 # theme rows (Sync Themes List, Sync Theme Icons, Themes list) now carry
 # their sibling rows' icons at creation time (palette / Extra Icons),
@@ -87,32 +77,19 @@ warn() { printf 'WARN: %s\n' "$1"; }
 die() { printf 'ERROR: %s\n' "51-search-provider.sh: $1" >&2; exit 1; }
 CHANGED=0
 
-# --- 1. Companion files must exist in the installer tree ---
-# v2/hexciri-web-search carries the provider table this patch generates
-# rows from; bin/hexciri-search-provider is the picker the new rows call.
-# Both are repo files (patch 08's pattern: die rather than ship stale).
-WS="$HEXCIRI_REPO_ROOT/v2/hexciri-web-search"
-[ -f "$WS" ] || die "v2/hexciri-web-search not in the installer tree ($WS), search provider rows cannot be generated"
-PICKER="$HEXCIRI_REPO_ROOT/bin/hexciri-search-provider"
-[ -f "$PICKER" ] || die "bin/hexciri-search-provider not in the installer tree ($PICKER), the menu rows would call a missing script"
-bash -n "$WS" || die "bash -n failed on v2/hexciri-web-search"
-bash -n "$PICKER" || die "bash -n failed on bin/hexciri-search-provider"
-
-# --- 2. Menu rows (Setup > Config + Update) ---
+# --- 1. Menu rows (Setup > Config + Update) ---
 # The python block prints one "patched: ..." line per applied row block
 # (or an "already present, skipping" line); output goes through a temp
 # file, not straight to $_patch_log, so a trailing info line cannot
 # clobber it (patch 50's pattern).
-step "Patching search provider picker rows + theme sync rows into the menu"
+step "Patching theme sync rows into the menu (search provider picker removed by patch 175)"
 _PY_OUT="$(mktemp)"
-python3 - "$FORK_OUT" "$WS" >"$_PY_OUT" 2>&1 <<'PY' || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; die "patch 51 menu edit failed"; }
+python3 - "$FORK_OUT" >"$_PY_OUT" 2>&1 <<'PY' || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; die "patch 51 menu edit failed"; }
 import json
 import re
-import subprocess
 import sys
 
 fork = sys.argv[1]
-ws = sys.argv[2]
 menu = fork + "/default/hexciri/hexciri-menu.jsonc"
 
 
@@ -121,44 +98,9 @@ def _die(msg):
     sys.exit(1)
 
 
-# Providers: run the live table, never a baked copy. One line per provider,
-# name<TAB>label<TAB>url, LC_ALL=C sorted by the script itself.
-try:
-    proc = subprocess.run(["bash", ws, "providers"],
-                          capture_output=True, text=True, timeout=30)
-except Exception as e:  # noqa: BLE001 - any launch failure is fatal here
-    _die("could not run hexciri-web-search providers: %s" % e)
-if proc.returncode != 0:
-    _die("hexciri-web-search providers failed (exit %d): %s"
-         % (proc.returncode, proc.stderr.strip()))
-providers = []
-seen = set()
-for line in proc.stdout.splitlines():
-    if not line:
-        continue
-    parts = line.split("\t")
-    if len(parts) != 3:
-        _die("hexciri-web-search providers line has %d fields, want 3: %r"
-             % (len(parts), line))
-    name, label, _url = parts
-    if not re.fullmatch(r"[a-z0-9]+", name):
-        _die("provider name is not [a-z0-9]+: %r" % name)
-    if not label or '"' in label or "\\" in label:
-        _die("provider label is empty or needs JSON escaping: %r" % label)
-    if name in seen:
-        _die("duplicate provider name: %r" % name)
-    seen.add(name)
-    providers.append((name, label))
-if not providers:
-    _die("hexciri-web-search providers listed no providers")
-
-# Checked expression, same shape as the Setup > Defaults browser rows:
-# [[ "$(...)" == "<name>" ]]. Reads the state file, google when missing.
-# Built with json.dumps so the file text is escaped correctly and the
-# parsed value compares equal to this plain string.
-def checked_value(name):
-    return ('[[ "$(cat $HOME/.local/state/hexciri/search-provider '
-            '2>/dev/null || echo google)" == "%s" ]]' % name)
+# No provider table here any more (patch 175): the search-provider picker
+# rows are removed, not regenerated. The only row this patch owns in
+# Setup > Config is the themes-list row below.
 
 try:
     with open(menu, encoding="utf-8") as f:
@@ -188,15 +130,9 @@ if not _themes_icon:
 if not _icons_icon:
     _die("sibling row update.icons has no icon to copy")
 
-block_a = ['  "setup.config.search-provider": {"icon":"","label":"Search provider"},']
-for name, label in providers:
-    block_a.append(
-        '  "setup.config.search-provider.%s": {"icon":"","label":"%s",'
-        '"checked":%s,"action":"hexciri-search-provider %s"},'
-        % (name, label, json.dumps(checked_value(name)), name))
-block_a.append(
+block_a = [
     '  "setup.config.themes-list": {"icon":' + json.dumps(_themes_icon, ensure_ascii=False) + ',"label":"Themes list",'
-    '"action":"hexciri-launch-editor \\"$HOME/.config/hexciri/themes.list\\""},')
+    '"action":"hexciri-launch-editor \\"$HOME/.config/hexciri/themes.list\\""},']
 block_b = ('  "update.themes-sync": {"icon":' + json.dumps(_themes_icon, ensure_ascii=False) + ',"label":"Sync Themes List",'
            '"action":"hexciri-launch-floating-terminal-with-presentation '
            '\'hexciri theme sync\'"},')
@@ -216,28 +152,35 @@ def key_index(key):
 
 changed = []
 
-# Block A: replace-or-insert. If the header + themes-list rows are already
-# there, the block between them must match the freshly generated one (run 2
-# is a no-op; a provider-table change regenerates the rows in place).
-# Otherwise insert the whole block after setup.config.xcompose.
+# Block A: remove the old search-provider picker rows, keep the themes-list
+# row. Old-51 state is header + provider rows + themes-list row; new state
+# is just the themes-list row. A header without a themes-list row is a
+# half-present tree and dies loud, same as before.
 h = key_index("setup.config.search-provider")
 t = key_index("setup.config.themes-list")
-if h is not None or t is not None:
-    if h is None or t is None or t <= h:
+if h is not None and t is None:
+    _die("search provider block is half-present (header=%s themes-list=%s), refusing to guess" % (h, t))
+if h is not None:
+    if t <= h:
         _die("search provider block is half-present (header=%s themes-list=%s), refusing to guess" % (h, t))
-    if lines[h:t + 1] == block_a:
-        print("menu: search provider + themes list rows already present, skipping")
+    del lines[h:t]
+    changed.append("search provider picker rows removed")
+    print("patched: search provider picker rows removed from Setup > Config (bangs replace them)")
+    t = key_index("setup.config.themes-list")
+if t is not None:
+    if lines[t] == block_a[0]:
+        print("menu: themes list row already present, skipping")
     else:
-        lines[h:t + 1] = block_a
-        changed.append("search provider + themes list rows (regenerated from provider table)")
-        print("patched: search provider + themes list rows in Setup > Config (regenerated from provider table)")
+        lines[t] = block_a[0]
+        changed.append("themes list row (regenerated)")
+        print("patched: themes list row in Setup > Config")
 else:
     x = key_index("setup.config.xcompose")
     if x is None:
         _die('anchor "setup.config.xcompose" not found in menu jsonc')
     lines[x + 1:x + 1] = block_a
-    changed.append("search provider + themes list rows")
-    print("patched: search provider + themes list rows in Setup > Config")
+    changed.append("themes list row")
+    print("patched: themes list row in Setup > Config")
 
 
 def insert_after(anchor_key, new_line, label):
@@ -302,20 +245,11 @@ def _row(key):
     return row
 
 
-if set(_row("setup.config.search-provider").keys()) != {"icon", "label"}:
-    _die("setup.config.search-provider header has unexpected keys")
-for name, label in providers:
-    row = _row("setup.config.search-provider." + name)
-    if set(row.keys()) != {"icon", "label", "checked", "action"}:
-        _die("search provider row %s has unexpected keys %s"
-             % (name, sorted(row.keys())))
-    if row["label"] != label:
-        _die("search provider row %s label is %r, want %r"
-             % (name, row["label"], label))
-    if row["checked"] != checked_value(name):
-        _die("search provider row %s checked expression is wrong" % name)
-    if row["action"] != "hexciri-search-provider " + name:
-        _die("search provider row %s action is wrong" % name)
+if "setup.config.search-provider" in parsed:
+    _die("setup.config.search-provider header still present, picker rows were not removed")
+for key in parsed:
+    if key.startswith("setup.config.search-provider."):
+        _die("search provider row %s still present, picker rows were not removed" % key)
 themes_row = _row("setup.config.themes-list")
 if themes_row.get("action") != 'hexciri-launch-editor "$HOME/.config/hexciri/themes.list"':
     _die("themes list row action is wrong: %r" % themes_row.get("action"))
@@ -333,19 +267,18 @@ if icons_row.get("icon") != parsed["update.icons"].get("icon"):
 if themes_row.get("icon") != parsed["update.themes"].get("icon"):
     _die("themes list row icon does not match sibling update.themes")
 # No duplicate keys: json.loads keeps the last, so count in the raw text.
-for key in (["setup.config.search-provider", "setup.config.themes-list",
-            "update.themes-sync", "update.icons-sync"]
-           + ["setup.config.search-provider." + n for n, _l in providers]):
+for key in ["setup.config.themes-list", "update.themes-sync",
+            "update.icons-sync"]:
     if raw.count('"%s":' % key) != 1:
         _die('menu key "%s" occurs %d times in the file'
              % (key, raw.count('"%s":' % key)))
-print("menu jsonc parses (%d entries, 9 root entries, %d search providers)"
-      % (len(parsed), len(providers)))
+print("menu jsonc parses (%d entries, 9 root entries)"
+      % (len(parsed),))
 PY
 cat "$_PY_OUT" >>"$_patch_log"
 _PY_EDITS=$(grep -c '^patched: ' "$_PY_OUT" || true)
 CHANGED=$((CHANGED + _PY_EDITS))
 rm -f "$_PY_OUT"
 
-printf 'search provider patch: %d menu row blocks applied\n' "$CHANGED" >>"$_patch_log"
-info "  patch 51: search provider picker rows in Setup > Config, themes list row, theme/icon sync rows in Update (53 folded in: theme rows carry sibling icons)"
+printf 'themes list + sync rows patch: %d menu row blocks applied\n' "$CHANGED" >>"$_patch_log"
+info "  patch 51: themes list row in Setup > Config, theme/icon sync rows in Update (53 folded in: theme rows carry sibling icons); search provider picker rows removed, bangs replace them (patch 175)"
