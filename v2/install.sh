@@ -326,7 +326,24 @@ upstream_fingerprint() {
 }
 installer_tree_sha() {
   {
-    sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null || printf 'missing %s\n' "$INSTALLER_DIR/install.sh"
+    # Patch 114: the marker must reflect the SYNCED tree (what the
+    # wrapper compared against), not the post-patch tree. Patches
+    # rewrite install.sh in the tree, so hashing the live file here
+    # makes the marker differ from the wrapper's NEW_SHA whenever a
+    # patch touches install.sh, and the wrapper falls through to a
+    # full re-run and prints ERROR even though the update completed.
+    # Use the pre-patch snapshot when set (exported at the snapshot
+    # below so the patch-105 re-exec inherits the ORIGINAL sha).
+    # The printf line matches sha256sum's "<hash>  <path>" output
+    # exactly, so the outer hash equals the wrapper's. Falls back to
+    # hashing the live file when no snapshot exists (light-sync and
+    # fork-cache-hit runs never reach the snapshot, and no patch ran
+    # there so live == synced).
+    if [ -n "${_INSTALL_SH_SHA_BEFORE_PATCHES:-}" ]; then
+      printf '%s  %s\n' "$_INSTALL_SH_SHA_BEFORE_PATCHES" "$INSTALLER_DIR/install.sh"
+    else
+      sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null || printf 'missing %s\n' "$INSTALLER_DIR/install.sh"
+    fi
     if [ -d "$INSTALLER_DIR/patches" ]; then
       for _ts in "$INSTALLER_DIR"/patches/*; do
         [ -f "$_ts" ] && sha256sum "$_ts"
@@ -2451,7 +2468,19 @@ PATCHES_DIR="${HEXCIRI_PATCHES_DIR:-$INSTALLER_DIR/patches}"
 # pulled fine (2026-11-24, Devi 16:54 MST, laptop).
 # Patch 105: snapshot install.sh before the patch phase, so the re-exec
 # below only fires when a patch actually changed this file.
-_INSTALL_SH_SHA_BEFORE_PATCHES="$(sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null | cut -d' ' -f1)"
+# Patch 114: export it and only set it when unset, so the patch-105
+# re-exec inherits the ORIGINAL pre-patch sha. installer_tree_sha()
+# uses it for the marker, so the marker reflects the SYNCED tree (what
+# the wrapper compared against). Without this, a patch that touches
+# install.sh makes the marker differ from the wrapper's NEW_SHA and the
+# wrapper falls through to a full re-run and prints ERROR even though
+# the update completed. The re-exec guard (HEXCIRI_INSTALL_REEXECED)
+# still blocks a second re-exec; the snapshot comparison below is
+# short-circuited there, so reusing the snapshot is harmless.
+if [ -z "${_INSTALL_SH_SHA_BEFORE_PATCHES:-}" ]; then
+  _INSTALL_SH_SHA_BEFORE_PATCHES="$(sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null | cut -d' ' -f1)"
+  export _INSTALL_SH_SHA_BEFORE_PATCHES
+fi
 if [ -f "$PATCHES_DIR/apply.sh" ]; then
   HEXCIRI_PATCH_COUNT_FILE="${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}"
   rm -f "$HEXCIRI_PATCH_COUNT_FILE" 2>/dev/null || true
