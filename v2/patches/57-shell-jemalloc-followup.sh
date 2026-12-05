@@ -22,16 +22,19 @@
 #    the first frame back) is removed.
 #
 # Fork adaptation: upstream #20409 lands on a tree with NO MALLOC_CONF in
-# the launcher (upstream PR #20242 never merged there), but the fork HAS one
-# from patch 16: MALLOC_CONF="${MALLOC_CONF:-narenas:2,tcache_max:4096,
-# background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0}". This patch
-# REPLACES patch 16's value and its in-function comment with upstream's new
-# value and upstream's comment (moved above run_shell(), as upstream has
-# it). That drops tcache_max/background_thread and the ${MALLOC_CONF:-}
-# caller override, matching upstream #20409 exactly: the value is now
-# hard-set for the shell, and the Util scrub is what keeps launched apps
-# clean. The Util.qml and DockWindow.qml hunks port verbatim: the fork
-# files match upstream's diff context line for line (rename map only).
+# the launcher (upstream PR #20242 never merged there). The fork used to
+# have one from patch 16: MALLOC_CONF="${MALLOC_CONF:-narenas:2,
+# tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0}".
+# 2026-12-05 (patch consolidation, step 8): patch 16 deleted, so this patch
+# now INSERTS upstream's new value directly before the startup-background
+# env line (and its comment above run_shell(), as upstream has it). That
+# drops tcache_max/background_thread and the ${MALLOC_CONF:-} caller
+# override, matching upstream #20409 exactly: the value is now hard-set
+# for the shell, and the Util scrub is what keeps launched apps clean.
+# The patch-16 replacement is kept as a transitional fallback for a tree
+# where 16 already ran. The Util.qml and DockWindow.qml hunks port
+# verbatim: the fork files match upstream's diff context line for line
+# (rename map only).
 #
 # Standalone: bash v2/patches/57-shell-jemalloc-followup.sh [FORK_OUT]
 #   FORK_OUT may also come from the environment. HEXCIRI_REPO_ROOT,
@@ -132,7 +135,24 @@ if s is not None:
             '  MALLOC_CONF="${MALLOC_CONF:-narenas:2,tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0}" \\\n'
         )
         new57 = '  MALLOC_CONF="narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never" \\\n'
-        s, changed = _replace_once(s, rel, old16, new57, "launch-shell MALLOC_CONF value")
+        changed = False
+        if old16 in s:
+            # Transitional: patch 16 ran before this patch (pre-consolidation
+            # tree). Replace its value, as before.
+            s, changed = _replace_once(s, rel, old16, new57, "launch-shell MALLOC_CONF value")
+        else:
+            # No patch 16: insert the new value before the plain
+            # startup-background env line, re-indenting that line to four
+            # spaces exactly as 16 did. Fork spelling first, upstream as
+            # a fallback for a tree the rename has not reached yet.
+            for var in ("HEXCIRI_STARTUP_BACKGROUND", "OMARCHY_STARTUP_BACKGROUND"):
+                old_env = '  %s="$startup_background" \\\n' % var
+                if s.count(old_env) == 1:
+                    s = s.replace(old_env, new57 + '    %s="$startup_background" \\\n' % var, 1)
+                    changed = True
+                    break
+            if not changed:
+                _die("launch-shell MALLOC_CONF anchor not found in %s (no patch-16 block, no plain startup-background line)" % rel)
         if changed:
             # Upstream's comment, above run_shell() exactly as upstream has
             # it. Fork spelling of the crash-watch line first, upstream as
@@ -253,4 +273,4 @@ else
 fi
 
 printf 'shell jemalloc follow-up patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"
-info "  patch 57: shell jemalloc tune + unmap idle dock (PR #20409)"
+info "  patch 57: shell jemalloc tune + unmap idle dock (PR #20409, 16 folded in: inserts MALLOC_CONF directly)"
