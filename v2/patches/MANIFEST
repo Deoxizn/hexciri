@@ -132,3 +132,4 @@
 143-kernel-desktop-tuning.sh
 144-hybrid-gpu-lib32.sh
 145-nvidia-powerd.sh
+146-high-memory-cap.sh
