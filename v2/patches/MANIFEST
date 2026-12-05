@@ -129,3 +129,4 @@
 132-display-mode-dedicated.sh
 133-theme-install-strip-prefixes.sh
 134-thpm-heroic-hook.sh
+135-all-configs-confirm.sh
