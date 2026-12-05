@@ -346,7 +346,17 @@ installer_tree_sha() {
     fi
     if [ -d "$INSTALLER_DIR/patches" ]; then
       for _ts in "$INSTALLER_DIR"/patches/*; do
-        [ -f "$_ts" ] && sha256sum "$_ts"
+        # Patch 137: apply.sh is rewritten by patch 127 during the
+        # patch phase, so hash the pre-patch snapshot when set (like
+        # install.sh above), or the marker can never equal the
+        # wrapper's NEW_SHA (which hashed the synced apply.sh).
+        if [ -f "$_ts" ]; then
+          if [ "$_ts" = "$INSTALLER_DIR/patches/apply.sh" ] && [ -n "${_APPLY_SH_SHA_BEFORE_PATCHES:-}" ]; then
+            printf '%s  %s\n' "$_APPLY_SH_SHA_BEFORE_PATCHES" "$_ts"
+          else
+            sha256sum "$_ts"
+          fi
+        fi
       done
     else
       printf 'missing patches dir %s\n' "$INSTALLER_DIR/patches"
@@ -2481,6 +2491,16 @@ if [ -z "${_INSTALL_SH_SHA_BEFORE_PATCHES:-}" ]; then
   _INSTALL_SH_SHA_BEFORE_PATCHES="$(sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null | cut -d' ' -f1)"
   export _INSTALL_SH_SHA_BEFORE_PATCHES
 fi
+# Patch 137: snapshot apply.sh too. Patch 127 rewrites it during the
+# patch phase, and installer_tree_sha() hashes it, so without a
+# pre-patch snapshot the marker can never equal the wrapper's NEW_SHA
+# (which hashed the synced apply.sh). Same export + set-only-when-unset
+# pattern as install.sh above, so the patch-105 re-exec inherits the
+# ORIGINAL pre-patch sha.
+if [ -z "${_APPLY_SH_SHA_BEFORE_PATCHES:-}" ]; then
+  _APPLY_SH_SHA_BEFORE_PATCHES="$(sha256sum "$INSTALLER_DIR/patches/apply.sh" 2>/dev/null | cut -d' ' -f1)"
+  export _APPLY_SH_SHA_BEFORE_PATCHES
+fi
 if [ -f "$PATCHES_DIR/apply.sh" ]; then
   HEXCIRI_PATCH_COUNT_FILE="${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}"
   rm -f "$HEXCIRI_PATCH_COUNT_FILE" 2>/dev/null || true
@@ -2729,6 +2749,30 @@ for _txt in logo.txt icon.txt; do
 done
 unset _txt
 sudo chmod +x "$HEXCIRI_PATH"/bin/* 2>/dev/null || true
+# Patch 136: install the repo bins (hexciri-update-hexciri and friends)
+# during placement, not just light-sync. The installed wrapper is the
+# file that runs git_sync, and patch 126's restore fix edits the repo's
+# v2/hexciri-update-hexciri. Placement only ever copied FORK_OUT/bin/,
+# which never contains the repo wrapper (it is a repo file, not an
+# upstream bin), so the installed wrapper never gained 126's fix and
+# git sync kept failing on the dirty checkout. Copy the repo bins
+# atomically (temp file in the bin dir + rename) so a running wrapper
+# keeps reading the old inode. Only copies when the content differs.
+for _rb in hexciri-update-hexciri hexciri-theme-ansi hexciri-theme-color hexciri-theme-link hexciri-web-search hexciri-settings-tabs hexciri-launch-settings hexciri-font-maple-cn-present; do
+  if [ -f "$HEXCIRI_REPO_ROOT/v2/$_rb" ] && [ -d /usr/share/hexciri/bin ]; then
+    if ! cmp -s "$HEXCIRI_REPO_ROOT/v2/$_rb" "/usr/share/hexciri/bin/$_rb" 2>/dev/null; then
+      _rb_tmp="$(sudo mktemp /usr/share/hexciri/bin/.${_rb}.XXXXXX 2>/dev/null || echo "")"
+      if [ -n "$_rb_tmp" ] && sudo cp -a "$HEXCIRI_REPO_ROOT/v2/$_rb" "$_rb_tmp" 2>/dev/null && sudo chmod 755 "$_rb_tmp" 2>/dev/null && sudo mv "$_rb_tmp" "/usr/share/hexciri/bin/$_rb" 2>/dev/null; then
+        info "  repo bin updated: /usr/share/hexciri/bin/$_rb"
+      else
+        [ -n "$_rb_tmp" ] && sudo rm -f "$_rb_tmp" 2>/dev/null || true
+        warn "  could not update /usr/share/hexciri/bin/$_rb"
+      fi
+      unset _rb_tmp
+    fi
+  fi
+done
+unset _rb
 # Installer tree sha marker for hexciri-update-hexciri: it re-runs this
 # installer only when the installer tree (install.sh + v2/patches/)
 # changed. installer_tree_sha() covers both, so a patch-only change

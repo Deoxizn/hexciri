@@ -130,3 +130,5 @@
 133-theme-install-strip-prefixes.sh
 134-thpm-heroic-hook.sh
 135-all-configs-confirm.sh
+136-repo-bins-placement.sh
+137-apply-sh-snapshot.sh
