@@ -132,3 +132,4 @@
 135-all-configs-confirm.sh
 136-repo-bins-placement.sh
 137-apply-sh-snapshot.sh
+138-settings-lua-default.sh
