@@ -139,3 +139,4 @@
 150-log-timestamps.sh
 151-battery-history.sh
 152-lid-open.sh
+153-logind-clamshell.sh
