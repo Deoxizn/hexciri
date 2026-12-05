@@ -155,3 +155,4 @@
 168-1password-browser-restart.sh
 169-running-checks.sh
 170-disable-sudo-lecture.sh
+171-hostname-browser-locks.sh
