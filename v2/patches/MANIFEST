@@ -123,3 +123,4 @@
 126-git-sync-restore.sh
 127-per-patch-skip-state.sh
 128-marker-fold.sh
+129-gtk-window-buttons.sh
