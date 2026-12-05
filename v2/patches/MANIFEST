@@ -130,3 +130,4 @@
 136-repo-bins-placement.sh
 137-apply-sh-snapshot.sh
 138-settings-lua-default.sh
+139-skip-reset-on-cache-miss.sh
