@@ -77,10 +77,7 @@
 110-screensaver-prebuilt.sh
 73-screensaver.sh
 74-windows-key.sh
-75-wider-key-sweep.sh
-76-windows-key-row-remove.sh
 77-screensaver-per-monitor.sh
-78-setup-windows-key-icon.sh
 81-hwp-dynamic-boost.sh
 82-hardware-menu-labels.sh
 83-qml-defer-unplaced.sh
@@ -130,4 +127,3 @@
 136-repo-bins-placement.sh
 137-apply-sh-snapshot.sh
 138-settings-lua-default.sh
-139-skip-reset-on-cache-miss.sh
