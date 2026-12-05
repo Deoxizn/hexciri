@@ -317,14 +317,18 @@ s = _once(
     "install.sh skip file to apply.sh",
 )
 
-# Edit I: patch guard comment reflects the incremental path.
-s = _once(
-    s,
-    "patch 127: only NEW patches run there",
-    '# Patch guard: compat wiring + all fork patches run on the upstream\n# tree (fresh, or restored from the upstream cache). They never run on\n# an already-patched tree, so whole-file rewrites stay idempotent.\n',
-    '# Patch guard: compat wiring + all fork patches. They run on the\n# upstream tree (fresh, or restored from the upstream cache) on a\n# full replay, or on the cached patched fork on an incremental run\n# (patch 127: only NEW patches run there, and a patch only ever runs\n# on a tree where its own changes are absent, so whole-file rewrites\n# stay idempotent). They never run on a tree holding their own old\n# version: a CHANGED patch forces a full replay instead.\n',
-    "install.sh patch guard comment",
-)
+# Edit I REMOVED (2026-12-04): it replaced the patch-guard comment at
+# install.sh:2460, which lies INSIDE upstream_fingerprint()'s sed range
+# (Fork and rename .. Apply fork patches), so the fingerprint differed
+# between the pristine install.sh (phase 1, after git_sync restore) and
+# the 127-patched install.sh (phase 2, re-exec). The upstream cache then
+# missed on every re-exec'd run, and _patch_skip_decide's incremental
+# skip file was applied to a fresh upstream tree instead of the cached
+# patched fork, so no patch ran and the binds guard refused the fork
+# (Kitten's PC, 2026-12-04). The comment stays as written; the
+# incremental path is documented in the helper comment above
+# _patch_skip_decide instead. Patch 139 adds the safety net: a cache
+# miss resets the skip to a full replay.
 
 # Edit J: hc_summary reads the skipped count and shows it.
 # Patch 112 inserts a block between the `local` line and the
