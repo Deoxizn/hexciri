@@ -118,3 +118,4 @@
 119-monitor-settings-fix.sh
 120-clear-bar.sh
 121-monitor-mirror.sh
+122-monitor-boot-reapply.sh

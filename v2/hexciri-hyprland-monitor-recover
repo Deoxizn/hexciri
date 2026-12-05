@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Recover monitors Hyprland brought up with the wrong mode at boot.
+
+At boot, Hyprland can evaluate the stored monitor rules before a display's
+EDID is fully read (or before the DP link is stable), so it falls back to a
+mode the monitor does report (often 60 Hz) and a default position. The
+connector never drops afterwards, so no hotplug fires and nothing
+re-evaluates the rule; only a reload re-reads the EDID and applies the
+stored mode. (Same family as omarchy#6701, where the monitor came up with
+no mode at all; the existing monitor-modeless recovery only covers that
+no-mode case, not a wrong mode.)
+
+A display behind a converter (HDMI-to-DisplayPort, a slow link) can also
+be LATE: Hyprland applies the config before it is detected at all, so the
+other monitor loses the position that was anchored against it (DP placed
+at 0x0 instead of 1080x0 because the Dell was not there yet), and when the
+late display finally appears the layout is already wrong. The rate sticks
+because the directly connected display was detected immediately.
+
+This runs once per session, shortly after startup. It waits until every
+stored monitor is detected (a late display gets time to appear), then
+compares the live monitor state (hyprctl) against the stored Settings
+config (~/.config/hexciri/hexciri-settings.json) and, only when an enabled
+monitor disagrees with what is stored, reloads the Hyprland config (with
+a couple of retries). It never touches disabled monitors, never loops
+forever (a global timeout bounds the wait), and exits quietly when there
+is nothing stored or Hyprland cannot answer.
+"""
+
+import fcntl
+import json
+import os
+import subprocess
+import sys
+import time
+
+SETTINGS_JSON = os.path.expanduser("~/.config/hexciri/hexciri-settings.json")
+LOCK_NAME = "hexciri-monitor-recover.lock"
+INITIAL_DELAY = int(os.environ.get("HEXCIRI_MONITOR_RECOVER_DELAY", "5"))
+MAX_ROUNDS = 3
+# Seconds to wait after each reload before re-checking.
+RETRY_DELAYS = [int(x) for x in os.environ.get("HEXCIRI_MONITOR_RECOVER_RETRY_DELAYS", "5,10,15").split(",") if x.strip()]
+# Global bound on the whole run: a late display (converter, slow link)
+# gets this long to appear before the script gives up. Env-overridable
+# for tests; the default covers a slow converter with room to spare.
+GLOBAL_TIMEOUT = int(os.environ.get("HEXCIRI_MONITOR_RECOVER_TIMEOUT", "120"))
+# Seconds between polls while waiting for a late display to appear.
+POLL_INTERVAL = float(os.environ.get("HEXCIRI_MONITOR_RECOVER_POLL", "3"))
+
+
+def log(msg):
+    print("[hexciri-monitor-recover] " + msg, flush=True)
+
+
+def run(cmd, timeout=15):
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, r.stdout, r.stderr
+    except Exception as e:
+        return None, "", str(e)
+
+
+def reload_guard_paused():
+    """True when a package transaction is in flight and reloads must wait."""
+    rc, _, _ = run(["hexciri-hyprland-reload-guard", "paused"], timeout=10)
+    # The guard exits 0 while paused, non-zero when clear. If the binary is
+    # missing (older install), there is no guard to respect.
+    return rc == 0
+
+
+def live_monitors():
+    rc, out, _ = run(["hyprctl", "monitors", "all", "-j"])
+    if rc != 0:
+        return None
+    try:
+        data = json.loads(out)
+    except Exception:
+        return None
+    if not isinstance(data, list):
+        return None
+    return data
+
+
+def stored_monitors():
+    try:
+        with open(SETTINGS_JSON, "r", encoding="utf-8") as f:
+            state = json.load(f)
+    except Exception:
+        return {}
+    monitors = state.get("monitors")
+    return monitors if isinstance(monitors, dict) else {}
+
+
+def parse_mode(mode):
+    """'3840x2160@144.00' -> (3840, 2160, 144.0); 'preferred' -> None."""
+    if not isinstance(mode, str):
+        return None
+    mode = mode.strip()
+    if mode in ("preferred", "highres", "highrr", ""):
+        return None
+    try:
+        res, _, rate = mode.partition("@")
+        w, _, h = res.partition("x")
+        rr = float(rate) if rate else None
+        return (int(w), int(h), rr)
+    except Exception:
+        return None
+
+
+def parse_pos(pos):
+    """'1080x0' -> (1080, 0); 'auto' -> None."""
+    if not isinstance(pos, str):
+        return None
+    pos = pos.strip()
+    if pos == "auto" or not pos:
+        return None
+    try:
+        x, _, y = pos.partition("x")
+        return (int(x), int(y))
+    except Exception:
+        return None
+
+
+def match_live(stored_key, live):
+    """Find the live monitor a stored key refers to.
+
+    A 'desc:...' key is a prefix match against the monitor description
+    (Hyprland's own desc semantics); anything else is a connector name.
+    """
+    if stored_key.startswith("desc:"):
+        want = stored_key[5:]
+        for m in live:
+            desc = m.get("description") or ""
+            if desc and (desc == want or desc.startswith(want)):
+                return m
+        return None
+    for m in live:
+        if m.get("name") == stored_key:
+            return m
+    return None
+
+
+def monitor_mismatches(stored, live):
+    """List of human-readable mismatches between stored and live state."""
+    out = []
+    for key, cfg in stored.items():
+        if not isinstance(cfg, dict):
+            continue
+        if cfg.get("disabled"):
+            continue
+        m = match_live(key, live)
+        if m is None:
+            continue  # Not connected right now; nothing to recover.
+        label = m.get("name") or key
+        mode = parse_mode(cfg.get("mode", "preferred"))
+        if mode is not None:
+            w, h, rr = mode
+            if m.get("width") != w or m.get("height") != h:
+                out.append("%s: size %sx%s, stored %sx%s" % (label, m.get("width"), m.get("height"), w, h))
+            elif rr is not None:
+                live_rr = m.get("refreshRate")
+                try:
+                    live_rr = float(live_rr)
+                except Exception:
+                    live_rr = None
+                if live_rr is None or abs(live_rr - rr) > 0.5:
+                    out.append("%s: rate %s, stored %s" % (label, live_rr, rr))
+        pos = parse_pos(cfg.get("position", "auto"))
+        if pos is not None:
+            if m.get("x") != pos[0] or m.get("y") != pos[1]:
+                out.append("%s: position %sx%s, stored %sx%s" % (label, m.get("x"), m.get("y"), pos[0], pos[1]))
+        if "scale" in cfg:
+            try:
+                stored_scale = float(cfg.get("scale"))
+                live_scale = float(m.get("scale"))
+                if abs(live_scale - stored_scale) > 0.01:
+                    out.append("%s: scale %s, stored %s" % (label, live_scale, stored_scale))
+            except Exception:
+                pass
+        if "transform" in cfg:
+            try:
+                if int(m.get("transform")) != int(cfg.get("transform")):
+                    out.append("%s: transform %s, stored %s" % (label, m.get("transform"), cfg.get("transform")))
+            except Exception:
+                pass
+    return out
+
+
+def missing_stored(stored, live):
+    """Stored (enabled) monitor keys with no live monitor yet."""
+    out = []
+    for key, cfg in stored.items():
+        if not isinstance(cfg, dict):
+            continue
+        if cfg.get("disabled"):
+            continue
+        if match_live(key, live) is None:
+            out.append(key)
+    return out
+
+
+def main():
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    lock_path = os.path.join(runtime, LOCK_NAME)
+    try:
+        lock_fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o644)
+    except Exception:
+        return 0
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except Exception:
+        return 0  # Another copy is already running.
+
+    stored = stored_monitors()
+    if not stored:
+        return 0
+
+    time.sleep(INITIAL_DELAY)
+    deadline = time.monotonic() + GLOBAL_TIMEOUT
+    reloads = 0
+    while True:
+        live = live_monitors()
+        if live is None:
+            # Hyprland cannot answer yet (or at all); wait once, then stop.
+            time.sleep(5)
+            live = live_monitors()
+            if live is None:
+                return 0
+        missing = missing_stored(stored, live)
+        if missing:
+            # A stored monitor is not detected yet. Do not reload yet: the
+            # layout cannot be right until every stored monitor is present
+            # (a display behind a converter can be seconds late, and the
+            # other monitor's position is anchored against it). Wait for
+            # it; the global deadline bounds the wait, so a genuinely
+            # unplugged monitor does not keep this running forever.
+            if time.monotonic() >= deadline:
+                log("still waiting for monitor(s) after timeout, giving up: %s" % ", ".join(missing))
+                return 0
+            time.sleep(POLL_INTERVAL)
+            continue
+        bad = monitor_mismatches(stored, live)
+        if not bad:
+            return 0
+        if reloads >= MAX_ROUNDS:
+            log("still mismatched after %d reload(s), giving up: %s" % (MAX_ROUNDS, "; ".join(bad)))
+            return 0
+        log("mismatch at boot, reloading Hyprland config: %s" % "; ".join(bad))
+        # Do not reload into half-replaced package config.
+        waited = 0
+        while reload_guard_paused() and waited < 30:
+            time.sleep(2)
+            waited += 2
+        if reload_guard_paused():
+            log("reload guard still paused, giving up")
+            return 0
+        run(["hyprctl", "reload"], timeout=30)
+        reloads += 1
+        time.sleep(RETRY_DELAYS[min(reloads - 1, len(RETRY_DELAYS) - 1)])
+        if time.monotonic() >= deadline:
+            log("timeout reached after reload, giving up")
+            return 0
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(0)
