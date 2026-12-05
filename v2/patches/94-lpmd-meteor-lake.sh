@@ -75,6 +75,14 @@
 #   dies when its own file is genuinely unrecognizable (anchor
 #   missing, validation failing).
 #
+# 2026-12-05: patch 130 folded in (patch 130 deleted). Section 3 below
+# is 130's install-time lpmd.sh invocation, verbatim: it inserts its
+# block into install.sh immediately before this patch's placement step
+# (anchored on the step line), so on fresh installs the daemon is
+# installed before 94 configures its drop-in. Section 0's early exit
+# now also requires the 130 block present, so a tree that somehow has
+# the drop-in + xml + 94 block but never ran 130 still gets the invoke.
+#
 # Syntax check note: the staged xml is validated by python
 # xml.etree (well-formed + the model-170 States block); the staged
 # lpmd.sh and the edited install.sh get bash -n.
@@ -124,7 +132,9 @@ _XML_DONE=0
 [ -f "$XML" ] && grep -q '<CPUModel> 170 </CPUModel>' "$XML" 2>/dev/null && _XML_DONE=1
 _INSTALL_DONE=0
 [ -f "$INSTALLER" ] && grep -qF "$MARKER94" "$INSTALLER" 2>/dev/null && _INSTALL_DONE=1
-if [ "$_LPMD_DONE" = "1" ] && [ "$_XML_DONE" = "1" ] && [ "$_INSTALL_DONE" = "1" ]; then
+_INSTALL130_DONE=0
+[ -f "$INSTALLER_DIR/install.sh" ] && grep -qF '# Patch 130: run lpmd.sh at install time (fresh-install gap)' "$INSTALLER_DIR/install.sh" 2>/dev/null && _INSTALL130_DONE=1
+if [ "$_LPMD_DONE" = "1" ] && [ "$_XML_DONE" = "1" ] && [ "$_INSTALL_DONE" = "1" ] && [ "$_INSTALL130_DONE" = "1" ]; then
   printf 'lpmd meteor lake patch: already present, skipping\n' >>"$_patch_log"
   printf 'lpmd meteor lake patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"
   info "  patch 94: intel-lpmd Meteor Lake WLT already present, nothing to do"
@@ -302,6 +312,103 @@ assert len(states.findall("State")) == 4, "want exactly 4 WLT states"
 print("hexciri-mtl.xml parses: Meteor Lake model 170, WLT proxy on, 4 states")
 PY
 
+# --- 3. install.sh: run lpmd.sh at install time (folded from patch 130) ---
+# 130's block, verbatim: invoke the staged lpmd.sh from install.sh's
+# placement step, right before the Meteor Lake block below, so the
+# daemon is installed before 94 configures its drop-in. Skips when
+# the marker is already present (second invocation of one update).
+# --- install.sh: run lpmd.sh at install time (patch 130) ---
+step "Adding the lpmd.sh install-time invocation to install.sh (patch 130)"
+_PY_OUT="$(mktemp)"
+python3 - "$INSTALLER_DIR" >"$_PY_OUT" 2>&1 <<'PY' || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; die "patch 130 install.sh edit failed"; }
+import os
+import stat
+import sys
+import tempfile
+
+install_dir = sys.argv[1]
+rel = "install.sh"
+path = os.path.join(install_dir, rel)
+
+
+def _die(msg):
+    print("ERROR: " + msg, file=sys.stderr)
+    sys.exit(1)
+
+
+try:
+    with open(path, encoding="utf-8") as f:
+        s = f.read()
+except FileNotFoundError:
+    _die("%s not in installer dir, cannot add the lpmd.sh invocation" % rel)
+
+MARKER = "# Patch 130: run lpmd.sh at install time (fresh-install gap)"
+if MARKER in s:
+    print("install.sh lpmd.sh invocation: already present, skipping")
+    sys.exit(0)
+
+STEP = r'''# Patch 130: run lpmd.sh at install time (fresh-install gap).
+# install/hardware/intel/lpmd.sh is never run by the fork installer on
+# fresh installs (copy_subsets never copies install/hardware, and
+# bin/omarchy-apply-hardware is not in is_allowed_bin), so the
+# intel-lpmd daemon only arrives on the first hexciri update. Patch 90
+# stages lpmd.sh into FORK_OUT/install/hardware/ and placement copies
+# it to $HEXCIRI_PATH/install/hardware/, but nothing invokes it. Run it
+# here, in the placement step, right before patch 94's Meteor Lake
+# block (so the daemon is installed before 94 configures its drop-in).
+# The placement step runs on fresh installs and on every update,
+# including --re-apply. lpmd.sh gates itself on Intel + battery + a
+# supported CPU model and installs + enables the daemon; on any other
+# machine it exits 0. A failure only warns, it never aborts the
+# install or update.
+step "Running intel-lpmd setup (patch 130, lpmd.sh)"
+if [ -x "$HEXCIRI_PATH/install/hardware/intel/lpmd.sh" ]; then
+  if bash "$HEXCIRI_PATH/install/hardware/intel/lpmd.sh"; then
+    info "intel-lpmd setup ran (lpmd.sh; installs + enables the daemon on supported Intel laptops)"
+  else
+    warn "lpmd.sh failed, intel-lpmd may not be installed (run by hand: bash /usr/share/hexciri/install/hardware/intel/lpmd.sh)"
+  fi
+else
+  warn "lpmd.sh not found at $HEXCIRI_PATH/install/hardware/intel/lpmd.sh (patch 90 stages it; intel-lpmd setup skipped)"
+fi
+
+'''
+
+anchor = 'step "Placing intel-lpmd Meteor Lake config (patch 94)"\n'
+if s.count(anchor) != 1:
+    _die("anchor not found exactly once in %s (count %d): patch 94 Meteor Lake step" % (rel, s.count(anchor)))
+s = s.replace(anchor, STEP + anchor, 1)
+
+# Atomic write: temp file in the same directory + rename, mode preserved.
+fd, tmp = tempfile.mkstemp(dir=install_dir, prefix=".install.sh.130.", suffix=".tmp")
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(s)
+    os.chmod(tmp, stat.S_IMODE(os.stat(path).st_mode))
+    os.replace(tmp, path)
+except BaseException:
+    try:
+        os.unlink(tmp)
+    except OSError:
+        pass
+    raise
+print("patched: lpmd.sh invocation inserted")
+PY
+cat "$_PY_OUT" >>"$_patch_log"
+_PY_EDITS=$(grep -c '^patched: ' "$_PY_OUT" || true)
+CHANGED=$((CHANGED + _PY_EDITS))
+rm -f "$_PY_OUT"
+
+# --- Validation: patched install.sh must still parse, step intact ---
+bash -n "$INSTALLER_DIR/install.sh" || die "install.sh fails bash -n after the patch 130 edit"
+grep -Fq '# Patch 130: run lpmd.sh at install time (fresh-install gap)' "$INSTALLER_DIR/install.sh" || die "install.sh lost the patch 130 marker"
+[ "$(grep -Fc '# Patch 130: run lpmd.sh at install time (fresh-install gap)' "$INSTALLER_DIR/install.sh")" = "1" ] || die "install.sh patch 130 marker occurs more than once"
+grep -Fq 'bash "$HEXCIRI_PATH/install/hardware/intel/lpmd.sh"' "$INSTALLER_DIR/install.sh" || die "install.sh lost the patch 130 lpmd.sh invocation"
+grep -Fq 'step "Placing intel-lpmd Meteor Lake config (patch 94)"' "$INSTALLER_DIR/install.sh" || die "install.sh lost the patch 94 step"
+
+printf 'lpmd-fresh-install patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"
+info "  patch 130: lpmd.sh now runs at install time (fresh installs get intel-lpmd)"
+
 # --- 4. Cross-checks: the two drop-in copies cannot drift ---
 bash -n "$INSTALLER" || die "v2/install.sh fails bash -n after the Meteor Lake block edit"
 grep -qF 'ExecStart=/usr/bin/intel_lpmd --systemd --dbus-enable -c /etc/intel_lpmd/hexciri-mtl.xml' "$LPmd" || die "staged lpmd.sh lost the Meteor Lake ExecStart line"
@@ -309,4 +416,4 @@ grep -qF 'ExecStart=/usr/bin/intel_lpmd --systemd --dbus-enable -c /etc/intel_lp
 grep -qF 'place_staged_system_file "etc/intel_lpmd/hexciri-mtl.xml"' "$INSTALLER" || die "install.sh lacks the hexciri-mtl.xml place call"
 
 printf 'lpmd meteor lake patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"
-info "  patch 94: intel-lpmd Meteor Lake WLT profile staged + placed (PR #20393; model 170 only, 172 untouched)"
+info "  patch 94: intel-lpmd Meteor Lake WLT profile staged + placed (PR #20393; model 170 only, 172 untouched) + lpmd.sh runs at install time (patch 130 folded in)"
