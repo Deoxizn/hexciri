@@ -152,6 +152,53 @@ unset _a
 # in a way that can ask for a username or password.
 export GIT_TERMINAL_PROMPT=0
 
+# --- Per-run timestamped logs (patch 150, 2026-12-04, Devi: logs are
+# hard to tell apart, multiple runs concatenate into /tmp/hexciri-install.log
+# and uploaded copies get random hex suffixes). Each run writes to a
+# timestamped file, and the fixed name stays a symlink to the latest run,
+# so /tmp/hexciri-install.log still works and the summary's "Full log:"
+# line names the exact file. The timestamp is shared by the install log,
+# the fork log, and the wrapper's detail log (the wrapper exports
+# HEXCIRI_RUN_TS before invoking install.sh), so one update's three logs
+# share one timestamp. Re-exec (patch 105) inherits the same timestamp
+# via the exported var, so a re-exec'd run does not split the log.
+# An explicitly set HEXCIRI_INSTALL_DETAIL_LOG / HEXCIRI_INSTALL_FORK_LOG
+# is respected as-is (no symlink rewrite).
+if [ -z "${HEXCIRI_RUN_TS:-}" ]; then
+  HEXCIRI_RUN_TS="$(date '+%Y-%m-%d-%H-%M-%S' 2>/dev/null || date '+%Y%m%d%H%M%S' 2>/dev/null || echo run)"
+fi
+export HEXCIRI_RUN_TS
+# _hexciri_log_link <fixed-path> <timestamped-path>: point the fixed name
+# at the latest run's log. If the fixed name is currently a regular file
+# (pre-timestamp runs), archive it first so its content is not lost.
+# The archive name is unique: if a file with the mtime-based name already
+# exists (same second as another run's log), a numeric suffix is added,
+# so mv -n can never silently drop the old content.
+_hexciri_log_link() {
+  local _fixed="$1" _target="$2" _base _mtime _arch _n
+  if [ -e "$_fixed" ] && [ ! -L "$_fixed" ]; then
+    _base="$(basename "$_fixed" .log)"
+    _mtime="$(stat -c %Y "$_fixed" 2>/dev/null || echo 0)"
+    if [ "$_mtime" -gt 0 ] 2>/dev/null; then
+      _arch="$(dirname "$_fixed")/${_base}-$(date -d "@$_mtime" '+%Y-%m-%d-%H-%M-%S' 2>/dev/null || echo previous).log"
+    else
+      _arch="$(dirname "$_fixed")/${_base}-previous.log"
+    fi
+    if [ -e "$_arch" ]; then
+      _n=1
+      while [ -e "${_arch%.log}-$_n.log" ]; do _n=$((_n + 1)); done
+      _arch="${_arch%.log}-$_n.log"
+    fi
+    mv -n "$_fixed" "$_arch" 2>/dev/null || true
+  fi
+  ln -sfn "$(basename "$_target")" "$_fixed" 2>/dev/null || true
+}
+# Prune timestamped logs older than 7 days (best-effort; /tmp is tmpfs
+# and cleared on reboot, this only bounds growth on long uptimes).
+find /tmp -maxdepth 1 -type f -name 'hexciri-install-[0-9]*.log' -mtime +7 -delete 2>/dev/null || true
+find /tmp -maxdepth 1 -type f -name 'hexciri-install-fork-[0-9]*.log' -mtime +7 -delete 2>/dev/null || true
+find /tmp -maxdepth 1 -type f -name 'hexciri-update-hexciri-[0-9]*.log' -mtime +7 -delete 2>/dev/null || true
+
 PINNED_SHA="94a8c3c3321129fae87a329947711355897e69fd"
 PINNED_BRANCH="quattro"
 PINNED_DATE="2026-11-23"
@@ -275,7 +322,8 @@ step() {
 # full fork-out listing) goes here, not to the screen. Screen gets one
 # summary line per fork stage; full detail is in the log, or on screen
 # with HEXCIRI_INSTALL_VERBOSE=1 / HEXCIRI_UPDATE_VERBOSE=1.
-FORK_LOG="${HEXCIRI_INSTALL_FORK_LOG:-/tmp/hexciri-install-fork.log}"
+FORK_LOG="${HEXCIRI_INSTALL_FORK_LOG:-/tmp/hexciri-install-fork-${HEXCIRI_RUN_TS}.log}"
+[ -z "${HEXCIRI_INSTALL_FORK_LOG:-}" ] && _hexciri_log_link /tmp/hexciri-install-fork.log "$FORK_LOG"
 FORK_CACHE_DIR="$HOME/.cache/hexciri/fork-cache"
 SKIP_FORK=0
 FORK_FP=""
@@ -442,7 +490,8 @@ run_pacman() {
   grep -E 'error:|failed|target not found|conflicting|invalid' "$_log" 2>/dev/null | head -20 | sed 's/^/[hexciri] pacman: /' >&2 || true
   return 1
 }
-INSTALL_DETAIL_LOG="${HEXCIRI_INSTALL_DETAIL_LOG:-/tmp/hexciri-install.log}"
+INSTALL_DETAIL_LOG="${HEXCIRI_INSTALL_DETAIL_LOG:-/tmp/hexciri-install-${HEXCIRI_RUN_TS}.log}"
+[ -z "${HEXCIRI_INSTALL_DETAIL_LOG:-}" ] && _hexciri_log_link /tmp/hexciri-install.log "$INSTALL_DETAIL_LOG"
 info() {
   # Re-run quiet (2026-11-24, Devi: a plain `hexciri update` printed
   # ~500 lines of installer re-run spam, most of them "Kept: ... (already
@@ -2674,7 +2723,7 @@ if command -v git >/dev/null 2>&1; then
       if git -C "$STEAM_ADWAITA" checkout --quiet "$STEAM_ADWAITA_PIN" 2>/dev/null; then
         info "  steam-adwaita pinned to $STEAM_ADWAITA_PIN (last v3 installer THPM 1.0.0 supports; master is v4, no libraryroot.custom.css)"
       else
-        warn "  steam-adwaita pin to $STEAM_ADWAITA_PIN failed, THPM steam stays broken until the checkout is at $STEAM_ADWAITA_PIN (see /tmp/hexciri-install.log)"
+        warn "  steam-adwaita pin to $STEAM_ADWAITA_PIN failed, THPM steam stays broken until the checkout is at $STEAM_ADWAITA_PIN (see ${INSTALL_DETAIL_LOG:-/tmp/hexciri-install.log})"
       fi
     else
       info "  steam-adwaita already at $STEAM_ADWAITA_PIN"

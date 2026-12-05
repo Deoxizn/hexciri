@@ -83,7 +83,33 @@ if [[ ${1:-} == "--force" ]]; then
 fi
 
 # Detail log: full shas, paths and reasons live here, not on screen.
-DETAIL_LOG="${HEXCIRI_UPDATE_DETAIL_LOG:-/tmp/hexciri-update-hexciri.log}"
+# Per-run timestamped log (patch 150, 2026-12-04): same scheme as
+# install.sh. The wrapper computes the run timestamp and exports it so
+# install.sh reuses it, so one update's three logs share one timestamp.
+# The fixed name stays a symlink to the latest run. An explicitly set
+# HEXCIRI_UPDATE_DETAIL_LOG is respected as-is (no symlink rewrite).
+if [ -z "${HEXCIRI_RUN_TS:-}" ]; then
+  HEXCIRI_RUN_TS="$(date '+%Y-%m-%d-%H-%M-%S' 2>/dev/null || date '+%Y%m%d%H%M%S' 2>/dev/null || echo run)"
+fi
+export HEXCIRI_RUN_TS
+DETAIL_LOG="${HEXCIRI_UPDATE_DETAIL_LOG:-/tmp/hexciri-update-hexciri-${HEXCIRI_RUN_TS}.log}"
+if [ -z "${HEXCIRI_UPDATE_DETAIL_LOG:-}" ]; then
+  if [[ -e /tmp/hexciri-update-hexciri.log && ! -L /tmp/hexciri-update-hexciri.log ]]; then
+    _wu_mtime="$(stat -c %Y /tmp/hexciri-update-hexciri.log 2>/dev/null || echo 0)"
+    if [[ "$_wu_mtime" -gt 0 ]] 2>/dev/null; then
+      _wu_arch="/tmp/hexciri-update-hexciri-$(date -d "@$_wu_mtime" '+%Y-%m-%d-%H-%M-%S' 2>/dev/null || echo previous).log"
+    else
+      _wu_arch="/tmp/hexciri-update-hexciri-previous.log"
+    fi
+    if [[ -e "$_wu_arch" ]]; then
+      _wu_n=1
+      while [[ -e "${_wu_arch%.log}-$_wu_n.log" ]]; do _wu_n=$((_wu_n + 1)); done
+      _wu_arch="${_wu_arch%.log}-$_wu_n.log"
+    fi
+    mv -n /tmp/hexciri-update-hexciri.log "$_wu_arch" 2>/dev/null || true
+  fi
+  ln -sfn "$(basename "$DETAIL_LOG")" /tmp/hexciri-update-hexciri.log 2>/dev/null || true
+fi
 { printf 'Hexciri self-update %s\n' "$(date -Is 2>/dev/null || date)"; } > "$DETAIL_LOG" 2>/dev/null || DETAIL_LOG=/dev/null
 
 die() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
