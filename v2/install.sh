@@ -4603,7 +4603,12 @@ unset _boot_esp _boot_cands _boot_found _boot_loader _cand _boot_efi_before _boo
 # theme regenerates the staged files from the same theme (safe, and
 # needed after the /usr/share tree was replaced), without changing it.
 # Fresh install: no current theme yet, pick the first dir as before.
-step "Applying theme"
+# The skip is evaluated BEFORE the step header (patch 166, 2026-12-04):
+# when the staged theme already matches, the step does not run at all --
+# no progress-bar entry, no theme-set, no shell restart. The step used
+# to print "Applying theme" on every update even when it skipped
+# internally, which read as a re-apply every update. APPLY_THEME is
+# still set in both paths: the SDDM step below reads it.
 DEFAULT_THEME=""
 THEME_DIRS=("$HEXCIRI_PATH"/themes/*/)
 if [ "${#THEME_DIRS[@]}" -ge 1 ] && [ -d "${THEME_DIRS[0]}" ]; then
@@ -4634,18 +4639,21 @@ if [ "${IS_RERUN:-0}" = "1" ] && [ -n "$APPLY_THEME" ] && [ -f "$HOME/.local/sta
 fi
 if [ "$_theme_skip" = "1" ]; then
   info "Theme already applied: $APPLY_THEME (staged files match, skipping re-apply)"
-elif [ -n "$APPLY_THEME" ]; then
-  if [ -x "$HEXCIRI_PATH/bin/hexciri-theme-set" ]; then
-    if "$HEXCIRI_PATH/bin/hexciri-theme-set" "$APPLY_THEME"; then
-      info "Theme applied: $APPLY_THEME"
+else
+  step "Applying theme"
+  if [ -n "$APPLY_THEME" ]; then
+    if [ -x "$HEXCIRI_PATH/bin/hexciri-theme-set" ]; then
+      if "$HEXCIRI_PATH/bin/hexciri-theme-set" "$APPLY_THEME"; then
+        info "Theme applied: $APPLY_THEME"
+      else
+        warn "hexciri-theme-set $APPLY_THEME failed, not fatal. Set a theme after reboot: hexciri-theme-set <theme>"
+      fi
     else
-      warn "hexciri-theme-set $APPLY_THEME failed, not fatal. Set a theme after reboot: hexciri-theme-set <theme>"
+      warn "hexciri-theme-set not found, skipping theme apply. Set a theme after reboot."
     fi
   else
-    warn "hexciri-theme-set not found, skipping theme apply. Set a theme after reboot."
+    warn "No themes found to apply, skipping theme apply."
   fi
-else
-  warn "No themes found to apply, skipping theme apply."
 fi
 unset _theme_skip
 
