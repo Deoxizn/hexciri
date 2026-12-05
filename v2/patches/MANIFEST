@@ -156,3 +156,4 @@
 169-running-checks.sh
 170-disable-sudo-lecture.sh
 171-hostname-browser-locks.sh
+172-quit-steam-before-removing.sh
