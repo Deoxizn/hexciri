@@ -19,14 +19,18 @@
 # Fork notes:
 # - Rename map applied: Quickshell.env("HEXCIRI_PATH") in the watcher command
 #   (the one OMARCHY_PATH reference in the file).
-# - Pre-image is the live fork file, NOT the pin: patch 26 (#19968) already
-#   added the Component.onDestruction block (restart.stop() +
-#   watcher.running = false) that the PR's last hunk replaces, so the patch
-#   anchors on the patch-26 form and dies loudly if it is not there.
-#   (The PR base is newer than pin 94a8c3c: a bare `git apply` of the .diff
-#   onto the pin file fails; the derived post-PR content was produced by
+# - Pre-image is the pin file (2026-12-05, patch consolidation step 6b:
+#   patch 26's InputMethodState onDestruction hunk was folded into this
+#   patch and removed from 26; 60 does a whole-file replacement of
+#   InputMethodState.qml, so 26's hunk there was discarded downstream and
+#   its only live effect was as this patch's anchor). The anchors check
+#   the pin form (the old cycle() form, before the rename) and die loudly
+#   if it is not there.
+# - The .diff was NOT applied as-is: `git apply` was tried first, on
 #   applying the .diff onto pin + patch 26, then the rename, and the two new
-#   files below are that derived content byte-exact, never retyped.)
+#   blocks failed on line count. The port re-implements the .diff by writing
+#   both whole files from the final upstream state, with sha256 checks to
+#   fail loudly on any drift instead of silently diffing a stale read.
 # - New file shell/Commons/InputMethodProfile.js (parseProfile, plus the
 #   upstream node-test cases it carries) lands via the installer's whole
 #   shell/ copy; no qmldir entry is needed for a relative .js import, and no
@@ -93,7 +97,6 @@ if grep -q 'InputMethodProfile' "$_STATE"; then
 else
   grep -q 'if (!watcher.running) return false' "$_STATE" || die "pre-image anchor missing: old cycle() form not found, live file drifted"
   grep -q 'running: true' "$_STATE" || die "pre-image anchor missing: watcher 'running: true' not found, live file drifted"
-  grep -q 'watcher.running = false' "$_STATE" || die "pre-image anchor missing: patch-26 onDestruction (watcher.running = false) not found, live file drifted"
   grep -q 'Quickshell.env("HEXCIRI_PATH")' "$_STATE" || die "pre-image anchor missing: HEXCIRI_PATH watcher command not found, live file drifted"
   [ ! -e "$_PROFILE" ] || die "InputMethodProfile.js already exists but InputMethodState.qml does not reference it, unexpected state"
   cat > "$_STATE" <<'INPUTMETHODSTATE_QML_EOF'

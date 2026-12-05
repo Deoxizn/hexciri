@@ -41,8 +41,13 @@
 # lines (checked 2026-12-04: only patch 27 mentions monitors.lua, in a
 # comment about the DP 60Hz loop, no edit). Nothing to rework against.
 #
-# This patch edits FORK_OUT/default/hypr/looknfeel.lua and
-# FORK_OUT/config/hypr/monitors.lua. Edits are written atomically (temp
+# 2026-12-05 (patch consolidation, step 6a): the monitors.lua half
+# (VRR comment + example, #21178) was removed. Patch 125 overwrites
+# config/hypr/monitors.lua wholesale, so that edit was discarded
+# downstream anyway; vrr defaults to 0 in Hyprland, so the comment is
+# documentation-only. The looknfeel.lua half below is unchanged.
+#
+# This patch edits FORK_OUT/default/hypr/looknfeel.lua only. Edits are written atomically (temp
 # file in the same directory + rename, mode preserved), like patch 112
 # does for install.sh and patch 115 does for envs.lua. On a tree that
 # already matches the upstream post-commit lines it is a no-op. A
@@ -253,96 +258,6 @@ for text, want in checks:
     if got != want:
         _die("looknfeel validation: %r occurs %d times, want %d" % (text, got, want))
 print("looknfeel validates (%d lines)" % len(raw.splitlines()))
-PY
-cat "$_PY_OUT" >>"$_patch_log"
-_PY_EDITS=$(grep -c '^patched: ' "$_PY_OUT" || true)
-CHANGED=$((CHANGED + _PY_EDITS))
-rm -f "$_PY_OUT"
-
-# --- 2. monitors.lua: VRR comment + opt-in example (#21178) ---
-step "Updating the VRR comment in monitors.lua (upstream #21178)"
-_PY_OUT="$(mktemp)"
-python3 - "$FORK_OUT" >"$_PY_OUT" 2>&1 <<'PY' || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; die "patch 116 monitors edit failed"; }
-import os
-import stat
-import sys
-import tempfile
-
-fork = sys.argv[1]
-target = fork + "/config/hypr/monitors.lua"
-
-
-def _die(msg):
-    print("ERROR: " + msg, file=sys.stderr)
-    sys.exit(1)
-
-
-def _atomic_write(path, text):
-    d = os.path.dirname(path)
-    mode = stat.S_IMODE(os.stat(path).st_mode)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".monitors.116.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.chmod(tmp, mode)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-
-
-OLD_COMMENT = "-- Variable refresh rate (0 = off, 1 = always, 2 = fullscreen only)."
-OLD_EXAMPLE = "-- hl.config({ misc = { vrr = 0 } })"
-NEW_COMMENT = "-- Variable refresh rate (0 = off, 1 = always, 2 = fullscreen only, 3 = fullscreen games/video)."
-NEW_EXAMPLE = "-- hl.config({ misc = { vrr = 2 } })"
-# Pre-#20584 pin text has no "3 = ..." and the example at 0; the #20584
-# text is the same two lines with "Omarchy defaults to 2 = fullscreen
-# only" in the comment. Accept either as the unpatched state.
-MID_COMMENT = "-- Variable refresh rate (Omarchy defaults to 2 = fullscreen only; 0 = off, 1 = always, 3 = fullscreen games/video)."
-
-try:
-    with open(target, encoding="utf-8") as f:
-        lines = f.read().splitlines()
-except FileNotFoundError:
-    _die("%s not found in fork output" % target)
-
-if NEW_COMMENT in lines and NEW_EXAMPLE in lines:
-    if lines.count(NEW_COMMENT) != 1 or lines.count(NEW_EXAMPLE) != 1:
-        _die("post-commit VRR lines occur more than once, live file drifted")
-    print("monitors: VRR comment already current, skipping")
-    sys.exit(0)
-
-if OLD_COMMENT in lines and OLD_EXAMPLE in lines:
-    if lines.count(OLD_COMMENT) != 1 or lines.count(OLD_EXAMPLE) != 1:
-        _die("pinned VRR lines occur more than once, want exactly 1 each")
-    i = lines.index(OLD_COMMENT)
-    if i + 1 >= len(lines) or lines[i + 1] != OLD_EXAMPLE:
-        _die("VRR example does not follow the VRR comment, live file drifted")
-    lines[i:i + 2] = [NEW_COMMENT, NEW_EXAMPLE]
-    print("patched: monitors VRR comment + example updated")
-elif MID_COMMENT in lines and OLD_EXAMPLE in lines:
-    if lines.count(MID_COMMENT) != 1 or lines.count(OLD_EXAMPLE) != 1:
-        _die("#20584 VRR lines occur more than once, want exactly 1 each")
-    i = lines.index(MID_COMMENT)
-    if i + 1 >= len(lines) or lines[i + 1] != OLD_EXAMPLE:
-        _die("VRR example does not follow the VRR comment, live file drifted")
-    lines[i:i + 2] = [NEW_COMMENT, NEW_EXAMPLE]
-    print("patched: monitors VRR comment + example updated")
-else:
-    _die("no recognized VRR comment + example pair in monitors.lua, live file drifted")
-
-_atomic_write(target, "\n".join(lines) + "\n")
-
-with open(target, encoding="utf-8") as f:
-    raw = f.read()
-if raw.count(NEW_COMMENT) != 1 or raw.count(NEW_EXAMPLE) != 1:
-    _die("monitors validation: post-commit VRR lines do not occur exactly once each")
-if OLD_COMMENT in raw or MID_COMMENT in raw:
-    _die("monitors validation: old VRR comment still present")
-print("monitors validates (%d lines)" % len(raw.splitlines()))
 PY
 cat "$_PY_OUT" >>"$_patch_log"
 _PY_EDITS=$(grep -c '^patched: ' "$_PY_OUT" || true)

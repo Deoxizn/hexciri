@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Hexciri fork patch 26: reap orphaned input watchers, batch Style
 # queries, fix async races (upstream omacom/omarchy #19968, commit 4e633234d).
-# InputDevices/InputMethodState/UntypedInput stop their watchers/timers on
+# InputDevices/UntypedInput stop their watchers/timers on
 # destruction and InputDevices reaps orphaned inotifywait watchers whose
 # parent shell died; Style.qml batches three hyprctl getoption calls into
 # one `hyprctl -j --batch` with refresh/font-resolve pending queues;
@@ -9,6 +9,11 @@
 # AppLibrary/BackgroundSwitch get rescan queues, argv-safe launches and
 # `--` guards on ln/rm paths. Ordered before #20129 (patch 28) for
 # AppLibrary.qml.
+#
+# 2026-12-05 (patch consolidation, step 6b): the InputMethodState.qml
+# onDestruction hunk was removed from this patch and folded into patch 60
+# (60 does a whole-file replacement of that file, so 26's hunk there was
+# discarded downstream; its only live effect was as 60's anchor).
 #
 # Fork notes: rename map applied (hexciri-launch-tui, hexciri.osd,
 # ~/.local/state/hexciri/current/icons.revision, `hexciri font set`).
@@ -134,25 +139,6 @@ REPLACEMENTS = [
 }
 ''',
      'InputDevices: stop timers + watcher on destruction'),
-    ('shell/Commons/InputMethodState.qml',
-     r'''    id: restart
-    interval: 5000
-    onTriggered: watcher.running = true
-  }
-}
-''',
-     r'''    id: restart
-    interval: 5000
-    onTriggered: watcher.running = true
-  }
-
-  Component.onDestruction: {
-    restart.stop()
-    watcher.running = false
-  }
-}
-''',
-     'InputMethodState: stop restart timer + watcher on destruction'),
     ('shell/Commons/Style.qml',
      r'''  readonly property var easeOut: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
 
