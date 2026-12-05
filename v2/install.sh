@@ -3941,6 +3941,11 @@ place_staged_user_file "etc/systemd/user/hexciri-icons-sync.service" "$HOME/.con
 # enabled, the service only ever runs off the timer.
 place_staged_user_file "etc/systemd/user/hexciri-clock-resync.service" "$HOME/.config/systemd/user/hexciri-clock-resync.service" 644 _USER_CHANGED
 place_staged_user_file "etc/systemd/user/hexciri-clock-resync.timer" "$HOME/.config/systemd/user/hexciri-clock-resync.timer" 644 _USER_CHANGED
+# Patch 167: browser prewarm user unit (upstream #20910/#20928/#20977).
+# Installed, not enabled: autostart starts it after the D-Bus import,
+# and enabling would start it at graphical-session.target before that
+# import. The daemon-reload in the _USER_CHANGED block below covers it.
+place_staged_user_file "etc/systemd/user/hexciri-browser-prewarm.service" "$HOME/.config/systemd/user/hexciri-browser-prewarm.service" 644 _USER_CHANGED
 if [ "$_USER_CHANGED" = "1" ]; then
   if systemctl --user show-environment >/dev/null 2>&1; then
     systemctl --user daemon-reload 2>/dev/null && info "User systemd daemon-reloaded (session.slice + icons-sync units live)" || warn "user daemon-reload failed, session.slice + icons-sync units apply at the next login"
@@ -5146,51 +5151,6 @@ if command -v spicetify >/dev/null 2>&1 && [ -d /opt/spotify ]; then
     warn "Could not chmod /opt/spotify for Spicetify, spicetify apply may fail until it is writable (sudo chmod a+wr /opt/spotify; sudo chmod a+wr /opt/spotify/Apps -R)"
   fi
 fi
-
-# --- Classic workspaces default: only one default workspace per monitor (patch 167, 2026-12-04) ---
-# DP-4 started on WS 4 at boot instead of WS 1. One cause was the
-# Nyxiri workspaces plugin template hypr/workspaces-classic.lua, whose
-# live loop marked ALL ten workspaces default = true with no monitor,
-# so Hyprland picked an arbitrary workspace at boot; the 4.5 file
-# hypr/workspaces.lua repeats it over 1-20. The template is fixed at
-# the source (nyxiri-workspaces), but setup-classic.sh only installs
-# these files when they are missing, so a machine that already has the
-# buggy copy keeps it forever. This step (outside the REAPPLY guard,
-# like the Settings step) heals the installed copies on every update:
-# for each of ~/.config/hypr/workspaces-classic.lua,
-# workspaces-classic.bak, workspaces.lua and workspaces.bak, if the file
-# still has the buggy all-default loop and no live monitor pinning, the
-# loop is rewritten so only workspace 1 is the default and the rest are
-# persistent only. A file the user has customized (monitor pinning, app
-# pins, any live monitor = line) is left byte-identical; a file that is
-# already fixed is left alone; a missing file changes nothing. The .bak
-# copies are healed too, so a mode switch cannot resurrect the bug. The
-# update's own Hyprland reload at the end applies the healed rules.
-# Idempotent, never dies the install: failures warn and the rest lands.
-for _WS_F in "$HOME/.config/hypr/workspaces-classic.lua" "$HOME/.config/hypr/workspaces-classic.bak" "$HOME/.config/hypr/workspaces.lua" "$HOME/.config/hypr/workspaces.bak"; do
-  if [ -f "$_WS_F" ] \
-    && { grep -qx 'for i = 1, 10 do' "$_WS_F" 2>/dev/null || grep -qx 'for i = 1, 20 do' "$_WS_F" 2>/dev/null; } \
-    && grep -qx '    hl.workspace_rule({ workspace = tostring(i), default = true, persistent = true })' "$_WS_F" 2>/dev/null \
-    && ! grep -v '^[[:space:]]*--' "$_WS_F" 2>/dev/null | grep -q 'monitor ='; then
-    _WS_BAK="$_WS_F.hexciri.bak"
-    [ -e "$_WS_BAK" ] && _WS_BAK="$_WS_F.hexciri.bak.$(date +%Y%m%d%H%M%S)"
-    if cp -a "$_WS_F" "$_WS_BAK" 2>/dev/null; then
-      if sed -i -e 's|^for i = 1, 10 do$|hl.workspace_rule({ workspace = "1", default = true, persistent = true })\nfor i = 2, 10 do|' -e 's|^for i = 1, 20 do$|hl.workspace_rule({ workspace = "1", default = true, persistent = true })\nfor i = 2, 20 do|' -e 's|hl.workspace_rule({ workspace = tostring(i), default = true, persistent = true })|hl.workspace_rule({ workspace = tostring(i), default = false, persistent = true })|' "$_WS_F" 2>/dev/null \
-        && ! grep -qx 'for i = 1, 10 do' "$_WS_F" 2>/dev/null && ! grep -qx 'for i = 1, 20 do' "$_WS_F" 2>/dev/null \
-        && { grep -qx 'for i = 2, 10 do' "$_WS_F" 2>/dev/null || grep -qx 'for i = 2, 20 do' "$_WS_F" 2>/dev/null; } \
-        && [ "$(grep -v '^[[:space:]]*--' "$_WS_F" 2>/dev/null | grep -c 'default = true')" = "1" ]; then
-        info "  workspaces: $_WS_F now defaults only workspace 1 (backup: $_WS_BAK)"
-      else
-        cp -a "$_WS_BAK" "$_WS_F" 2>/dev/null
-        warn "  workspaces: could not heal $_WS_F, left alone (backup: $_WS_BAK)"
-      fi
-    else
-      warn "  workspaces: could not back up $_WS_F, leaving it alone"
-    fi
-    unset _WS_BAK
-  fi
-done
-unset _WS_F
 
 # --- Nyxiri plugins, nyx branch (2026-11-24, Devi) ---
 # Nyxiri is Devi's live Omarchy bar/menu/workspaces suite, forked to
