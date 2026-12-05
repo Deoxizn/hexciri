@@ -142,3 +142,4 @@
 153-logind-clamshell.sh
 154-screensaver-dbus.sh
 155-workspace-layouts.sh
+156-super-p-removal.sh
