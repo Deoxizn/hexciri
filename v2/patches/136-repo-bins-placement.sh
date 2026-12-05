@@ -26,6 +26,13 @@
 # 126's restore block, and the NEXT update git-syncs cleanly instead of
 # falling back to the tarball.
 #
+# FOLD NOTE (2026-12-05, patch consolidation): this patch's STEP is
+# already folded into the committed install.sh (placement, "Patch 136"
+# comment + repo-bins loop); the direct edit rides in the same commit
+# as this patch file. This patch file carries the same edit at runtime,
+# so a tree that somehow lacks the fold still gets it; on the folded
+# tree it prints "already present, skipping" and changes nothing.
+#
 # This patch edits v2/install.sh itself (INSTALLER_DIR/install.sh).
 # install.sh is the running script; the edit is written atomically
 # (temp file in the same directory + rename, mode preserved) so the
