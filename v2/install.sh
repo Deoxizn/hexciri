@@ -3161,7 +3161,15 @@ else
 fi
 bash -n "$HEXCIRI_PATH/bin/hexciri-launch-shell" || die "bash -n failed on installed hexciri-launch-shell"
 bash -n "$HEXCIRI_PATH/bin/hexciri-compat.sh" || die "bash -n failed on installed hexciri-compat.sh"
-PLACED_BAD="$(find "$HEXCIRI_PATH" "$HOME/.config/hexciri" -iname '*omarchy*' -print 2>/dev/null || true)"
+# User-installed themes are third-party clones, not fork output (patch 141,
+# 2026-12-04): every Omarchy theme repo ships a .omarchy-theme.yml, and
+# theme install clones straight from GitHub into ~/.config/hexciri/themes,
+# so the file keeps its upstream name. Scanning it trips the hard rule on
+# every update for anyone with an Omarchy theme installed. Prune it; the
+# shipped themes under $HEXCIRI_PATH/themes are still scanned (fork output,
+# renamed by the fork), and so is the rest of ~/.config/hexciri. Nothing
+# in Hexciri reads .omarchy-theme.yml, so the file is inert where it sits.
+PLACED_BAD="$(find "$HEXCIRI_PATH" "$HOME/.config/hexciri" -path "$HOME/.config/hexciri/themes" -prune -o -iname '*omarchy*' -print 2>/dev/null || true)"
 if [ -n "$PLACED_BAD" ]; then
   printf 'ERROR: files or dirs named omarchy remain in the placed tree:\n%s\n' "$PLACED_BAD" >&2
   exit 1

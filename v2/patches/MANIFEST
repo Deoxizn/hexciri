@@ -127,3 +127,4 @@
 138-settings-lua-default.sh
 139-skip-reset-on-cache-miss.sh
 140-theme-set-restart-shell.sh
+141-placement-exclude-user-themes.sh
