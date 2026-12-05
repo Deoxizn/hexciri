@@ -70,6 +70,12 @@
 #   (partial sim trees); a present file whose anchor is not found dies,
 #   so a real upstream drift fails loud instead of shipping unpatched.
 #
+# Anchor fix (2026-12-04): the light-sync anchor used to be the bare
+# `hexciri-font-maple-cn-present; do`, which counts 2 in the committed
+# install.sh because patch 136's repo-bins placement loop duplicates the
+# same bin list (`for _rb in ...`). The anchor now names the `_ls_f`
+# loop variable so it matches only the `--light-sync` branch.
+#
 # Sim: monitor-boot-reapply-work/sim.py replays this patch onto a
 # pristine install.sh and a mock FORK_OUT and checks: bash -n clean,
 # idempotent second run, the light-sync list gains the new script, the
@@ -143,8 +149,15 @@ if MARKER in s:
     sys.exit(0)
 
 # --- 1. Light-sync list: keep the new script in sync with the repo ---
-LS_OLD = "hexciri-font-maple-cn-present; do"
-LS_NEW = "hexciri-font-maple-cn-present hexciri-hyprland-monitor-recover; do"
+# The anchor names the loop variable `_ls_f` because the same bin list
+# also appears in patch 136's repo-bins placement loop (`for _rb in ...`),
+# so the bare `hexciri-font-maple-cn-present; do` counts 2 in the
+# committed install.sh and the patch died on every update. Only the
+# `--light-sync` branch (`_ls_f`) is the light-sync list; the placement
+# loop must not gain the recovery script (the healing step below installs
+# it on full install and re-apply).
+LS_OLD = "for _ls_f in hexciri-update-hexciri hexciri-theme-ansi hexciri-theme-color hexciri-theme-link hexciri-web-search hexciri-settings-tabs hexciri-launch-settings hexciri-font-maple-cn-present; do"
+LS_NEW = "for _ls_f in hexciri-update-hexciri hexciri-theme-ansi hexciri-theme-color hexciri-theme-link hexciri-web-search hexciri-settings-tabs hexciri-launch-settings hexciri-font-maple-cn-present hexciri-hyprland-monitor-recover; do"
 if "hexciri-hyprland-monitor-recover" in s:
     print("light-sync list: already has hexciri-hyprland-monitor-recover, skipping")
 elif s.count(LS_OLD) != 1:
