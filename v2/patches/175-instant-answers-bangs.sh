@@ -15,7 +15,7 @@
 #   * Bang searches, checked before the answers: "!g query" Google,
 #     "!b" Brave, "!ddg" DuckDuckGo, "!yt" YouTube, "!arch" Arch Wiki,
 #     plus "!wiki", "!gh", "!aur", "!man", "!searxng". Enter (or Tab)
-#     runs the bang in Brave Origin and closes the grid. User bangs live
+#     runs the bang in the default browser and closes the grid. User bangs live
 #     in ~/.config/hexciri/search-bangs.json and override the built-ins.
 #     This replaces the old Super+Shift+S web search (see below).
 #   * Plugins can add their own answers through a new "answers" entry
@@ -1063,3 +1063,4 @@ fi
 
 printf 'instant answers + bangs patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"
 info "  patch 175: instant answers + bang searches in the dock app menu, answer-provider plumbing in the shell, Super+Shift+S removed"
+

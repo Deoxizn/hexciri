@@ -56,6 +56,24 @@ That is the normal path now. It runs system packages (pacman, AUR via yay, mise)
 
 Full list: `Mod+K`, or Learn in the menu.
 
+## Instant answers and bang searches
+
+Type a question into the search line of the menu (`Mod+Alt+Space`) or the dock's app menu (`Mod+Space`) and the answer shows in a small card just above: `8 + 3`, `15% of 80`, `sqrt(2)`, `5 mi in km`, `350f to c`, `1 gib to mb`, `days until christmas`, `in 3 weeks`, `time in tokyo`, `3pm london in tokyo`, `#ff8800` (with rgb/hsl and a swatch). Tab or Ctrl+Enter copies the answer and closes the menu; Enter still opens the selected row or app. All answers are computed locally, no network.
+
+Bang searches are checked before the answers. `!g query` searches Google, `!b` Brave, `!ddg` DuckDuckGo, `!yt` YouTube, `!arch` Arch Wiki, plus `!wiki`, `!gh`, `!aur`, `!man`, `!searxng`. The result opens in your default browser, a new tab if it is already open, a new window if not. Enter (or Tab) runs the bang and closes the menu. This replaces the old Super+Shift+S web search: there is no separate web search prompt anymore, the search line is the web search.
+
+Add your own bangs in `~/.config/hexciri/search-bangs.json`:
+
+```json
+{
+  "bangs": {
+    "r": { "url": "https://www.reddit.com/search/?q=%s", "label": "Reddit" }
+  }
+}
+```
+
+A user bang overrides a built-in of the same name. The file is watched, so edits apply without restarting the shell.
+
 ## Defaults
 
 | Thing | Default |
