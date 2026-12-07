@@ -1,2 +1,0 @@
-  info "  THPM steam integration left disabled (enable with: thpm enable steam, once Steam is installed)"
-fi
