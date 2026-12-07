@@ -1,8 +1,0 @@
-id = "145-nvidia-powerd"
-kind = "provision"
-group = "hardware"
-after = []
-provides = ["nvidia-powerd-enable"]
-needs = []
-merges = []
-anchor_edit = true
