@@ -1,7 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 2: was 120-clear-bar.sh; 120
+# converted to a unit in Wave 2, so the nearest preceding LEGACY
+# entry (118, the same anchor 120 itself uses) is the new anchor.
+# 120 precedes 123 in units/MANIFEST, so 123 still runs after 120.
 id = "123-dock-rework"
 kind = "fork"
 group = "shell"
-after = ["120-clear-bar.sh"]
+after = ["118-floating-window-rules.sh"]
 provides = ["dock:hexciri-rework"]
 needs = []
 merges = []

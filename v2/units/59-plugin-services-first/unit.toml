@@ -1,0 +1,10 @@
+# Wave 2 unit (Phase 3): legacy patch 59-plugin-services-first.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20396 ported via anchor edit on upstream-owned shell.qml; no whole-file ship.
+id = "59-plugin-services-first"
+kind = "fork"
+group = "shell"
+after = ["57-shell-jemalloc-followup.sh"]
+provides = ["shell:plugin-services-first"]
+needs = []
+merges = []
+anchor_edit = true

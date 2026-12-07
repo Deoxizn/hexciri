@@ -1,0 +1,10 @@
+# Wave 2 unit (Phase 3): legacy patch 175-instant-answers-bangs.sh converted verbatim (+ 176-default-browser-bangs folded in, inventory §4.4).
+# Own-vs-upstream: Anchor edits on upstream-owned AppGrid.qml / Dock.qml / shell.qml / shell.json / binds; Answers.js + Bangs.js are Hexciri-new engine files copied verbatim from repo v2/dock-search/ by run.sh (strict no-clobber, same as legacy), so v2/dock-search stays the single source of truth. 176 folds in here (merges).
+id = "175-instant-answers-bangs"
+kind = "fork"
+group = "shell"
+after = ["174-retroarch-theme.sh"]
+provides = ["dock:instant-answers-bangs"]
+needs = []
+merges = ["176-default-browser-bangs"]
+anchor_edit = true

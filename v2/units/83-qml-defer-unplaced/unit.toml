@@ -1,0 +1,10 @@
+# Wave 2 unit (Phase 3): legacy patch 83-qml-defer-unplaced.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20244 ported via anchor edits on upstream-owned shell.qml; no whole-file ship.
+id = "83-qml-defer-unplaced"
+kind = "fork"
+group = "shell"
+after = ["81-hwp-dynamic-boost.sh"]
+provides = ["shell:qml-defer-unplaced"]
+needs = []
+merges = []
+anchor_edit = true

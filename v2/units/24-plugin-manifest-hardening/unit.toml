@@ -1,0 +1,10 @@
+# Wave 2 unit (Phase 3): legacy patch 24-plugin-manifest-hardening.sh converted verbatim.
+# Own-vs-upstream: Upstream #19961 ported via anchor edits on upstream-owned PluginRegistry.qml + shell.qml; no whole-file ship, so future upstream changes to those files still apply.
+id = "24-plugin-manifest-hardening"
+kind = "fork"
+group = "shell"
+after = ["23-lock-pam-hardening.sh"]
+provides = ["shell:plugin-manifest-hardening"]
+needs = []
+merges = []
+anchor_edit = true
