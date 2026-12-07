@@ -166,3 +166,4 @@
 179-greetd-login-screen.sh
 180-greetd-fingerprint-login.sh
 181-boot-splash-dracut.sh
+182-stale-kernel-boot-entries.sh

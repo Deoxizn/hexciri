@@ -4329,6 +4329,18 @@ else
   warn "hexciri-apply-lock not found, System > Lock will return missing-pam"
 fi
 [ -f /etc/pam.d/hexciri-lock-password ] || warn "Lock PAM file /etc/pam.d/hexciri-lock-password still missing after apply-lock, System > Lock will return missing-pam until it exists. Run by hand: sudo hexciri-apply-lock"
+# Patch 182: prune stale kernel boot entries (2026-12-06). A kernel whose
+# package is gone must not leave a boot entry behind: its orphaned
+# /usr/lib/modules/<ver>/ makes reinstall-kernels regenerate the entry on
+# every update (7.3.6 came back after Devi deleted it by hand, because
+# patch 181's boot splash step runs reinstall-kernels). Prune before any
+# reinstall-kernels in this update, so the entries it writes are only for
+# live kernels. Best-effort: never fails the install.
+step "Pruning stale kernel boot entries"
+if [ -x "$HEXCIRI_PATH/bin/hexciri-boot-prune-stale-kernels" ]; then
+  sudo "$HEXCIRI_PATH/bin/hexciri-boot-prune-stale-kernels" 2>/dev/null || warn "stale kernel prune failed, stale boot entries may remain (run by hand: sudo hexciri-boot-prune-stale-kernels)"
+fi
+
 # --- SDDM fingerprint (login unlock, 2026-11-23) ---
 # hexciri_has_fingerprint_reader / hexciri_finger_enrolled (2026-11-24,
 # Devi desktop dokoz, no reader: SDDM password login failed while the same
