@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 03-dock.sh converted verbatim (no tail: the legacy patch ends after the block).
+# Own-vs-upstream: Hexciri-original (Devi 2026-11-23): dock pinned list Strata, Spotify, Brave Origin, Zed, Kitty in config/shell.json (structured JSON edit; upstream pins are dead Omarchy app names). No files/ payload.
+id = "03-dock"
+kind = "fork"
+group = "shell"
+after = ["38-sddm-wait-drm.sh"]
+provides = ["shell:dock"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 12-battlenet.sh; 12-battlenet converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 12-battlenet itself uses) is the new anchor. 12-battlenet precedes 22-keyboard-layout-scale in units/MANIFEST, so 22-keyboard-layout-scale still runs after 12-battlenet.
 # Wave 14 unit (Phase 3): legacy patch 22-keyboard-layout-scale.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #20356 port (draft): scale-aware Translate on the keyboard-layout label button in shell/plugins/bar/widgets/KeyboardLayout.qml (anchor edit). No files/ payload.
 id = "22-keyboard-layout-scale"
 kind = "fork"
 group = "shell"
-after = ["12-battlenet.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["shell:keyboard-layout-scale"]
 needs = []
 merges = []

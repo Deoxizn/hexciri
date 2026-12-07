@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 12-battlenet.sh; 12-battlenet converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 12-battlenet itself uses) is the new anchor. 12-battlenet precedes 14-menu-typo-search in units/MANIFEST, so 14-menu-typo-search still runs after 12-battlenet.
 # Anchor re-pointed in Phase 3 Wave 13: was 13-pkg-aur.sh; 13 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (12, the same anchor 13 itself uses) is the new anchor. 13 precedes 14 in units/MANIFEST, so 14 still runs after 13.
 # Wave 12 unit (Phase 3): legacy patch 14-menu-typo-search.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy PR #19938 port: typo-tolerant menu search (queryTypoScore second pass, 45 doubled-letter / 70 one-edit / 80 two-edit tiers) is anchor edits on upstream-owned shell/plugins/menu/MenuModel.js + Menu.qml. No files/ payload.
 id = "14-menu-typo-search"
 kind = "fork"
 group = "shell"
-after = ["12-battlenet.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["shell:menu-typo-search"]
 needs = []
 merges = []

@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 42-screenrecord-faststart.sh; 42-screenrecord-faststart converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 42-screenrecord-faststart itself uses) is the new anchor. 42-screenrecord-faststart precedes 43-image-picker-python3 in units/MANIFEST, so 43-image-picker-python3 still runs after 42-screenrecord-faststart.
 # Wave 9 unit (Phase 3): legacy patch 43-image-picker-python3.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy PR #19971 port: anchor edits on upstream-owned shell/plugins/image-picker/list.sh + shell/plugins/emojis/Emojis.qml (one-pass python3 resolver, grid binds to filteredEmojis). No new files.
 id = "43-image-picker-python3"
 kind = "fork"
 group = "shell"
-after = ["42-screenrecord-faststart.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["shell:image-picker-python3"]
 needs = []
 merges = []

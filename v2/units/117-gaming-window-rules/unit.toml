@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 111-restart-quiet.sh; 111-restart-quiet converted to a unit in Wave 15, so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 111-restart-quiet itself uses) is the new anchor. 111-restart-quiet precedes 117-gaming-window-rules in units/MANIFEST, so 117-gaming-window-rules still runs after 111-restart-quiet.
 # Anchor re-pointed in Phase 3 Wave 13: was 116-hyprland-defaults.sh; 116 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (111, the same anchor 116 itself uses) is the new anchor. 116 precedes 117 in units/MANIFEST, so 117 still runs after 116.
 # Wave 9 unit (Phase 3): legacy patch 117-gaming-window-rules.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy #20451/#20552/#20792/#20938/#21283/#21619 port: games.lua is Hexciri-new at the pin (byte-identical to upstream @8b52200e) and steam.lua is a whole-file rewrite guarded by its STEAM_PIN check (dies on drift) — both stay inside the verbatim blocks, not files/, so the drift-die guard survives; helpers.lua o.has_tag append + workspace-modes.lua claim_opened are anchor edits on upstream-owned files. No files/ payload.
 id = "117-gaming-window-rules"
 kind = "fork"
 group = "gaming"
-after = ["111-restart-quiet.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["gaming:gaming-window-rules"]
 needs = []
 merges = []

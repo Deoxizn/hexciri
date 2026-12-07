@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 133-theme-install-strip-prefixes.sh; 133-theme-install-strip-prefixes converted to a unit in Wave 15, so the nearest preceding LEGACY entry (126-git-sync-restore.sh, the same anchor 133-theme-install-strip-prefixes itself uses) is the new anchor. 133-theme-install-strip-prefixes precedes 161-deleted-worktree-shell in units/MANIFEST, so 161-deleted-worktree-shell still runs after 133-theme-install-strip-prefixes.
 # Wave 14 unit (Phase 3): legacy patch 161-deleted-worktree-shell.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #20895 port: restart-shell lists shells by pid (omarchy_shell_pids, HEXCIRI_PATH environ match) and kills by pid so a deleted worktree's shell stops on restart (anchor edits in bin/hexciri-restart-shell). The install_new_file/replace_file helpers in the legacy patch are unused and are not carried into the unit. No files/ payload.
 id = "161-deleted-worktree-shell"
 kind = "fork"
 group = "shell"
-after = ["133-theme-install-strip-prefixes.sh"]
+after = ["126-git-sync-restore.sh"]
 provides = ["shell:deleted-worktree-shell"]
 needs = []
 merges = []

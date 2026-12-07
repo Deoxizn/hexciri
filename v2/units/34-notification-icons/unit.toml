@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 27-reclaim-workspaces.sh; 27-reclaim-workspaces converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 27-reclaim-workspaces itself uses) is the new anchor. 27-reclaim-workspaces precedes 34-notification-icons in units/MANIFEST, so 34-notification-icons still runs after 27-reclaim-workspaces.
 # Wave 14 unit (Phase 3): legacy patch 34-notification-icons.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #20038 port: notification icons fall back to the app library icon index in shell/plugins/notifications/Icons.js + Toast.qml, docs/notifications.md documents it (anchor edits; docs/ warns and skips if not in FORK_OUT). No files/ payload.
 id = "34-notification-icons"
 kind = "fork"
 group = "shell"
-after = ["27-reclaim-workspaces.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["shell:notification-icons"]
 needs = []
 merges = []

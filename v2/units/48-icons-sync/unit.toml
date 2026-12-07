@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 44-gruvbox-keyboard-amber.sh; 44-gruvbox-keyboard-amber converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 44-gruvbox-keyboard-amber itself uses) is the new anchor. 44-gruvbox-keyboard-amber precedes 48-icons-sync in units/MANIFEST, so 48-icons-sync still runs after 44-gruvbox-keyboard-amber.
 # Anchor re-pointed in Phase 3 Wave 13: was 47-5k2k-monitor-panel.sh; 47 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (44, the same anchor 47 itself uses) is the new anchor. 47 precedes 48 in units/MANIFEST, so 48 still runs after 47.
 # Wave 5 unit (Phase 3): legacy patch 48-icons-sync.sh converted verbatim.
 # Own-vs-upstream: Anchor edits on upstream-owned bin/hexciri-theme-set + bin/hexciri-icons-set (hook calls); bin/hexciri-icons-sync + etc/systemd/user/hexciri-icons-sync.path/.service are Hexciri-new files shipped whole under files/. Placement gap NOT fixed by this conversion: the systemd units are staged in FORK_OUT and still need an install.sh placement step + daemon-reload + enable, same as legacy (patches 38/39).
 id = "48-icons-sync"
 kind = "fork"
 group = "icons"
-after = ["44-gruvbox-keyboard-amber.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["icons:sync"]
 needs = []
 merges = []

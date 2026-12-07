@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 171-hostname-browser-locks.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #21634 port: setup-hostname re-points browser SingletonLock symlinks from the old hostname to the new one in bin/hexciri-setup-hostname (anchor edit). No files/ payload.
+id = "171-hostname-browser-locks"
+kind = "fork"
+group = "browser"
+after = ["126-git-sync-restore.sh"]
+provides = ["browser:hostname-browser-locks"]
+needs = []
+merges = []
+anchor_edit = true

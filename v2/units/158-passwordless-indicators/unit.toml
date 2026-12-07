@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 133-theme-install-strip-prefixes.sh; 133-theme-install-strip-prefixes converted to a unit in Wave 15, so the nearest preceding LEGACY entry (126-git-sync-restore.sh, the same anchor 133-theme-install-strip-prefixes itself uses) is the new anchor. 133-theme-install-strip-prefixes precedes 158-passwordless-indicators in units/MANIFEST, so 158-passwordless-indicators still runs after 133-theme-install-strip-prefixes.
 # Wave 14 unit (Phase 3): legacy patch 158-passwordless-indicators.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #20941 partial port: passwordless sudo indicator active-only (BarIndicator comment, PasswordlessSudo.qml hunks, drop bar.passwordlessSudo i18n key; anchor edits). The PasswordlessLogin half is skipped: the fork has no PasswordlessLogin.qml and no bar.passwordlessLogin key (foundation #20406 never ported). No files/ payload.
 id = "158-passwordless-indicators"
 kind = "fork"
 group = "shell"
-after = ["133-theme-install-strip-prefixes.sh"]
+after = ["126-git-sync-restore.sh"]
 provides = ["shell:passwordless-indicators"]
 needs = []
 merges = []

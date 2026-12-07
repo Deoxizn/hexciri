@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 131-superwhisper-remove-path.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original (2026-11-28, patch 102 README): the superwhisper remove unlink target is restored to the vendor omarchy-plugin bundle path in bin/hexciri-remove-dictation-superwhisper (anchor edit; the config path stays hexciri/plugins). No files/ payload.
+id = "131-superwhisper-remove-path"
+kind = "fork"
+group = "other"
+after = ["126-git-sync-restore.sh"]
+provides = ["other:superwhisper-remove-path"]
+needs = []
+merges = []
+anchor_edit = true

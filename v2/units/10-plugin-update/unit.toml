@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 10-plugin-update.sh converted verbatim (block takes the bin path as argv; the if/else guards + bash -n + info/warn are verbatim).
+# Own-vs-upstream: Hexciri-original (2026-11-24, Nyxiri nyx step): plugin-update fetches the checked-out branch, not origin HEAD, so nyx-installed plugins pull nyx (anchor edit; the block takes the bin path as argv). No files/ payload.
+id = "10-plugin-update"
+kind = "fork"
+group = "other"
+after = ["38-sddm-wait-drm.sh"]
+provides = ["other:plugin-update"]
+needs = []
+merges = []
+anchor_edit = true

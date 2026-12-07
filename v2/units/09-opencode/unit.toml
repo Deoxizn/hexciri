@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 07-theme-set-gnome.sh; 07-theme-set-gnome converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 07-theme-set-gnome itself uses) is the new anchor. 07-theme-set-gnome precedes 09-opencode in units/MANIFEST, so 09-opencode still runs after 07-theme-set-gnome.
 # Wave 11 unit (Phase 3): legacy patch 09-opencode.sh converted verbatim.
 # Own-vs-upstream: Hexciri-original (moved verbatim from v2/install.sh, 2026-11-24): anchor edits on the fork-shipped bin/hexciri-default-agent (a system /usr/bin binary counts as present, so mise does not install over the pacman opencode) and shell/plugins/agents/Panel.qml (the plain OpenCode tile makes opencode the default and opens it with no sign-in; the paid Go tile keeps the device login). Both blocks are file-argv heredocs guarded by [ -f ... ] ifs with warn in the else branch, kept verbatim. No files/ payload.
 id = "09-opencode"
 kind = "fork"
 group = "shell"
-after = ["07-theme-set-gnome.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["shell:opencode"]
 needs = []
 merges = []

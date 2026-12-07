@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 35-notification-toast-skip.sh; 35-notification-toast-skip converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 35-notification-toast-skip itself uses) is the new anchor. 35-notification-toast-skip precedes 36-screenrecord-tmux-perf in units/MANIFEST, so 36-screenrecord-tmux-perf still runs after 35-notification-toast-skip.
 # Wave 9 unit (Phase 3): legacy patch 36-screenrecord-tmux-perf.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy PR #19973 port: anchor edits on upstream-owned bin/hexciri-capture-screenrecording, bin/hexciri-capture-screenrecording-process, bin/hexciri-default-terminal, bin/hexciri-theme-set-tmux (lazy OUTPUT_DIR, /proc walk instead of pgrep, xdg-terminals.list fast-path, batched tmux loads). No new files.
 id = "36-screenrecord-tmux-perf"
 kind = "fork"
 group = "shell"
-after = ["35-notification-toast-skip.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["shell:screenrecord-tmux-perf"]
 needs = []
 merges = []

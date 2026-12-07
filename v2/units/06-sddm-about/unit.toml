@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 05-background-strata.sh; 05-background-strata converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 05-background-strata itself uses) is the new anchor. 05-background-strata follows 06-sddm-about in units/MANIFEST, so 06 now runs before 05 in the merged run; the files are disjoint (05 edits bin/hexciri-theme-bg-install and bin/hexciri-launch-files only; 06 edits launch-about, Tailscale bins, etc/pam.d/sddm, theme.conf, default/hypr/apps/system.lua), so the placed tree is unchanged
 # Wave 3 unit (Phase 3): legacy patch 06-sddm-about.sh converted (live half only — the SDDM half was DROPPED, not converted: 179 replaced SDDM with greetd; 179's header says the SDDM fingerprint/keyring steps 'no-op safely when /etc/pam.d/sddm is gone' and removing them 'is a cleanup patch'; login fingerprint now goes through /etc/pam.d/hexciri-login (180); the health check tests greetd, not sddm (ae8d424). Dropped: the setup-script SDDM block insert (python section 1) and the remove-script SDDM strip function + call (python section 6). The sim's fork-out diff shows exactly those two deletions and nothing else.).
 # Own-vs-upstream: Anchor edits + a whole-file rewrite (hexciri-launch-about) of Hexciri-owned bins (hexciri- prefix) and upstream-owned default/hypr/apps/system.lua; no whole-file ship of an upstream-owned file. SDDM half dropped, not converted (see below).
 id = "06-sddm-about"
 kind = "fork"
 group = "other"
-after = ["05-background-strata.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["about:launcher"]
 needs = []
 merges = []

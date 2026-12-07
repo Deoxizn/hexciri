@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 07-theme-set-gnome.sh; 07-theme-set-gnome converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 07-theme-set-gnome itself uses) is the new anchor. 07-theme-set-gnome precedes 08-update-eos in units/MANIFEST, so 08-update-eos still runs after 07-theme-set-gnome.
 # Wave 8 unit (Phase 3): legacy patch 08-update-eos.sh converted verbatim.
 # Own-vs-upstream: Hexciri-original rework of upstream omarchy-update for EndeavourOS (no snapshot, pacman directly, eos-update --aur only for standalone runs, Hexciri self-update, mise). Anchor edits on upstream-owned bin/hexciri-update, bin/hexciri-show-done, bin/hexciri-update-restart, bin/hexciri-update-analyze-logs + default/i18n/locales.json; whole-file rewrites (python write() for aur-pkgs, bash cat > in run.sh for pkg-prune/orphan-pkgs/mise/keyring/system-pkgs/pacman-guard/available) of Hexciri-owned updater step bins; repo-file copies from v2/ (hexciri-update-hexciri, hexciri-theme-ansi/link/sync, hexciri-web-search, hexciri-font-maple-cn-present, hexciri-settings-tabs, hexciri-launch-settings, hexciri-custom-*.lua) stay repo-sourced (175 precedent), not files/ payloads. No files/ payload, so no new 644-in-git bin and no chmod fix.
 id = "08-update-eos"
 kind = "fork"
 group = "other"
-after = ["07-theme-set-gnome.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["other:update-eos"]
 needs = []
 merges = []

@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 54-firmware-exit2.sh; 54-firmware-exit2 converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 54-firmware-exit2 itself uses) is the new anchor. 54-firmware-exit2 precedes 59-plugin-services-first in units/MANIFEST, so 59-plugin-services-first still runs after 54-firmware-exit2.
 # Anchor re-pointed in Phase 3 Wave 13: was 57-shell-jemalloc-followup.sh; 57 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (54, the same anchor 57 itself uses) is the new anchor. 57 precedes 59 in units/MANIFEST, so 59 still runs after 57.
 # Wave 2 unit (Phase 3): legacy patch 59-plugin-services-first.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #20396 ported via anchor edit on upstream-owned shell.qml; no whole-file ship.
 id = "59-plugin-services-first"
 kind = "fork"
 group = "shell"
-after = ["54-firmware-exit2.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["shell:plugin-services-first"]
 needs = []
 merges = []

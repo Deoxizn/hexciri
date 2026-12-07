@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 111-restart-quiet.sh; 111-restart-quiet converted to a unit in Wave 15, so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 111-restart-quiet itself uses) is the new anchor. 111-restart-quiet precedes 125-remove-119 in units/MANIFEST, so 125-remove-119 still runs after 111-restart-quiet.
 # Anchor re-pointed in Phase 3 Wave 13: was 116-hyprland-defaults.sh; 116 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (111, the same anchor 116 itself uses) is the new anchor. 116 precedes 125 in units/MANIFEST, so 125 still runs after 116.
 # Anchor re-pointed in Phase 3 Wave 10: was 118-floating-window-rules.sh; 118 converted to a unit in Wave 10, so the nearest preceding LEGACY entry (116, the same anchor 118 itself uses) is the new anchor. 118 precedes 125 in units/MANIFEST, so 125 still runs after 118.
 # Anchor re-pointed in Phase 3 Wave 9: was 124-titlebars.sh; 124 converted to a unit in Wave 9, so the nearest preceding LEGACY entry (118, the same anchor 124 itself uses) is the new anchor. 124 precedes 125 in units/MANIFEST, so 125 still runs after 124.
 id = "125-remove-119"
 kind = "fork"
 group = "shell"
-after = ["111-restart-quiet.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["monitors:neutral-template"]
 needs = []
 merges = []

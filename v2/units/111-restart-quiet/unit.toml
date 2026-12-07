@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 111-restart-quiet.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original (Devi 2026-12-03): the two shell-restart success echoes in bin/hexciri-update-restart (patch 08 sections 8d/8f) are gated on HEXCIRI_VERBOSE (anchor edits; the strings stay so install.sh placement verification passes; the failure line stays unconditional). No files/ payload.
+id = "111-restart-quiet"
+kind = "fork"
+group = "other"
+after = ["101-plain-repack.sh"]
+provides = ["other:restart-quiet"]
+needs = []
+merges = []
+anchor_edit = true

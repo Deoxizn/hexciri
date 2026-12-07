@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 133-theme-install-strip-prefixes.sh; 133-theme-install-strip-prefixes converted to a unit in Wave 15, so the nearest preceding LEGACY entry (126-git-sync-restore.sh, the same anchor 133-theme-install-strip-prefixes itself uses) is the new anchor. 133-theme-install-strip-prefixes precedes 140-theme-set-restart-shell in units/MANIFEST, so 140-theme-set-restart-shell still runs after 133-theme-install-strip-prefixes.
 # Anchor re-pointed in Phase 3 Wave 14: was 135-all-configs-confirm.sh; 135-all-configs-confirm converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 135-all-configs-confirm itself uses) is the new anchor. 135-all-configs-confirm precedes 140-theme-set-restart-shell in units/MANIFEST, so 140-theme-set-restart-shell still runs after 135-all-configs-confirm.
 # Wave 6 unit (Phase 3): legacy patch 140-theme-set-restart-shell.sh converted verbatim.
 # Own-vs-upstream: Anchor edit on upstream-owned bin/hexciri-theme-set (restart-shell block at the herdr-mirror tail); the block takes the theme-set path directly as argv[1], as in legacy. No files/ payload, no bash -n validation in legacy (kept as-is).
 id = "140-theme-set-restart-shell"
 kind = "fork"
 group = "theme"
-after = ["133-theme-install-strip-prefixes.sh"]
+after = ["126-git-sync-restore.sh"]
 provides = ["theme:restart-shell"]
 needs = []
 merges = []

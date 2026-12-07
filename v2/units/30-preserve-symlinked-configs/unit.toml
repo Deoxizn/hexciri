@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 27-reclaim-workspaces.sh; 27-reclaim-workspaces converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 27-reclaim-workspaces itself uses) is the new anchor. 27-reclaim-workspaces precedes 30-preserve-symlinked-configs in units/MANIFEST, so 30-preserve-symlinked-configs still runs after 27-reclaim-workspaces.
 # Anchor re-pointed in Phase 3 Wave 14: was 29-font-set-escaping.sh; 29-font-set-escaping converted to a unit in Wave 14, so the nearest preceding LEGACY entry (27-reclaim-workspaces.sh, the same anchor 29-font-set-escaping itself uses) is the new anchor. 29-font-set-escaping precedes 30-preserve-symlinked-configs in units/MANIFEST, so 30-preserve-symlinked-configs still runs after 29-font-set-escaping.
 # Wave 11 unit (Phase 3): legacy patch 30-preserve-symlinked-configs.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy PR #20002 port: anchor edits on the fork-shipped bins (text-size awk/mv -> cat-through + --follow-symlinks seds, glass, retroarch set_cfg, sunshine autostart). The sunshine bin is normally absent from FORK_OUT (not in is_allowed_bin); the block warns and skips that hunk, same as legacy. Patch 31 reworks the glassy-off path around the same seds later, so 30 must land first (it does: 30 < 31). Tests skipped, same as legacy. No files/ payload.
 id = "30-preserve-symlinked-configs"
 kind = "fork"
 group = "other"
-after = ["27-reclaim-workspaces.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["other:preserve-symlinked-configs"]
 needs = []
 merges = []

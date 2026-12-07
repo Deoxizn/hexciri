@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 171-hostname-browser-locks.sh; 171-hostname-browser-locks converted to a unit in Wave 15, so the nearest preceding LEGACY entry (126-git-sync-restore.sh, the same anchor 171-hostname-browser-locks itself uses) is the new anchor. 171-hostname-browser-locks precedes 172-quit-steam-before-removing in units/MANIFEST, so 172-quit-steam-before-removing still runs after 171-hostname-browser-locks.
 # Wave 14 unit (Phase 3): legacy patch 172-quit-steam-before-removing.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #21309 port: quit a running Steam (SIGTERM, 10s, SIGKILL) before removing it + XDG-aware steam_dirs array in bin/hexciri-remove-gaming-steam (anchor edits). No files/ payload.
 id = "172-quit-steam-before-removing"
 kind = "fork"
 group = "gaming"
-after = ["171-hostname-browser-locks.sh"]
+after = ["126-git-sync-restore.sh"]
 provides = ["gaming:quit-steam-before-removing"]
 needs = []
 merges = []

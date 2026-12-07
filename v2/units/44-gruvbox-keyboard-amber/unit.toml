@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 44-gruvbox-keyboard-amber.sh converted verbatim (files/ payload; the mirror subsumes the write; the exact-byte check tail + info are verbatim).
+# Own-vs-upstream: Upstream PR #20031 port: new data file themes/gruvbox/keyboard.rgb holding #d8a657 (files/ payload; the consumers strip the leading '#' themselves). No anchor edits; the exact-byte check tail is kept in run.sh.
+id = "44-gruvbox-keyboard-amber"
+kind = "fork"
+group = "theme"
+after = ["38-sddm-wait-drm.sh"]
+provides = ["theme:gruvbox-keyboard-amber"]
+needs = []
+merges = []
+anchor_edit = true

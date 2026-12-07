@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 133-theme-install-strip-prefixes.sh; 133-theme-install-strip-prefixes converted to a unit in Wave 15, so the nearest preceding LEGACY entry (126-git-sync-restore.sh, the same anchor 133-theme-install-strip-prefixes itself uses) is the new anchor. 133-theme-install-strip-prefixes precedes 165-new-icons in units/MANIFEST, so 165-new-icons still runs after 133-theme-install-strip-prefixes.
 # Anchor re-pointed in Phase 3 Wave 14: was 161-deleted-worktree-shell.sh; 161-deleted-worktree-shell converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 161-deleted-worktree-shell itself uses) is the new anchor. 161-deleted-worktree-shell precedes 165-new-icons in units/MANIFEST, so 165-new-icons still runs after 161-deleted-worktree-shell.
 # Anchor re-pointed in Phase 3 Wave 13: was 162-polkit-cancel-pill.sh; 162 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (161, the same anchor 162 itself uses) is the new anchor. 162 precedes 165 in units/MANIFEST, so 165 still runs after 162.
 # Anchor re-pointed in Phase 3 Wave 10: was 164-titlebar-logos.sh; 164 converted to a unit in Wave 10, so the nearest preceding LEGACY entry (162, the same anchor 164 itself uses) is the new anchor. 164 precedes 165 in units/MANIFEST, so 165 still runs after 164.
@@ -6,7 +7,7 @@
 id = "165-new-icons"
 kind = "fork"
 group = "icons"
-after = ["133-theme-install-strip-prefixes.sh"]
+after = ["126-git-sync-restore.sh"]
 provides = ["icons:new-icons"]
 needs = []
 merges = []

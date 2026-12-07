@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 54-firmware-exit2.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original (Devi 2026-11-27): fwupdmgr exit 2 is 'no updates', not a failure, in bin/hexciri-update-firmware (anchor edit; exit code captured, 2 prints and exits 0, other non-zero still fails). No files/ payload.
+id = "54-firmware-exit2"
+kind = "fork"
+group = "other"
+after = ["38-sddm-wait-drm.sh"]
+provides = ["other:firmware-exit2"]
+needs = []
+merges = []
+anchor_edit = true

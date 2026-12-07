@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 12-battlenet.sh; 12-battlenet converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 12-battlenet itself uses) is the new anchor. 12-battlenet precedes 26-watcher-reaping-style in units/MANIFEST, so 26-watcher-reaping-style still runs after 12-battlenet.
 # Anchor re-pointed in Phase 3 Wave 14: was 22-keyboard-layout-scale.sh; 22-keyboard-layout-scale converted to a unit in Wave 14, so the nearest preceding LEGACY entry (12-battlenet.sh, the same anchor 22-keyboard-layout-scale itself uses) is the new anchor. 22-keyboard-layout-scale precedes 26-watcher-reaping-style in units/MANIFEST, so 26-watcher-reaping-style still runs after 22-keyboard-layout-scale.
 # Anchor re-pointed in Phase 3 Wave 12: was 23-lock-pam-hardening.sh; 23 converted to a unit in Wave 12, so the nearest preceding LEGACY entry (22, the same anchor 23 itself uses) is the new anchor. 23 precedes 26 in units/MANIFEST, so 26 still runs after 23.
 # Wave 8 unit (Phase 3): legacy patch 26-watcher-reaping-style.sh converted verbatim.
@@ -5,7 +6,7 @@
 id = "26-watcher-reaping-style"
 kind = "fork"
 group = "shell"
-after = ["12-battlenet.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["shell:watcher-reaping-style"]
 needs = []
 merges = []

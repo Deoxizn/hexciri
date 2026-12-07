@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 12-battlenet.sh; 12-battlenet converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 12-battlenet itself uses) is the new anchor. 12-battlenet precedes 17-brightness-live in units/MANIFEST, so 17-brightness-live still runs after 12-battlenet.
 # Anchor re-pointed in Phase 3 Wave 13: was 13-pkg-aur.sh; 13 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (12, the same anchor 13 itself uses) is the new anchor. 13 precedes 17 in units/MANIFEST, so 17 still runs after 13.
 # Anchor re-pointed in Phase 3 Wave 12: was 15-dock-typo-search.sh; 15 converted to a unit in Wave 12; 15's own anchor is 13-pkg-aur.sh (14 is converted in this same wave, so the nearest remaining-legacy predecessor is 13, not 14). 15 precedes 17 in units/MANIFEST, so 17 still runs after 15.
 # Wave 9 unit (Phase 3): legacy patch 17-brightness-live.sh converted verbatim.
@@ -5,7 +6,7 @@
 id = "17-brightness-live"
 kind = "fork"
 group = "hardware"
-after = ["12-battlenet.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["hardware:brightness-live"]
 needs = []
 merges = []

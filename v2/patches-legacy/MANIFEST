@@ -1,17 +1,7 @@
 # Hexciri fork patches, in application order. v2/patches/apply.sh reads
 # this file top to bottom; add a patch here (and only here) to change the
 # order. One file per patch; each is a standalone script taking FORK_OUT.
-03-dock.sh
-05-background-strata.sh
-07-theme-set-gnome.sh
-10-plugin-update.sh
-12-battlenet.sh
-27-reclaim-workspaces.sh
-35-notification-toast-skip.sh
 38-sddm-wait-drm.sh
-42-screenrecord-faststart.sh
-44-gruvbox-keyboard-amber.sh
-54-firmware-exit2.sh
 69-mise-hookenv-cache.sh
 72-cups-socket-activate.sh
 # 110 runs before 73: it only pre-installs the prebuilt screensaver +
@@ -21,14 +11,8 @@
 110-screensaver-prebuilt.sh
 73-screensaver.sh
 77-screensaver-per-monitor.sh
-99-once-bin-aur.sh
 101-plain-repack.sh
-111-restart-quiet.sh
 126-git-sync-restore.sh
-131-superwhisper-remove-path.sh
-132-display-mode-dedicated.sh
-133-theme-install-strip-prefixes.sh
-171-hostname-browser-locks.sh
 179-greetd-login-screen.sh
 180-greetd-fingerprint-login.sh
 181-boot-splash-dracut.sh

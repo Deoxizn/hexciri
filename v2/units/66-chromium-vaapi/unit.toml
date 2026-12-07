@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 54-firmware-exit2.sh; 54-firmware-exit2 converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 54-firmware-exit2 itself uses) is the new anchor. 54-firmware-exit2 precedes 66-chromium-vaapi in units/MANIFEST, so 66-chromium-vaapi still runs after 54-firmware-exit2.
 # Anchor re-pointed in Phase 3 Wave 14: was 61-bar-tooltips.sh; 61-bar-tooltips converted to a unit in Wave 14, so the nearest preceding LEGACY entry (54-firmware-exit2.sh, the same anchor 61-bar-tooltips itself uses) is the new anchor. 61-bar-tooltips precedes 66-chromium-vaapi in units/MANIFEST, so 66-chromium-vaapi still runs after 61-bar-tooltips.
 # Wave 11 unit (Phase 3): legacy patch 66-chromium-vaapi.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy PR #20376 port: the shipped config/chromium-flags.conf edit is an anchor edit on the fork-shipped default (only chromium-flags.conf is in FORK_OUT/config/; upstream's chrome-flags.conf has no fork destination). The live-flags migration (upstream migrations/1795778751.sh, same file list and grep/sed logic) runs in run.sh against $HOME, patch 49 precedent for editing live user state from a patch script; a missing file or present feature is skipped. The Snapdragon-only hexciri-install-video-decode helper is untouched. No files/ payload.
 id = "66-chromium-vaapi"
 kind = "fork"
 group = "browser"
-after = ["54-firmware-exit2.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["browser:chromium-vaapi"]
 needs = []
 merges = []

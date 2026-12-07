@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 133-theme-install-strip-prefixes.sh converted verbatim (block takes the bin path as argv; the if/else + CHANGED=1/0 + info shape is verbatim).
+# Own-vs-upstream: Hexciri-original (Devi 2026-12-04): theme-install strips BOTH omarchy- and hexciri- prefixes (anchor edit; the block takes the bin path as argv; the repo controller bin/hexciri-theme got the same fix as a direct edit, folded, not a runtime edit). No files/ payload.
+id = "133-theme-install-strip-prefixes"
+kind = "fork"
+group = "theme"
+after = ["126-git-sync-restore.sh"]
+provides = ["theme:theme-install-strip-prefixes"]
+needs = []
+merges = []
+anchor_edit = true

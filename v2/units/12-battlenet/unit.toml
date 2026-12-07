@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 12-battlenet.sh converted verbatim (block takes the bin path as argv; the two existence guards are verbatim; no tail).
+# Own-vs-upstream: Hexciri-original (Devi 2026-11-24): install-gaming-battlenet installs the upstream Battle.net icon to hicolor + refreshes the cache (anchor edit; the block takes the bin path as argv; the icon file itself is copied by the fork step in install.sh). No files/ payload.
+id = "12-battlenet"
+kind = "fork"
+group = "gaming"
+after = ["38-sddm-wait-drm.sh"]
+provides = ["gaming:battlenet"]
+needs = []
+merges = []
+anchor_edit = true

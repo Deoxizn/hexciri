@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 133-theme-install-strip-prefixes.sh; 133-theme-install-strip-prefixes converted to a unit in Wave 15, so the nearest preceding LEGACY entry (126-git-sync-restore.sh, the same anchor 133-theme-install-strip-prefixes itself uses) is the new anchor. 133-theme-install-strip-prefixes precedes 159-lock-shake in units/MANIFEST, so 159-lock-shake still runs after 133-theme-install-strip-prefixes.
 # Anchor re-pointed in Phase 3 Wave 14: was 158-passwordless-indicators.sh; 158-passwordless-indicators converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 158-passwordless-indicators itself uses) is the new anchor. 158-passwordless-indicators precedes 159-lock-shake in units/MANIFEST, so 159-lock-shake still runs after 158-passwordless-indicators.
 # Wave 11 unit (Phase 3): legacy patch 159-lock-shake.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy #20682 port: anchor edits on upstream-owned shell/plugins/lock/LockView.qml (viewReady flag, shake on failed-attempts change, shake transform on the password field). Prior patch 85 touches LockView.qml in a disjoint region. The patch defines install_new_file/replace_file but never calls them: no files/ payload.
 id = "159-lock-shake"
 kind = "fork"
 group = "shell"
-after = ["133-theme-install-strip-prefixes.sh"]
+after = ["126-git-sync-restore.sh"]
 provides = ["shell:lock-shake"]
 needs = []
 merges = []

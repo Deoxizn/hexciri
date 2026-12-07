@@ -1,7 +1,8 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 133-theme-install-strip-prefixes.sh; 133-theme-install-strip-prefixes converted to a unit in Wave 15, so the nearest preceding LEGACY entry (126-git-sync-restore.sh, the same anchor 133-theme-install-strip-prefixes itself uses) is the new anchor. 133-theme-install-strip-prefixes precedes 134-thpm-heroic-hook in units/MANIFEST, so 134-thpm-heroic-hook still runs after 133-theme-install-strip-prefixes.
 id = "134-thpm-heroic-hook"
 kind = "provision"
 group = "theme"
-after = ["133-theme-install-strip-prefixes.sh"]
+after = ["126-git-sync-restore.sh"]
 provides = ["theme-hook:23-hexciri-heroic"]
 needs = []
 merges = []

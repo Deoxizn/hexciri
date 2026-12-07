@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 133-theme-install-strip-prefixes.sh; 133-theme-install-strip-prefixes converted to a unit in Wave 15, so the nearest preceding LEGACY entry (126-git-sync-restore.sh, the same anchor 133-theme-install-strip-prefixes itself uses) is the new anchor. 133-theme-install-strip-prefixes precedes 168-1password-browser-restart in units/MANIFEST, so 168-1password-browser-restart still runs after 133-theme-install-strip-prefixes.
 # Anchor re-pointed in Phase 3 Wave 14: was 161-deleted-worktree-shell.sh; 161-deleted-worktree-shell converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 161-deleted-worktree-shell itself uses) is the new anchor. 161-deleted-worktree-shell precedes 168-1password-browser-restart in units/MANIFEST, so 168-1password-browser-restart still runs after 161-deleted-worktree-shell.
 # Wave 13 unit (Phase 3): legacy patch 168-1password-browser-restart.sh converted verbatim (new bins ship as files/bin/ payloads).
 # Own-vs-upstream: Upstream #20979 port: new bin hexciri-running-browser (files/bin/ payload) + restart-browser v1 (patch 167) -> v2 full-file rewrite gated on the v1 marker + 1password/update call-site edits (anchor edits). 169 renames this bin to runs-browser, so the 168/169 pair is idempotent in the bare probe only together. No files/ payload besides the bin.
 id = "168-1password-browser-restart"
 kind = "fork"
 group = "browser"
-after = ["133-theme-install-strip-prefixes.sh"]
+after = ["126-git-sync-restore.sh"]
 provides = ["browser:1password-browser-restart"]
 needs = []
 merges = []

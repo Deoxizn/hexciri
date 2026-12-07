@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 99-once-bin-aur.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original (patch 13 correction, 2026-11-28): once-bin IS in the AUR (0.3.4-1), switch bin/hexciri-install-service-once to hexciri-pkg-aur-add (anchor edit). No files/ payload.
+id = "99-once-bin-aur"
+kind = "fork"
+group = "other"
+after = ["77-screensaver-per-monitor.sh"]
+provides = ["other:once-bin-aur"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 54-firmware-exit2.sh; 54-firmware-exit2 converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 54-firmware-exit2 itself uses) is the new anchor. 54-firmware-exit2 precedes 55-power-panel in units/MANIFEST, so 55-power-panel still runs after 54-firmware-exit2.
 # Wave 4 unit (Phase 3): legacy patch 55-power-panel.sh converted verbatim.
 # Own-vs-upstream: Anchor edits on upstream-owned battery-service / power-panel / ToggleSwitch / i18n files plus the battery-status bin; bin/hexciri-battery-limit + default/systemd/system-sleep/hexciri-sleep-stats are Hexciri-new files shipped whole under files/. The sleep-stats hook has the same placement gap as legacy (no placement step lands it in /usr/lib/systemd/system-sleep/ yet; the panel shows no sleep row until then).
 id = "55-power-panel"
 kind = "fork"
 group = "power"
-after = ["54-firmware-exit2.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["power:panel"]
 needs = []
 merges = []

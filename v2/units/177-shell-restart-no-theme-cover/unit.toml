@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 171-hostname-browser-locks.sh; 171-hostname-browser-locks converted to a unit in Wave 15, so the nearest preceding LEGACY entry (126-git-sync-restore.sh, the same anchor 171-hostname-browser-locks itself uses) is the new anchor. 171-hostname-browser-locks precedes 177-shell-restart-no-theme-cover in units/MANIFEST, so 177-shell-restart-no-theme-cover still runs after 171-hostname-browser-locks.
 # Wave 14 unit (Phase 3): legacy patch 177-shell-restart-no-theme-cover.sh converted verbatim (no tail: the legacy patch ends after the block).
 # Own-vs-upstream: Hexciri-original (Devi): BackgroundIntro.qml covers Rectangle paints the solid theme color only on a fresh login (startupPending) or a real theme change (themeToken), no flash on a plain shell restart (anchor edit on patch 120's post-patch Rectangle). No files/ payload, no tail (the legacy patch ends after the block).
 id = "177-shell-restart-no-theme-cover"
 kind = "fork"
 group = "shell"
-after = ["171-hostname-browser-locks.sh"]
+after = ["126-git-sync-restore.sh"]
 provides = ["shell:shell-restart-no-theme-cover"]
 needs = []
 merges = []

@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 05-background-strata.sh converted verbatim (no tail: the legacy patch ends after the block).
+# Own-vs-upstream: Hexciri-original (Devi 2026-11-24): background install opens with hexciri-launch-files (Strata) not folio + launch-files forwards "$@" to strata (anchor edits). No files/ payload.
+id = "05-background-strata"
+kind = "fork"
+group = "theme"
+after = ["38-sddm-wait-drm.sh"]
+provides = ["theme:background-strata"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 133-theme-install-strip-prefixes.sh; 133-theme-install-strip-prefixes converted to a unit in Wave 15, so the nearest preceding LEGACY entry (126-git-sync-restore.sh, the same anchor 133-theme-install-strip-prefixes itself uses) is the new anchor. 133-theme-install-strip-prefixes precedes 144-hybrid-gpu-lib32 in units/MANIFEST, so 144-hybrid-gpu-lib32 still runs after 133-theme-install-strip-prefixes.
 # Anchor re-pointed in Phase 3 Wave 14: was 135-all-configs-confirm.sh; 135-all-configs-confirm converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 135-all-configs-confirm itself uses) is the new anchor. 135-all-configs-confirm precedes 144-hybrid-gpu-lib32 in units/MANIFEST, so 144-hybrid-gpu-lib32 still runs after 135-all-configs-confirm.
 # Wave 11 unit (Phase 3): legacy patch 144-hybrid-gpu-lib32.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy #20588 port: nvidia-prime + installed-driver lib32 fallback + Integrated-mode hints are anchor edits on the fork-shipped gaming bins (hexciri-install-gaming-gpu-lib32, hexciri-launch-battlenet) and cli.json; patch 100's AUR-only 580xx split is kept (580xx fallback goes to AUR_PACKAGES, nvidia-prime rides the repo call). The hint text names the fork's 'Switch to Hybrid GPU' row, not upstream's newer 'Switch to dGPU' label; the i18n KEY keeps upstream's name. Tests skipped, same as legacy (no test/ in FORK_OUT). No files/ payload.
 id = "144-hybrid-gpu-lib32"
 kind = "fork"
 group = "gaming"
-after = ["133-theme-install-strip-prefixes.sh"]
+after = ["126-git-sync-restore.sh"]
 provides = ["gaming:hybrid-gpu-lib32"]
 needs = []
 merges = []

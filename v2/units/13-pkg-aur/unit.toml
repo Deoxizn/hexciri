@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 12-battlenet.sh; 12-battlenet converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 12-battlenet itself uses) is the new anchor. 12-battlenet precedes 13-pkg-aur in units/MANIFEST, so 13-pkg-aur still runs after 12-battlenet.
 # Wave 13 unit (Phase 3): legacy patch 13-pkg-aur.sh converted verbatim.
 # Own-vs-upstream: Heroic audit (2026-11-25): 32 AUR-only packages switch to hexciri-pkg-aur-add, 3 generic installers gain a repo-then-AUR fallback. Anchor edits on upstream-owned installer bins (149 kept 13's pkg-aur-add xpadneo line verbatim in its rewrite; 168/169's 1password hunks are disjoint lines). No files/ payload.
 id = "13-pkg-aur"
 kind = "fork"
 group = "other"
-after = ["12-battlenet.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["other:pkg-aur"]
 needs = []
 merges = []

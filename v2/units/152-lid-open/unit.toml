@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 133-theme-install-strip-prefixes.sh; 133-theme-install-strip-prefixes converted to a unit in Wave 15, so the nearest preceding LEGACY entry (126-git-sync-restore.sh, the same anchor 133-theme-install-strip-prefixes itself uses) is the new anchor. 133-theme-install-strip-prefixes precedes 152-lid-open in units/MANIFEST, so 152-lid-open still runs after 133-theme-install-strip-prefixes.
 # Anchor re-pointed in Phase 3 Wave 14: was 135-all-configs-confirm.sh; 135-all-configs-confirm converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 135-all-configs-confirm itself uses) is the new anchor. 135-all-configs-confirm precedes 152-lid-open in units/MANIFEST, so 152-lid-open still runs after 135-all-configs-confirm.
 # Wave 13 unit (Phase 3): legacy patch 152-lid-open.sh converted verbatim (new bins ship as files/bin/ payloads).
 # Own-vs-upstream: Upstream #21163 port: new bin hexciri-system-lid-open (files/bin/ payload), Lid Switch binds in default/hypr/bindings/utilities.lua + lock Service.qml wake IPC (anchor edits). The omarchy-shell whitelist hunk is skipped (no fork target; hexciri-shell routes lock wake generically). No files/ payload besides the bin.
 id = "152-lid-open"
 kind = "fork"
 group = "hardware"
-after = ["133-theme-install-strip-prefixes.sh"]
+after = ["126-git-sync-restore.sh"]
 provides = ["hardware:lid-open"]
 needs = []
 merges = []

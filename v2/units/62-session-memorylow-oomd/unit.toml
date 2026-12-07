@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 54-firmware-exit2.sh; 54-firmware-exit2 converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 54-firmware-exit2 itself uses) is the new anchor. 54-firmware-exit2 precedes 62-session-memorylow-oomd in units/MANIFEST, so 62-session-memorylow-oomd still runs after 54-firmware-exit2.
 # Anchor re-pointed in Phase 3 Wave 14: was 61-bar-tooltips.sh; 61-bar-tooltips converted to a unit in Wave 14, so the nearest preceding LEGACY entry (54-firmware-exit2.sh, the same anchor 61-bar-tooltips itself uses) is the new anchor. 61-bar-tooltips precedes 62-session-memorylow-oomd in units/MANIFEST, so 62-session-memorylow-oomd still runs after 61-bar-tooltips.
 # Wave 6 unit (Phase 3): legacy patch 62-session-memorylow-oomd.sh converted verbatim.
 # Own-vs-upstream: Whole-file ship of 5 Hexciri-new systemd drop-ins (oomd + session slice MemoryLow 768M) under files/; no anchor edits, no run.sh. Placement gap NOT fixed by this conversion: the drop-ins are staged in FORK_OUT and still need a placement step, same as legacy (patches 38/39).
 id = "62-session-memorylow-oomd"
 kind = "fork"
 group = "power"
-after = ["54-firmware-exit2.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["power:session-memorylow-oomd"]
 needs = []
 merges = []

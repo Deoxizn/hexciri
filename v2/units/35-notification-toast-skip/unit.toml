@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 35-notification-toast-skip.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20145 port: IPC invokeAction acts on service.newestLive() instead of toasts.get(0) in shell/plugins/notifications/Service.qml (anchor edit). No files/ payload.
+id = "35-notification-toast-skip"
+kind = "fork"
+group = "shell"
+after = ["38-sddm-wait-drm.sh"]
+provides = ["shell:notification-toast-skip"]
+needs = []
+merges = []
+anchor_edit = true

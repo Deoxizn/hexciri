@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 15: was 44-gruvbox-keyboard-amber.sh; 44-gruvbox-keyboard-amber converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 44-gruvbox-keyboard-amber itself uses) is the new anchor. 44-gruvbox-keyboard-amber precedes 50-imv-mpv-calc-float in units/MANIFEST, so 50-imv-mpv-calc-float still runs after 44-gruvbox-keyboard-amber.
 # Wave 14 unit (Phase 3): legacy patch 50-imv-mpv-calc-float.sh converted verbatim (mime-defaults ships as a files/bin/ payload from the repo file; the Lua rule is a verbatim block).
 # Own-vs-upstream: Hexciri-original (Devi): bin/hexciri-mime-defaults ships as a files/bin/ payload (repo file, VIDEO_MIMES fingerprint verified at build time; legacy installed it from the repo tree) + calculator float rule appended to default/hypr/apps/hexciri.lua (anchor edit on patch 08's imv line).
 id = "50-imv-mpv-calc-float"
 kind = "fork"
 group = "other"
-after = ["44-gruvbox-keyboard-amber.sh"]
+after = ["38-sddm-wait-drm.sh"]
 provides = ["other:imv-mpv-calc-float"]
 needs = []
 merges = []

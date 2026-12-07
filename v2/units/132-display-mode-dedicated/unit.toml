@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 132-display-mode-dedicated.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original (patch 82 gap, 2026-11-28): the display-mode toggle shares the Hybrid -> Integrated case with Dedicated in bin/hexciri-device-gpu-hybrid (anchor edit; Vfio/eGPU/MuxDgpu still hit the *) error). No files/ payload.
+id = "132-display-mode-dedicated"
+kind = "fork"
+group = "hardware"
+after = ["126-git-sync-restore.sh"]
+provides = ["hardware:display-mode-dedicated"]
+needs = []
+merges = []
+anchor_edit = true

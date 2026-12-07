@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 42-screenrecord-faststart.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20105 faststart half (idea-port only): finalize adds -movflags +faststart in bin/hexciri-capture-screenrecording (anchor edit; the 4K-cap half does not port — the fork rewrite already caps, no region machinery). No files/ payload.
+id = "42-screenrecord-faststart"
+kind = "fork"
+group = "shell"
+after = ["38-sddm-wait-drm.sh"]
+provides = ["shell:screenrecord-faststart"]
+needs = []
+merges = []
+anchor_edit = true

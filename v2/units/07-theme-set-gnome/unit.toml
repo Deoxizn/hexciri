@@ -1,0 +1,10 @@
+# Wave 15 unit (Phase 3): legacy patch 07-theme-set-gnome.sh converted verbatim (no tail: the legacy patch ends after the block).
+# Own-vs-upstream: Hexciri-original (2026-11-24): theme-set-gnome rewritten whole-file (literal lines in the block) to write gtk-3.0/gtk-4.0 settings.ini (Adwaita, prefer-dark) + dconf via dbus-run-session; upstream only set gsettings and exited with no DBus session. No files/ payload (the whole file ships inside the block).
+id = "07-theme-set-gnome"
+kind = "fork"
+group = "theme"
+after = ["38-sddm-wait-drm.sh"]
+provides = ["theme:theme-set-gnome"]
+needs = []
+merges = []
+anchor_edit = true
