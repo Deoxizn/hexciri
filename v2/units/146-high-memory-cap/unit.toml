@@ -1,7 +1,8 @@
+# Anchor re-pointed in Phase 3 Wave 11: was 144-hybrid-gpu-lib32.sh; 144 converted to a unit in Wave 11, so the nearest preceding LEGACY entry (135, the same anchor 144 itself uses) is the new anchor. 144 precedes 146 in units/MANIFEST, so 146 still runs after 144.
 id = "146-high-memory-cap"
 kind = "fork"
 group = "power"
-after = ["144-hybrid-gpu-lib32.sh"]
+after = ["135-all-configs-confirm.sh"]
 provides = ["high-memory-cap"]
 needs = []
 merges = []

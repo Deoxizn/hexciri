@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 11: was 144-hybrid-gpu-lib32.sh; 144 converted to a unit in Wave 11, so the nearest preceding LEGACY entry (135, the same anchor 144 itself uses) is the new anchor. 144 precedes 149 in units/MANIFEST, so 149 still runs after 144.
 # Wave 9 unit (Phase 3): legacy patch 149-xbox-controllers.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy #21258/#8489/#12895/#20586 + generic parts of #21448/#21477/#21486 port: new bin/hexciri-apply-bluetooth-privacy ships as files/bin/ (Hexciri-new, 165 precedent) with a run.sh chmod +x before validation (93 precedent: push-files lands files/ as 644, legacy install_new_file installed it 755); anchor edits on fork gaming installer bins (xbox install/remove, battlenet, heroic, lutris, retroarch) + default/hexciri/hexciri-menu.jsonc. Prebuilt/signed xpadneo module skipped (Arch kernel, DKMS is the driver), same as legacy.
 id = "149-xbox-controllers"
 kind = "fork"
 group = "gaming"
-after = ["144-hybrid-gpu-lib32.sh"]
+after = ["135-all-configs-confirm.sh"]
 provides = ["gaming:xbox-controllers"]
 needs = []
 merges = []

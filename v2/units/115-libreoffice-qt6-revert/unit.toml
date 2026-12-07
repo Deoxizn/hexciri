@@ -1,0 +1,10 @@
+# Wave 11 unit (Phase 3): legacy patch 115-libreoffice-qt6-revert.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy PR #21208 port (revert of #20391): deletes exactly the 3 lines patch 70 inserted in default/hypr/envs.lua (comment + env line + following blank), restoring the pre-#20391 layout byte-identically; the edit is atomic with mode preserved. A tree that never had the line is a no-op. No files/ payload.
+id = "115-libreoffice-qt6-revert"
+kind = "fork"
+group = "other"
+after = ["111-restart-quiet.sh"]
+provides = ["other:libreoffice-qt6-revert"]
+needs = []
+merges = []
+anchor_edit = true

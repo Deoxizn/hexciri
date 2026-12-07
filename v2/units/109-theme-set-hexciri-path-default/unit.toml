@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 11: was 106-plugin-add-branch.sh; 106 converted to a unit in Wave 11, so the nearest preceding LEGACY entry (102, the same anchor 106 itself uses) is the new anchor. 106 precedes 109 in units/MANIFEST, so 109 still runs after 106.
 # Wave 6 unit (Phase 3): legacy patch 109-theme-set-hexciri-path-default.sh converted verbatim.
 # Own-vs-upstream: Anchor edit on upstream-owned bin/hexciri-theme-set (HEXCIRI_PATH default + export); no files/ payload. The -x check in the validations is on bin/hexciri-theme-set itself, an upstream file (symlink to bin/hexciri-theme), not a files/ payload, so it needs no chmod fix.
 id = "109-theme-set-hexciri-path-default"
 kind = "fork"
 group = "theme"
-after = ["106-plugin-add-branch.sh"]
+after = ["102-superwhisper-bin-repack.sh"]
 provides = ["theme:hexciri-path-default"]
 needs = []
 merges = []

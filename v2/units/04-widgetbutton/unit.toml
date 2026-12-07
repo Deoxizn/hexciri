@@ -1,0 +1,10 @@
+# Wave 11 unit (Phase 3): legacy patch 04-widgetbutton.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original (moved verbatim from v2/install.sh, 2026-11-24): anchor edits on upstream-owned shell/Ui/WidgetButton.qml (pressed carries the click modifiers too, triggerPress/onClicked forward them; handlers that only take the button ignore the extra arg). Nyxiri clock/weather need the distinction (plain right-click cycles format / sends notification, Shift+right-click opens settings). No files/ payload.
+id = "04-widgetbutton"
+kind = "fork"
+group = "shell"
+after = ["03-dock.sh"]
+provides = ["shell:widgetbutton"]
+needs = []
+merges = []
+anchor_edit = true

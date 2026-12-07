@@ -1,0 +1,10 @@
+# Wave 11 unit (Phase 3): legacy patch 159-lock-shake.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy #20682 port: anchor edits on upstream-owned shell/plugins/lock/LockView.qml (viewReady flag, shake on failed-attempts change, shake transform on the password field). Prior patch 85 touches LockView.qml in a disjoint region. The patch defines install_new_file/replace_file but never calls them: no files/ payload.
+id = "159-lock-shake"
+kind = "fork"
+group = "shell"
+after = ["158-passwordless-indicators.sh"]
+provides = ["shell:lock-shake"]
+needs = []
+merges = []
+anchor_edit = true

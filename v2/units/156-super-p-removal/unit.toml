@@ -1,0 +1,10 @@
+# Wave 11 unit (Phase 3): legacy patch 156-super-p-removal.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy #20771 port: two deletions (tiling.lua Super+P bind, keybindings.json Pseudo window row) on upstream-owned files. Manual skipped, same as legacy (no docs/ in FORK_OUT). The patch defines install_new_file/replace_file but never calls them: no files/ payload.
+id = "156-super-p-removal"
+kind = "fork"
+group = "shell"
+after = ["152-lid-open.sh"]
+provides = ["shell:super-p-removal"]
+needs = []
+merges = []
+anchor_edit = true

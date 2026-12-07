@@ -1,12 +1,15 @@
 06-sddm-about
 08-update-eos
+09-opencode
 02-menu-audit
+04-widgetbutton
 17-brightness-live
 18-screenrecord-fullscreen
 24-plugin-manifest-hardening
 25-snappier-shell-ui
 26-watcher-reaping-style
 28-theme-switcher-perf
+30-preserve-symlinked-configs
 32-theme-set-stdio-close
 36-screenrecord-tmux-perf
 39-lid-external-power
@@ -24,6 +27,8 @@
 63-thp-journal-cap
 64-disable-nmi-watchdog
 65-balanced-on-battery
+66-chromium-vaapi
+71-bluetooth-rfkill-hci
 74-windows-key
 81-hwp-dynamic-boost
 82-hardware-menu-labels
@@ -38,7 +43,9 @@
 97-fingerprint-panel
 98-fingerprint-management
 103-icons-sync-strata-hp
+106-plugin-add-branch
 109-theme-set-hexciri-path-default
+115-libreoffice-qt6-revert
 117-gaming-window-rules
 118-floating-window-rules
 120-clear-bar
@@ -48,6 +55,7 @@
 134-thpm-heroic-hook
 140-theme-set-restart-shell
 143-kernel-desktop-tuning
+144-hybrid-gpu-lib32
 146-high-memory-cap
 148-system-stats-memory
 149-xbox-controllers
@@ -55,10 +63,13 @@
 153-logind-clamshell
 154-screensaver-dbus
 155-workspace-layouts
+156-super-p-removal
 157-menu-search-ink
+159-lock-shake
 164-titlebar-logos
 165-new-icons
 167-browser-prewarm
 170-disable-sudo-lecture
+173-aur-failure-finish
 174-retroarch-theme
 175-instant-answers-bangs

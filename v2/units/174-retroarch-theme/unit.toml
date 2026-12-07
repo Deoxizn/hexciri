@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 11: was 173-aur-failure-finish.sh; 173 converted to a unit in Wave 11, so the nearest preceding LEGACY entry (172, the same anchor 173 itself uses) is the new anchor. 173 precedes 174 in units/MANIFEST, so 174 still runs after 173.
 # Wave 6 unit (Phase 3): legacy patch 174-retroarch-theme.sh converted verbatim.
 # Own-vs-upstream: Anchor edits on upstream-owned bin/hexciri-theme-set (other_theme_commands) + bin/hexciri-install-gaming-retroarch (RGUI driver + preset, upstream #21620); bin/hexciri-theme-set-retroarch is a Hexciri-new file shipped whole under files/. Docs/manual/test hunks skipped, same as legacy (no docs/ or test/ dir in FORK_OUT).
 id = "174-retroarch-theme"
 kind = "fork"
 group = "theme"
-after = ["173-aur-failure-finish.sh"]
+after = ["172-quit-steam-before-removing.sh"]
 provides = ["theme:retroarch"]
 needs = []
 merges = []

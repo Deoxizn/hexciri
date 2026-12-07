@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 11: was 156-super-p-removal.sh; 156 converted to a unit in Wave 11, so the nearest preceding LEGACY entry (152, the same anchor 156 itself uses) is the new anchor. 156 precedes 157 in units/MANIFEST, so 157 still runs after 156.
 # Wave 1 unit (Phase 3): legacy patch 157-menu-search-ink.sh converted verbatim.
 # Own-vs-upstream: Upstream #21612/#10457/#21214 ported via anchor edits on upstream-owned MenuModel.js/Menu.qml/menu.jsonc; no whole-file ship (the legacy patch defines install_new_file/replace_file but never calls them).
 id = "157-menu-search-ink"
 kind = "fork"
 group = "shell"
-after = ["156-super-p-removal.sh"]
+after = ["152-lid-open.sh"]
 provides = ["menu:search-ink"]
 needs = []
 merges = []
