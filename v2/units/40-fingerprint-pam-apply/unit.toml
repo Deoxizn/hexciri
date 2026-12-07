@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Wave 3 unit (Phase 3): legacy patch 40-fingerprint-pam-apply.sh converted with a Wave 3 adaptation: 40's python no longer keeps the SDDM section as setup_sddm_config — its anchor (the '# Hexciri: SDDM login unlock' marker 06 inserted) is gone with 06's dropped SDDM half. It deletes setup_pam_config wholesale (sudo/polkit now live in the helper; the SDDM section is dead post-greetd) and the call site now calls only hexciri-apply-fingerprint-pam. SDDM_HEAD is deleted. The sim's fork-out diff shows exactly the SDDM deletions and nothing else.
 # Wave 4 re-point: after was ["39-lid-external-power.sh"], now ["38-sddm-wait-drm.sh"] (nearest preceding legacy entry; the converted unit precedes this one in units/MANIFEST, so this unit still runs after it).
 # Own-vs-upstream: Anchor/structural edits on the Hexciri setup bin (hexciri- prefix, Hexciri-owned); bin/hexciri-apply-fingerprint-pam is a Hexciri-new helper shipped whole under files/.
 id = "40-fingerprint-pam-apply"
 kind = "fork"
 group = "hardware"
-after = ["38-sddm-wait-drm.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["fingerprint:pam-apply"]
 needs = []
 merges = []

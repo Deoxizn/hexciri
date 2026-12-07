@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# hexciri-boot-prune-stale-kernels: remove boot entries (and orphaned
+# module dirs) for kernels whose package is gone.
+#
+# A kernel whose package is gone must not leave a boot entry behind:
+# its orphaned /usr/lib/modules/<ver>/ makes `reinstall-kernels`
+# regenerate the entry on every update (7.3.6 came back after Devi
+# deleted it by hand, because the boot splash step runs
+# reinstall-kernels). Deleting the .conf files alone can never stick
+# while the orphaned modules dir remains, so this removes both.
+#
+# Guards, never touched:
+#   * the running kernel (uname -r)
+#   * any version whose vmlinuz is owned by an installed package
+#     (pacman -Qo); covers linux, linux-lts, linux-zen, etc.
+#   * entries whose filename does not parse as a kernel-install entry
+#     (<32-hex machine-id>-<version>[-fallback].conf)
+# It also deletes .conf entries whose version has no modules dir at all
+# (entries that outlived their kernel). Best-effort: prints what it
+# pruned and exits 0 even when there is nothing to do or the boot layout
+# is unfamiliar. Run as root (the installer calls it with sudo).
+#
+# Test overrides (sim only, never set on a real machine):
+#   HEXCIRI_MODULES_DIR  - modules root (default /usr/lib/modules)
+#   HEXCIRI_ENTRIES_DIRS - space-separated entries dirs (default:
+#                          /efi/loader/entries and /boot/loader/entries,
+#                          whichever exist)
+set -u
+
+RUNNING="$(uname -r 2>/dev/null || true)"
+MODULES_DIR="${HEXCIRI_MODULES_DIR:-/usr/lib/modules}"
+if [ -n "${HEXCIRI_ENTRIES_DIRS:-}" ]; then
+  ENTRIES_DIRS="$HEXCIRI_ENTRIES_DIRS"
+else
+  ENTRIES_DIRS=""
+  for _d in /efi/loader/entries /boot/loader/entries; do
+    [ -d "$_d" ] && ENTRIES_DIRS="$ENTRIES_DIRS $_d"
+  done
+fi
+HAVE_PACMAN=0
+command -v pacman >/dev/null 2>&1 && HAVE_PACMAN=1
+
+# is_live <version>: 0 if the running kernel or owned by an installed
+# package (pacman owns its vmlinuz). Without pacman, only the running
+# kernel counts as live (fail safe: never guess ownership).
+is_live() {
+  local ver="$1"
+  [ -n "$ver" ] || return 1
+  [ "$ver" = "$RUNNING" ] && return 0
+  if [ "$HAVE_PACMAN" = "1" ]; then
+    pacman -Qo --quiet "$MODULES_DIR/$ver/vmlinuz" >/dev/null 2>&1 && return 0
+  fi
+  return 1
+}
+
+# version_from_entry <filename>: print the kernel version from a
+# kernel-install loader entry name, or fail when it does not parse.
+# The -fallback suffix is stripped first, so a greedy match cannot
+# swallow it into the version.
+version_from_entry() {
+  local base="${1##*/}" rest
+  case "$base" in
+    *-fallback.conf) rest="${base%-fallback.conf}" ;;
+    *.conf) rest="${base%.conf}" ;;
+    *) return 1 ;;
+  esac
+  if [[ "$rest" =~ ^[0-9a-f]{32}-([0-9][0-9a-z._-]*)$ ]]; then
+    printf '%s' "${BASH_REMATCH[1]}"
+    return 0
+  fi
+  return 1
+}
+
+# A modules-dir name is a kernel version only when it starts with a
+# digit (and has no slash; it comes from a basename, so it cannot).
+is_version_dir() {
+  case "$1" in
+    [0-9]*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+PRUNED=0
+
+# 1. Orphaned modules dirs: remove their entries, then the dir itself,
+#    so reinstall-kernels can never regenerate them. Only when pacman
+#    is available to prove non-ownership; without it, skip the dir
+#    removal entirely (fail safe).
+if [ "$HAVE_PACMAN" = "1" ] && [ -d "$MODULES_DIR" ]; then
+  for _md in "$MODULES_DIR"/*/; do
+    [ -d "$_md" ] || continue
+    _ver="${_md%/}"
+    _ver="${_ver##*/}"
+    is_version_dir "$_ver" || continue
+    if is_live "$_ver"; then continue; fi
+    if command -v kernel-install >/dev/null 2>&1; then
+      kernel-install remove "$_ver" >/dev/null 2>&1 || true
+    fi
+    for _ed in $ENTRIES_DIRS; do
+      rm -f "$_ed"/*-"$_ver".conf "$_ed"/*-"$_ver"-fallback.conf 2>/dev/null || true
+    done
+    rm -rf -- "$MODULES_DIR/$_ver" 2>/dev/null || true
+    printf 'hexciri-boot-prune-stale-kernels: pruned orphaned kernel %s (entries + modules dir)\n' "$_ver"
+    PRUNED=1
+  done
+fi
+
+# 2. Orphaned entries: a .conf whose version has no modules dir and is
+#    not live can never boot; delete it. This also covers the case where
+#    the modules dir is already gone but the entry persisted.
+for _ed in $ENTRIES_DIRS; do
+  [ -d "$_ed" ] || continue
+  for _conf in "$_ed"/*.conf; do
+    [ -f "$_conf" ] || continue
+    _ver="$(version_from_entry "$_conf")" || continue
+    [ -n "$_ver" ] || continue
+    [ -d "$MODULES_DIR/$_ver" ] && continue
+    if is_live "$_ver"; then continue; fi
+    rm -f -- "$_conf" 2>/dev/null || true
+    printf 'hexciri-boot-prune-stale-kernels: pruned stale boot entry %s\n' "$_conf"
+    PRUNED=1
+  done
+done
+
+[ "$PRUNED" = "1" ] || printf 'hexciri-boot-prune-stale-kernels: no stale kernel entries\n'
+exit 0

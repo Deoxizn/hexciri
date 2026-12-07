@@ -4507,6 +4507,42 @@ if [ -x "$HEXCIRI_PATH/bin/hexciri-boot-prune-stale-kernels" ]; then
   sudo "$HEXCIRI_PATH/bin/hexciri-boot-prune-stale-kernels" 2>/dev/null || warn "stale kernel prune failed, stale boot entries may remain (run by hand: sudo hexciri-boot-prune-stale-kernels)"
 fi
 
+# Patch 72: socket-activate CUPS so cupsd starts on demand (omarchy PR
+# #20422 migration equivalent, folded from legacy patch
+# 72-cups-socket-activate.sh, deleted in Phase 3 Cleanup 1). CUPS comes
+# enabled from the EndeavourOS base; the first client (a print dialog,
+# lpstat, hplip) wakes cupsd over the socket and it stops again when
+# idle. Printing still works exactly as before; only the startup
+# changes. The switch only fires when cups.service reports enabled (a
+# masked, disabled, or absent CUPS is left alone); a pending stamp
+# under /var/lib/hexciri/migrations/ records that the switch started
+# before cups.service is disabled (whose Also= also disables
+# cups.socket and cups.path), so an interrupted run finishes enabling
+# them on retry. Best-effort like patch 182's prune step above: never
+# fails the install — a failed switch leaves CUPS enabled. Not a steps/
+# unit: apply.sh only validates steps/, never runs them.
+step "Socket-activating CUPS so cupsd starts on demand"
+if command -v systemctl >/dev/null 2>&1; then
+  CUPS_MIGRATION_DIR="${HEXCIRI_CUPS_MIGRATION_DIR:-/var/lib/hexciri/migrations}"
+  cups_pending="$CUPS_MIGRATION_DIR/1795788620-cups-socket"
+  if systemctl is-enabled --quiet cups.service 2>/dev/null || [ -e "$cups_pending" ]; then
+    sudo install -d -m 0755 "$CUPS_MIGRATION_DIR"
+    sudo touch "$cups_pending"
+    sudo systemctl disable cups.service
+    sudo systemctl enable --now cups.socket cups.path
+    sudo rm -f "$cups_pending"
+    if systemctl is-enabled --quiet cups.socket && systemctl is-enabled --quiet cups.path && ! systemctl is-enabled --quiet cups.service 2>/dev/null && systemctl is-active --quiet cups.socket; then
+      info "  patch 72: CUPS socket-activated (PR #20422; cupsd now starts on demand, printing unaffected)"
+    else
+      warn "CUPS socket activation did not converge (socket/path not enabled or service still enabled); CUPS stays enabled, printing unaffected"
+    fi
+  else
+    info "  patch 72: CUPS already socket-activated or deliberately disabled, nothing to do"
+  fi
+else
+  info "  patch 72: CUPS socket activation skipped (no systemctl here)"
+fi
+
 # --- SDDM fingerprint (login unlock, 2026-11-23) ---
 # hexciri_has_fingerprint_reader / hexciri_finger_enrolled (2026-11-24,
 # Devi desktop dokoz, no reader: SDDM password login failed while the same

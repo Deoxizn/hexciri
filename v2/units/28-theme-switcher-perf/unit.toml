@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Anchor re-pointed in Phase 3 Wave 15: was 27-reclaim-workspaces.sh; 27-reclaim-workspaces converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 27-reclaim-workspaces itself uses) is the new anchor. 27-reclaim-workspaces precedes 28-theme-switcher-perf in units/MANIFEST, so 28-theme-switcher-perf still runs after 27-reclaim-workspaces.
 # Wave 8 unit (Phase 3): legacy patch 28-theme-switcher-perf.sh converted verbatim.
 # Own-vs-upstream: Upstream omacom/omarchy #20129 (commit 4918a612d) port: anchor edits to bin/hexciri-theme-set-icons, bin/hexciri-theme-switcher, shell/services/AppLibrary.qml, BrightnessKeys.qml, PluginRegistry.qml, desktop-entries.sh. Ordered AFTER 24 + 26: the AppLibrary icon-scan and icons.revision anchors are against the post-24/26 state. The upstream test-only change (test/shell.d/app-icon-scan-test.sh) is NOT ported, same as legacy (test/ is not in FORK_OUT).
 id = "28-theme-switcher-perf"
 kind = "fork"
 group = "theme"
-after = ["38-sddm-wait-drm.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["theme:theme-switcher-perf"]
 needs = []
 merges = []

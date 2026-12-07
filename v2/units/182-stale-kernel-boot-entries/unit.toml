@@ -1,0 +1,10 @@
+# Cleanup 1 unit (Phase 3): legacy patch 182-stale-kernel-boot-entries.sh converted (files-only: the helper bin ships as files/bin/; the installer prune step was already folded into the committed installer, so no anchor edits, no steps).
+# Own-vs-upstream: Hexciri-original (Devi, 2026-12-06): prune boot entries + orphaned modules dirs for kernels whose package is gone. The bin is Hexciri-new, safe to ship as files/bin/.
+id = "182-stale-kernel-boot-entries"
+kind = "fork"
+group = "other"
+after = ["181-boot-splash-dracut.sh"]
+provides = ["boot:prune-stale-kernels"]
+needs = []
+merges = []
+anchor_edit = false

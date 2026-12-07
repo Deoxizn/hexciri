@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Wave 15 unit (Phase 3): legacy patch 12-battlenet.sh converted verbatim (block takes the bin path as argv; the two existence guards are verbatim; no tail).
 # Own-vs-upstream: Hexciri-original (Devi 2026-11-24): install-gaming-battlenet installs the upstream Battle.net icon to hicolor + refreshes the cache (anchor edit; the block takes the bin path as argv; the icon file itself is copied by the fork step in install.sh). No files/ payload.
 id = "12-battlenet"
 kind = "fork"
 group = "gaming"
-after = ["38-sddm-wait-drm.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["gaming:battlenet"]
 needs = []
 merges = []

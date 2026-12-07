@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Anchor re-pointed in Phase 3 Wave 15: was 12-battlenet.sh; 12-battlenet converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 12-battlenet itself uses) is the new anchor. 12-battlenet precedes 24-plugin-manifest-hardening in units/MANIFEST, so 24-plugin-manifest-hardening still runs after 12-battlenet.
 # Anchor re-pointed in Phase 3 Wave 14: was 22-keyboard-layout-scale.sh; 22-keyboard-layout-scale converted to a unit in Wave 14, so the nearest preceding LEGACY entry (12-battlenet.sh, the same anchor 22-keyboard-layout-scale itself uses) is the new anchor. 22-keyboard-layout-scale precedes 24-plugin-manifest-hardening in units/MANIFEST, so 24-plugin-manifest-hardening still runs after 22-keyboard-layout-scale.
 # Anchor re-pointed in Phase 3 Wave 12: was 23-lock-pam-hardening.sh; 23 converted to a unit in Wave 12, so the nearest preceding LEGACY entry (22, the same anchor 23 itself uses) is the new anchor. 23 precedes 24 in units/MANIFEST, so 24 still runs after 23.
@@ -6,7 +7,7 @@
 id = "24-plugin-manifest-hardening"
 kind = "fork"
 group = "shell"
-after = ["38-sddm-wait-drm.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["shell:plugin-manifest-hardening"]
 needs = []
 merges = []

@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Anchor re-pointed in Phase 3 Wave 15: was 42-screenrecord-faststart.sh; 42-screenrecord-faststart converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 42-screenrecord-faststart itself uses) is the new anchor. 42-screenrecord-faststart precedes 43-image-picker-python3 in units/MANIFEST, so 43-image-picker-python3 still runs after 42-screenrecord-faststart.
 # Wave 9 unit (Phase 3): legacy patch 43-image-picker-python3.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy PR #19971 port: anchor edits on upstream-owned shell/plugins/image-picker/list.sh + shell/plugins/emojis/Emojis.qml (one-pass python3 resolver, grid binds to filteredEmojis). No new files.
 id = "43-image-picker-python3"
 kind = "fork"
 group = "shell"
-after = ["38-sddm-wait-drm.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["shell:image-picker-python3"]
 needs = []
 merges = []

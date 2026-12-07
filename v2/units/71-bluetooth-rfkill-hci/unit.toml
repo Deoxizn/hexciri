@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 69-mise-hookenv-cache.sh; 69 deleted (its only edit already folded into committed v2/hexciri-tools.toml, commit 20c565a), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor.
 # Wave 11 unit (Phase 3): legacy patch 71-bluetooth-rfkill-hci.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy PR #20378 port: power_off() + off/toggle call-site swaps are anchor edits on the fork-shipped bin/hexciri-bluetooth-power; power_on is untouched and the no-hci* fallback keeps the old whole-class block, so machines without a platform switch behave byte-identically. Tests skipped, same as legacy (no test/ in FORK_OUT). No files/ payload.
 id = "71-bluetooth-rfkill-hci"
 kind = "fork"
 group = "hardware"
-after = ["69-mise-hookenv-cache.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["hardware:bluetooth-rfkill-hci"]
 needs = []
 merges = []

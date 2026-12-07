@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Anchor re-pointed in Phase 3 Wave 15: was 54-firmware-exit2.sh; 54-firmware-exit2 converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 54-firmware-exit2 itself uses) is the new anchor. 54-firmware-exit2 precedes 55-power-panel in units/MANIFEST, so 55-power-panel still runs after 54-firmware-exit2.
 # Wave 4 unit (Phase 3): legacy patch 55-power-panel.sh converted verbatim.
 # Own-vs-upstream: Anchor edits on upstream-owned battery-service / power-panel / ToggleSwitch / i18n files plus the battery-status bin; bin/hexciri-battery-limit + default/systemd/system-sleep/hexciri-sleep-stats are Hexciri-new files shipped whole under files/. The sleep-stats hook has the same placement gap as legacy (no placement step lands it in /usr/lib/systemd/system-sleep/ yet; the panel shows no sleep row until then).
 id = "55-power-panel"
 kind = "fork"
 group = "power"
-after = ["38-sddm-wait-drm.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["power:panel"]
 needs = []
 merges = []

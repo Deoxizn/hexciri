@@ -1,9 +1,6 @@
 # Hexciri fork patches, in application order. v2/patches/apply.sh reads
 # this file top to bottom; add a patch here (and only here) to change the
 # order. One file per patch; each is a standalone script taking FORK_OUT.
-38-sddm-wait-drm.sh
-69-mise-hookenv-cache.sh
-72-cups-socket-activate.sh
 # 110 runs before 73: it only pre-installs the prebuilt screensaver +
 # ttfx binaries and their stamps, so 73/77 then no-op their cargo builds;
 # a failed download leaves everything for the source build. Out of
@@ -16,5 +13,4 @@
 179-greetd-login-screen.sh
 180-greetd-fingerprint-login.sh
 181-boot-splash-dracut.sh
-182-stale-kernel-boot-entries.sh
 183-boot-splash-plymouth-shutdown.sh

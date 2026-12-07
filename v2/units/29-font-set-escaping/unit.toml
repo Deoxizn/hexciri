@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Anchor re-pointed in Phase 3 Wave 15: was 27-reclaim-workspaces.sh; 27-reclaim-workspaces converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 27-reclaim-workspaces itself uses) is the new anchor. 27-reclaim-workspaces precedes 29-font-set-escaping in units/MANIFEST, so 29-font-set-escaping still runs after 27-reclaim-workspaces.
 # Wave 14 unit (Phase 3): legacy patch 29-font-set-escaping.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #19969 font-set slice: sed_escape/xml_escape helpers + --follow-symlinks on the terminal-config sed edits in bin/hexciri-font-set (anchor edits; the fontconfig <string> line occurs twice in the fork, patch 02's second match block, and both get the escaped name). No files/ payload.
 id = "29-font-set-escaping"
 kind = "fork"
 group = "theme"
-after = ["38-sddm-wait-drm.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["theme:font-set-escaping"]
 needs = []
 merges = []

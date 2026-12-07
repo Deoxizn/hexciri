@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Anchor re-pointed in Phase 3 Wave 15: was 44-gruvbox-keyboard-amber.sh; 44-gruvbox-keyboard-amber converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 44-gruvbox-keyboard-amber itself uses) is the new anchor. 44-gruvbox-keyboard-amber precedes 47-5k2k-monitor-panel in units/MANIFEST, so 47-5k2k-monitor-panel still runs after 44-gruvbox-keyboard-amber.
 # Wave 13 unit (Phase 3): legacy patch 47-5k2k-monitor-panel.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #20026 (5K2K label) + #20143 (queued text-size steps) port: anchor edits on upstream-owned shell/plugins/panels/monitor/Model.js + Panel.qml. Patch 17's brightness hunks are disjoint (47's onOpenedChanged anchor starts below 17's line). No files/ payload.
 id = "47-5k2k-monitor-panel"
 kind = "fork"
 group = "hardware"
-after = ["38-sddm-wait-drm.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["hardware:5k2k-monitor-panel"]
 needs = []
 merges = []

@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Anchor re-pointed in Phase 3 Wave 15: was 10-plugin-update.sh; 10-plugin-update converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 10-plugin-update itself uses) is the new anchor. 10-plugin-update precedes 11-plugin-enable in units/MANIFEST, so 11-plugin-enable still runs after 10-plugin-update.
 # Wave 13 unit (Phase 3): legacy patch 11-plugin-enable.sh converted verbatim (whole-file rewrite kept verbatim in run.sh; see the own-vs-upstream call).
 # Own-vs-upstream: Hexciri-original multi-id enable (moved verbatim from v2/install.sh, 2026-11-24; Nyxiri bar enable bug): whole-file rewrite of the fork bin hexciri-plugin-enable, gated on the upstream anchor + hexciri-plugin-catalog shape check, bash -n + info/warn. Kept verbatim in run.sh (60/117 precedent: a whole-file rewrite of a fork bin stays in verbatim code, not files/, so the anchor assertions survive). No files/ payload.
 id = "11-plugin-enable"
 kind = "fork"
 group = "other"
-after = ["38-sddm-wait-drm.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["other:plugin-enable"]
 needs = []
 merges = []

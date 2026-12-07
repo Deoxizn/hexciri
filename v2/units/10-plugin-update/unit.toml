@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Wave 15 unit (Phase 3): legacy patch 10-plugin-update.sh converted verbatim (block takes the bin path as argv; the if/else guards + bash -n + info/warn are verbatim).
 # Own-vs-upstream: Hexciri-original (2026-11-24, Nyxiri nyx step): plugin-update fetches the checked-out branch, not origin HEAD, so nyx-installed plugins pull nyx (anchor edit; the block takes the bin path as argv). No files/ payload.
 id = "10-plugin-update"
 kind = "fork"
 group = "other"
-after = ["38-sddm-wait-drm.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["other:plugin-update"]
 needs = []
 merges = []

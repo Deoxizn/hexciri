@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Anchor re-pointed in Phase 3 Wave 15: was 44-gruvbox-keyboard-amber.sh; 44-gruvbox-keyboard-amber converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 44-gruvbox-keyboard-amber itself uses) is the new anchor. 44-gruvbox-keyboard-amber precedes 51-search-provider in units/MANIFEST, so 51-search-provider still runs after 44-gruvbox-keyboard-amber.
 # Anchor re-pointed in Phase 3 Wave 14: was 50-imv-mpv-calc-float.sh; 50-imv-mpv-calc-float converted to a unit in Wave 14, so the nearest preceding LEGACY entry (44-gruvbox-keyboard-amber.sh, the same anchor 50-imv-mpv-calc-float itself uses) is the new anchor. 50-imv-mpv-calc-float precedes 51-search-provider in units/MANIFEST, so 51-search-provider still runs after 50-imv-mpv-calc-float.
 # Wave 1 unit (Phase 3): legacy patch 51-search-provider.sh converted verbatim.
@@ -5,7 +6,7 @@
 id = "51-search-provider"
 kind = "fork"
 group = "shell"
-after = ["38-sddm-wait-drm.sh"]
+after = ["110-screensaver-prebuilt.sh"]
 provides = ["menu:themes-sync-rows"]
 needs = []
 merges = []
