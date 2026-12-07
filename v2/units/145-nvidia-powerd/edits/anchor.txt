@@ -1,4 +1,0 @@
-  unset _DRACUT_CONF_DIR _DRACUT_FIXED _dc
-fi
-
-# --- Spicetify needs write access to the Spotify bundle (2026-12-03) ---
