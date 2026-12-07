@@ -1,0 +1,10 @@
+# Wave 4 unit (Phase 3): legacy patch 92-battery-20-warning.sh converted verbatim.
+# Own-vs-upstream: Anchor edits on upstream-owned BatteryModel.js / Service.qml (upstream PR #20264 port). Anchors key on post-55 text and the preflight dies when 55's markers are absent; 55 precedes 92 in units/MANIFEST, so 92 runs after 55.
+id = "92-battery-20-warning"
+kind = "fork"
+group = "power"
+after = ["91-zram-swappiness.sh"]
+provides = ["battery:warning-20"]
+needs = []
+merges = []
+anchor_edit = true

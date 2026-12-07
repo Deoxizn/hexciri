@@ -2,13 +2,17 @@
 02-menu-audit
 18-screenrecord-fullscreen
 24-plugin-manifest-hardening
+39-lid-external-power
 40-fingerprint-pam-apply
 51-search-provider
 52-update-config-relocate
+55-power-panel
 58-lazy-overlays
 59-plugin-services-first
 82-hardware-menu-labels
 83-qml-defer-unplaced
+92-battery-20-warning
+93-battery-persistent-warnings
 94-lpmd-meteor-lake
 97-fingerprint-panel
 98-fingerprint-management
@@ -18,6 +22,7 @@
 134-thpm-heroic-hook
 143-kernel-desktop-tuning
 146-high-memory-cap
+151-battery-history
 155-workspace-layouts
 157-menu-search-ink
 167-browser-prewarm

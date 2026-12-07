@@ -1,0 +1,10 @@
+# Wave 4 unit (Phase 3): legacy patch 93-battery-persistent-warnings.sh converted verbatim.
+# Own-vs-upstream: Anchor edits on upstream-owned BatteryModel.js / Service.qml / bin/hexciri-battery-low (upstream PR #20286 reworked onto 92); bin/hexciri-battery-low-dismiss + config/hexciri/hooks/battery-low.d/play-warning-sound are Hexciri-new files shipped whole under files/. Anchors + preflight key on 92's state; 92 precedes 93 in units/MANIFEST, so 93 runs after 92. Section 6 (the patch-72-shape hook copy to $HOME) is bash in run.sh, verbatim.
+id = "93-battery-persistent-warnings"
+kind = "fork"
+group = "power"
+after = ["91-zram-swappiness.sh"]
+provides = ["battery:persistent-warnings"]
+needs = []
+merges = []
+anchor_edit = true

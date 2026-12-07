@@ -1,0 +1,10 @@
+# Wave 4 unit (Phase 3): legacy patch 55-power-panel.sh converted verbatim.
+# Own-vs-upstream: Anchor edits on upstream-owned battery-service / power-panel / ToggleSwitch / i18n files plus the battery-status bin; bin/hexciri-battery-limit + default/systemd/system-sleep/hexciri-sleep-stats are Hexciri-new files shipped whole under files/. The sleep-stats hook has the same placement gap as legacy (no placement step lands it in /usr/lib/systemd/system-sleep/ yet; the panel shows no sleep row until then).
+id = "55-power-panel"
+kind = "fork"
+group = "power"
+after = ["54-firmware-exit2.sh"]
+provides = ["power:panel"]
+needs = []
+merges = []
+anchor_edit = true

@@ -34,7 +34,6 @@
 35-notification-toast-skip.sh
 36-screenrecord-tmux-perf.sh
 38-sddm-wait-drm.sh
-39-lid-external-power.sh
 41-network-bluetooth-clis.sh
 42-screenrecord-faststart.sh
 43-image-picker-python3.sh
@@ -44,7 +43,6 @@
 49-icons-sync-fixes.sh
 50-imv-mpv-calc-float.sh
 54-firmware-exit2.sh
-55-power-panel.sh
 56-udisks2-automounter.sh
 57-shell-jemalloc-followup.sh
 60-skip-ime-watcher.sh
@@ -76,8 +74,6 @@
 89-luks-drive-unlock-card.sh
 90-lpmd-arrow-wildcat.sh
 91-zram-swappiness.sh
-92-battery-20-warning.sh
-93-battery-persistent-warnings.sh
 96-clock-resync.sh
 99-once-bin-aur.sh
 100-lib32-nvidia-580xx-utils.sh
@@ -101,7 +97,6 @@
 144-hybrid-gpu-lib32.sh
 148-system-stats-memory.sh
 149-xbox-controllers.sh
-151-battery-history.sh
 152-lid-open.sh
 153-logind-clamshell.sh
 154-screensaver-dbus.sh

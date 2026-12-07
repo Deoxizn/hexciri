@@ -1,0 +1,10 @@
+# Wave 4 unit (Phase 3): legacy patch 39-lid-external-power.sh converted verbatim.
+# Own-vs-upstream: Whole-file ship of a Hexciri-new logind drop-in (upstream PR #20325 port, one file) under files/; no anchor edits, no run.sh. Placement gap NOT fixed by this conversion: the drop-in is staged in FORK_OUT and still needs a placement step + logind reload, same as legacy.
+id = "39-lid-external-power"
+kind = "fork"
+group = "hardware"
+after = ["38-sddm-wait-drm.sh"]
+provides = ["logind:lid-external-power"]
+needs = []
+merges = []
+anchor_edit = false
