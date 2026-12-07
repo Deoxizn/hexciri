@@ -54,6 +54,16 @@
 # and the hook itself symlinks a staged thpm-heroic.css into a mock
 # Heroic themes dir, skips quietly when the source is missing or
 # Heroic never ran, and leaves a non-THPM file alone.
+#
+# 2026-12-06 fix (in place): the 2b deployment-loop edit is idempotent
+# now (patch 178 pattern). The old anchor assumed the list ends at zed
+# and died with count 0 on a re-exec replay once patch 179 had inserted
+# the splash hook after zed (Devi, 22:10 log: the update aborted at 134
+# after the 179 fix forced a full replay). Corrected in place because a
+# follow-up patch could not run: the update aborts at 134, so a patch
+# numbered 182 would never be reached. Safe: the fixed 2b skips when the
+# heroic entry is already in the loop and applies on a clean tree;
+# sim134.py verifies both, plus the splash-without-heroic state.
 
 set -euo pipefail
 FORK_OUT="${1:-${FORK_OUT:-}}"
@@ -166,14 +176,24 @@ else:
     print("patched: install.sh fingerprint list includes the Heroic hook")
 
 # 2b. Deployment loop: deploy as 23-hexciri-heroic after 22-hexciri-zed.
-LOOP_OLD = '"hexciri-theme-hook-zed.sh:22-hexciri-zed"; do'
-LOOP_NEW = '"hexciri-theme-hook-zed.sh:22-hexciri-zed" "hexciri-theme-hook-heroic.sh:23-hexciri-heroic"; do'
-if LOOP_NEW in s:
+# Idempotent (patch 178 pattern): if the heroic entry is already in the
+# deployment loop, skip. Anchor on the prefix up to and including zed
+# (not the trailing '"; do"'): patch 179 inserts the splash hook right
+# after zed, so the old anchor (zed followed by '"; do"') dies with
+# count 0 on a re-exec replay once 179 has run -- the re-exec (patch
+# 105) replays all patches onto the already-patched install.sh, and
+# 179 runs after 134, so by the replay the line reads zed/splash/
+# heroic. The old LOOP_NEW guard failed there too (splash sits between
+# zed and heroic). Inserting after zed keeps the heroic hook deployed;
+# its 23 prefix still runs it after thpm (20) and before splash (92).
+LOOP_MARKER = '"hexciri-theme-hook-heroic.sh:23-hexciri-heroic"'
+LOOP_PREFIX = 'for _hook in "hexciri-theme-hook-gtk.sh:10-hexciri-gtk" "hexciri-theme-hook-adapta.sh:11-hexciri-adapta" "hexciri-theme-hook-thpm-sync.sh:15-hexciri-thpm-sync" "hexciri-theme-hook-thpm.sh:20-hexciri-thpm" "hexciri-theme-hook-dorion.sh:21-hexciri-dorion" "hexciri-theme-hook-zed.sh:22-hexciri-zed"'
+if LOOP_MARKER in s:
     print("install.sh deployment loop: already present, skipping")
-elif s.count(LOOP_OLD) != 1:
-    _die("deployment-loop anchor not found exactly once in %s (count %d)" % (rel, s.count(LOOP_OLD)))
+elif s.count(LOOP_PREFIX) != 1:
+    _die("deployment-loop anchor not found exactly once in %s (count %d)" % (rel, s.count(LOOP_PREFIX)))
 else:
-    s = s.replace(LOOP_OLD, LOOP_NEW, 1)
+    s = s.replace(LOOP_PREFIX, LOOP_PREFIX + ' "hexciri-theme-hook-heroic.sh:23-hexciri-heroic"', 1)
     print("patched: install.sh deployment loop installs 23-hexciri-heroic")
 
 # 2c. Enable THPM heroic next to steam, only when Heroic is installed.
