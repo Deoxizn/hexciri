@@ -1,0 +1,10 @@
+# Wave 9 unit (Phase 3): legacy patch 36-screenrecord-tmux-perf.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy PR #19973 port: anchor edits on upstream-owned bin/hexciri-capture-screenrecording, bin/hexciri-capture-screenrecording-process, bin/hexciri-default-terminal, bin/hexciri-theme-set-tmux (lazy OUTPUT_DIR, /proc walk instead of pgrep, xdg-terminals.list fast-path, batched tmux loads). No new files.
+id = "36-screenrecord-tmux-perf"
+kind = "fork"
+group = "shell"
+after = ["35-notification-toast-skip.sh"]
+provides = ["shell:screenrecord-tmux-perf"]
+needs = []
+merges = []
+anchor_edit = true

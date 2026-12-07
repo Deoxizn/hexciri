@@ -14,7 +14,6 @@
 13-pkg-aur.sh
 14-menu-typo-search.sh
 15-dock-typo-search.sh
-17-brightness-live.sh
 19-refresh-config-backups.sh
 20-dock-window-matching.sh
 21-dropdown-palette.sh
@@ -27,10 +26,8 @@
 33-keybindings-cache.sh
 34-notification-icons.sh
 35-notification-toast-skip.sh
-36-screenrecord-tmux-perf.sh
 38-sddm-wait-drm.sh
 42-screenrecord-faststart.sh
-43-image-picker-python3.sh
 44-gruvbox-keyboard-amber.sh
 47-5k2k-monitor-panel.sh
 50-imv-mpv-calc-float.sh
@@ -68,16 +65,13 @@
 111-restart-quiet.sh
 115-libreoffice-qt6-revert.sh
 116-hyprland-defaults.sh
-117-gaming-window-rules.sh
 118-floating-window-rules.sh
-124-titlebars.sh
 126-git-sync-restore.sh
 131-superwhisper-remove-path.sh
 132-display-mode-dedicated.sh
 133-theme-install-strip-prefixes.sh
 135-all-configs-confirm.sh
 144-hybrid-gpu-lib32.sh
-149-xbox-controllers.sh
 152-lid-open.sh
 154-screensaver-dbus.sh
 156-super-p-removal.sh

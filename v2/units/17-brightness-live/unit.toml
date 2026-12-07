@@ -1,0 +1,10 @@
+# Wave 9 unit (Phase 3): legacy patch 17-brightness-live.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy PR #20297 port: anchor edits on upstream-owned shell/plugins/panels/monitor/Panel.qml + shell/Ui/PanelSlider.qml (live dragBrightness/commitBrightness, stale-poll guards, backlight-device probe). No new files.
+id = "17-brightness-live"
+kind = "fork"
+group = "hardware"
+after = ["15-dock-typo-search.sh"]
+provides = ["hardware:brightness-live"]
+needs = []
+merges = []
+anchor_edit = true

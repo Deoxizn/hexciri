@@ -1,0 +1,10 @@
+# Wave 9 unit (Phase 3): legacy patch 149-xbox-controllers.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy #21258/#8489/#12895/#20586 + generic parts of #21448/#21477/#21486 port: new bin/hexciri-apply-bluetooth-privacy ships as files/bin/ (Hexciri-new, 165 precedent) with a run.sh chmod +x before validation (93 precedent: push-files lands files/ as 644, legacy install_new_file installed it 755); anchor edits on fork gaming installer bins (xbox install/remove, battlenet, heroic, lutris, retroarch) + default/hexciri/hexciri-menu.jsonc. Prebuilt/signed xpadneo module skipped (Arch kernel, DKMS is the driver), same as legacy.
+id = "149-xbox-controllers"
+kind = "fork"
+group = "gaming"
+after = ["144-hybrid-gpu-lib32.sh"]
+provides = ["gaming:xbox-controllers"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,0 +1,10 @@
+# Wave 9 unit (Phase 3): legacy patch 43-image-picker-python3.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy PR #19971 port: anchor edits on upstream-owned shell/plugins/image-picker/list.sh + shell/plugins/emojis/Emojis.qml (one-pass python3 resolver, grid binds to filteredEmojis). No new files.
+id = "43-image-picker-python3"
+kind = "fork"
+group = "shell"
+after = ["42-screenrecord-faststart.sh"]
+provides = ["shell:image-picker-python3"]
+needs = []
+merges = []
+anchor_edit = true

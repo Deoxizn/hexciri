@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 9: was 149-xbox-controllers.sh; 149 converted to a unit in Wave 9, so the nearest preceding LEGACY entry (144, the same anchor 149 itself uses) is the new anchor. 149 precedes 151 in units/MANIFEST, so 151 still runs after 149.
 # Wave 4 unit (Phase 3): legacy patch 151-battery-history.sh converted verbatim.
 # Own-vs-upstream: Anchor edits on upstream-owned BarIconButton.qml / power Panel.qml + Model.js / battery BatteryModel.js + Service.qml / brightness-display bin / i18n shell.json (upstream #20799/#20820/#20881 port). Anchors key on post-55 text (the charge-limit section 55 inserted, chargeLimitHeader in Model.js, topUpOncePath in Service.qml); 55 precedes 151 in units/MANIFEST, so 151 runs after 55.
 id = "151-battery-history"
 kind = "fork"
 group = "power"
-after = ["149-xbox-controllers.sh"]
+after = ["144-hybrid-gpu-lib32.sh"]
 provides = ["power:history"]
 needs = []
 merges = []
