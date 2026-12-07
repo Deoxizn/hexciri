@@ -1,0 +1,10 @@
+# Wave 1 unit (Phase 3): legacy patch 02-menu-audit.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original audit logic on upstream-owned files (menu.jsonc, Menu.qml, shell.qml, bins) via anchor edits only; no whole-file ship.
+id = "02-menu-audit"
+kind = "fork"
+group = "shell"
+after = ["01-binds.sh"]
+provides = ["menu:audit"]
+needs = []
+merges = []
+anchor_edit = true

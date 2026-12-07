@@ -1,0 +1,10 @@
+# Wave 1 unit (Phase 3): legacy patch 51-search-provider.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original rows on upstream-owned menu.jsonc via line-based edits only; no whole-file ship.
+id = "51-search-provider"
+kind = "fork"
+group = "shell"
+after = ["50-imv-mpv-calc-float.sh"]
+provides = ["menu:themes-sync-rows"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,0 +1,10 @@
+# Wave 1 unit (Phase 3): legacy patch 52-update-config-relocate.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original move on upstream-owned menu.jsonc via line-based edits only; no whole-file ship. The legacy install.sh allowlist guard is dropped: reinstall-configs is in the committed is_allowed_bin list (install.sh:1733), so the grep always passed.
+id = "52-update-config-relocate"
+kind = "fork"
+group = "other"
+after = ["50-imv-mpv-calc-float.sh"]
+provides = ["menu:factory-reset"]
+needs = []
+merges = []
+anchor_edit = true

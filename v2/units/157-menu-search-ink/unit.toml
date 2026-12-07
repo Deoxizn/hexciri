@@ -1,0 +1,10 @@
+# Wave 1 unit (Phase 3): legacy patch 157-menu-search-ink.sh converted verbatim.
+# Own-vs-upstream: Upstream #21612/#10457/#21214 ported via anchor edits on upstream-owned MenuModel.js/Menu.qml/menu.jsonc; no whole-file ship (the legacy patch defines install_new_file/replace_file but never calls them).
+id = "157-menu-search-ink"
+kind = "fork"
+group = "shell"
+after = ["156-super-p-removal.sh"]
+provides = ["menu:search-ink"]
+needs = []
+merges = []
+anchor_edit = true

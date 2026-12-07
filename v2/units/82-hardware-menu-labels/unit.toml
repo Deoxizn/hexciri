@@ -1,0 +1,10 @@
+# Wave 1 unit (Phase 3): legacy patch 82-hardware-menu-labels.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20425 ported via anchor edits on upstream-owned menu.jsonc + menu i18n; no whole-file ship.
+id = "82-hardware-menu-labels"
+kind = "fork"
+group = "hardware"
+after = ["81-hwp-dynamic-boost.sh"]
+provides = ["menu:hardware-labels"]
+needs = []
+merges = []
+anchor_edit = true

@@ -3,7 +3,6 @@
 # order. One file per patch; each is a standalone script taking FORK_OUT.
 00-compat-alias.sh
 01-binds.sh
-02-menu-audit.sh
 03-dock.sh
 04-widgetbutton.sh
 05-background-strata.sh
@@ -18,7 +17,6 @@
 14-menu-typo-search.sh
 15-dock-typo-search.sh
 17-brightness-live.sh
-18-screenrecord-fullscreen.sh
 19-refresh-config-backups.sh
 20-dock-window-matching.sh
 21-dropdown-palette.sh
@@ -48,8 +46,6 @@
 48-icons-sync.sh
 49-icons-sync-fixes.sh
 50-imv-mpv-calc-float.sh
-51-search-provider.sh
-52-update-config-relocate.sh
 54-firmware-exit2.sh
 55-power-panel.sh
 56-udisks2-automounter.sh
@@ -77,7 +73,6 @@
 74-windows-key.sh
 77-screensaver-per-monitor.sh
 81-hwp-dynamic-boost.sh
-82-hardware-menu-labels.sh
 83-qml-defer-unplaced.sh
 84-theme-bg-generate.sh
 85-lock-layout-label.sh
@@ -119,9 +114,7 @@
 152-lid-open.sh
 153-logind-clamshell.sh
 154-screensaver-dbus.sh
-155-workspace-layouts.sh
 156-super-p-removal.sh
-157-menu-search-ink.sh
 158-passwordless-indicators.sh
 159-lock-shake.sh
 161-deleted-worktree-shell.sh
