@@ -118,7 +118,16 @@ new = (
     'fi\n'
     'if command -v brave-origin >/dev/null 2>&1; then\n'
 )
-if new in s:
+# Patch 170 fix (2026-12-06): the "already present" check used the whole
+# `new` block, which spans from the theme-browser `fi` to the brave-origin
+# line. Patch 179's sudoers-splash edit inserts its own block between the
+# theme-browser `fi` and the "# Patch 170:" comment, so on the re-exec
+# replay neither `new` (theme-browser fi must directly precede the Patch 170
+# comment) nor `old` (theme-browser fi must directly precede brave-origin)
+# matches, and the patch dies with count 0. Check a short marker only the
+# applied step has instead (patch 178 pattern).
+marker = 'if [ -f "$FORK_OUT/etc/sudoers.d/hexciri-sudo-no-lecture" ]; then'
+if marker in s:
     print("install.sh: no-lecture sudoers install step: already present, skipping")
 elif s.count(old) != 1:
     print("ERROR: anchor not found exactly once in install.sh (count %d): theme-browser block end" % s.count(old), file=sys.stderr)
