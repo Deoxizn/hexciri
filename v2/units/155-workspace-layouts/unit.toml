@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 135-all-configs-confirm.sh; 135-all-configs-confirm converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 135-all-configs-confirm itself uses) is the new anchor. 135-all-configs-confirm precedes 155-workspace-layouts in units/MANIFEST, so 155-workspace-layouts still runs after 135-all-configs-confirm.
 # Anchor re-pointed in Phase 3 Wave 13: was 152-lid-open.sh; 152 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (135, the same anchor 152 itself uses) is the new anchor. 152 precedes 155 in units/MANIFEST, so 155 still runs after 152.
 # Anchor re-pointed in Phase 3 Wave 10: was 154-screensaver-dbus.sh; 154 converted to a unit in Wave 10, so the nearest preceding LEGACY entry (152, the same anchor 154 itself uses) is the new anchor. 154 precedes 155 in units/MANIFEST, so 155 still runs after 154.
 # Wave 1 unit (Phase 3): legacy patch 155-workspace-layouts.sh converted verbatim.
@@ -5,7 +6,7 @@
 id = "155-workspace-layouts"
 kind = "fork"
 group = "shell"
-after = ["135-all-configs-confirm.sh"]
+after = ["133-theme-install-strip-prefixes.sh"]
 provides = ["workspace:layout-cycle"]
 needs = []
 merges = []

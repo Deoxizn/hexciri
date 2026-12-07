@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 50-imv-mpv-calc-float.sh; 50-imv-mpv-calc-float converted to a unit in Wave 14, so the nearest preceding LEGACY entry (44-gruvbox-keyboard-amber.sh, the same anchor 50-imv-mpv-calc-float itself uses) is the new anchor. 50-imv-mpv-calc-float precedes 52-update-config-relocate in units/MANIFEST, so 52-update-config-relocate still runs after 50-imv-mpv-calc-float.
 # Wave 1 unit (Phase 3): legacy patch 52-update-config-relocate.sh converted verbatim.
 # Own-vs-upstream: Hexciri-original move on upstream-owned menu.jsonc via line-based edits only; no whole-file ship. The legacy install.sh allowlist guard is dropped: reinstall-configs is in the committed is_allowed_bin list (install.sh:1733), so the grep always passed.
 id = "52-update-config-relocate"
 kind = "fork"
 group = "other"
-after = ["50-imv-mpv-calc-float.sh"]
+after = ["44-gruvbox-keyboard-amber.sh"]
 provides = ["menu:factory-reset"]
 needs = []
 merges = []

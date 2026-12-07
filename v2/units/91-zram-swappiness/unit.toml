@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 87-wifi-scanner-defer.sh; 87-wifi-scanner-defer converted to a unit in Wave 14, so the nearest preceding LEGACY entry (77-screensaver-per-monitor.sh, the same anchor 87-wifi-scanner-defer itself uses) is the new anchor. 87-wifi-scanner-defer precedes 91-zram-swappiness in units/MANIFEST, so 91-zram-swappiness still runs after 87-wifi-scanner-defer.
 # Anchor re-pointed in Phase 3 Wave 13: was 90-lpmd-arrow-wildcat.sh; 90 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (87, the same anchor 90 itself uses) is the new anchor. 90 precedes 91 in units/MANIFEST, so 91 still runs after 90.
 # Wave 6 unit (Phase 3): legacy patch 91-zram-swappiness.sh converted verbatim.
 # Own-vs-upstream: Whole-file ship of install/hardware/low-memory.sh + the zram-generator + sysctl confs under files/; the python block is a validation only (staged confs must byte-match the script's heredocs), it edits nothing. The placement extension (patch 79's list) is committed install.sh text, same as legacy. No anchor edits; run.sh validates only.
 id = "91-zram-swappiness"
 kind = "fork"
 group = "power"
-after = ["87-wifi-scanner-defer.sh"]
+after = ["77-screensaver-per-monitor.sh"]
 provides = ["power:zram-swappiness"]
 needs = []
 merges = []

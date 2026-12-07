@@ -1,0 +1,10 @@
+# Wave 14 unit (Phase 3): legacy patch 87-wifi-scanner-defer.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20399 port: skip redundant scannerEnabled writes + peer-aware release + deferred disable in shell/plugins/panels/network/Panel.qml (anchor edits). No files/ payload.
+id = "87-wifi-scanner-defer"
+kind = "fork"
+group = "hardware"
+after = ["77-screensaver-per-monitor.sh"]
+provides = ["hardware:wifi-scanner-defer"]
+needs = []
+merges = []
+anchor_edit = true

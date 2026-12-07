@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 135-all-configs-confirm.sh; 135-all-configs-confirm converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 135-all-configs-confirm itself uses) is the new anchor. 135-all-configs-confirm precedes 154-screensaver-dbus in units/MANIFEST, so 154-screensaver-dbus still runs after 135-all-configs-confirm.
 # Anchor re-pointed in Phase 3 Wave 13: was 152-lid-open.sh; 152 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (135, the same anchor 152 itself uses) is the new anchor. 152 precedes 154 in units/MANIFEST, so 154 still runs after 152.
 # Wave 10 unit (Phase 3): legacy patch 154-screensaver-dbus.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy #20606 port: screensaver.py is Hexciri-new (verbatim upstream helper, renamed HEXCIRI_PATH) and ships as files/shell/plugins/services/idle/screensaver.py (165 precedent) with a run.sh chmod +x before validation (93/149 precedent: push-files lands files/ as 644, legacy install_new_file installed it 755); the idle Service.qml edits are anchor edits on an upstream-owned file. Tests skipped, same as legacy (no test/ in FORK_OUT).
 id = "154-screensaver-dbus"
 kind = "fork"
 group = "shell"
-after = ["135-all-configs-confirm.sh"]
+after = ["133-theme-install-strip-prefixes.sh"]
 provides = ["shell:screensaver-dbus"]
 needs = []
 merges = []

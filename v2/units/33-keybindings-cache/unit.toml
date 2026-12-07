@@ -1,0 +1,10 @@
+# Wave 14 unit (Phase 3): legacy patch 33-keybindings-cache.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20136 port: keybindings cache key v22 -> v23, Lua config hash + batched hyprctl IPC with fallback in bin/hexciri-menu-keybindings (anchor edit). No files/ payload.
+id = "33-keybindings-cache"
+kind = "fork"
+group = "shell"
+after = ["27-reclaim-workspaces.sh"]
+provides = ["shell:keybindings-cache"]
+needs = []
+merges = []
+anchor_edit = true

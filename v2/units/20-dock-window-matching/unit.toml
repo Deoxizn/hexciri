@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 19-refresh-config-backups.sh; 19-refresh-config-backups converted to a unit in Wave 14, so the nearest preceding LEGACY entry (12-battlenet.sh, the same anchor 19-refresh-config-backups itself uses) is the new anchor. 19-refresh-config-backups precedes 20-dock-window-matching in units/MANIFEST, so 20-dock-window-matching still runs after 19-refresh-config-backups.
 # Wave 13 unit (Phase 3): legacy patch 20-dock-window-matching.sh converted verbatim.
 # Own-vs-upstream: Upstream #20126 noAnim helper + open PR #20344 bringForward port: anchor edits on upstream-owned shell/plugins/dock/Dock.qml. #19970's bringForward validation is NOT here; it lands in patch 23, built against this patch's output — so 23 rewrites 20's bringForward, and 20 is excluded from the bare probe (same class as Phase 2's 123/167). No files/ payload.
 id = "20-dock-window-matching"
 kind = "fork"
 group = "shell"
-after = ["19-refresh-config-backups.sh"]
+after = ["12-battlenet.sh"]
 provides = ["shell:dock-window-matching"]
 needs = []
 merges = []

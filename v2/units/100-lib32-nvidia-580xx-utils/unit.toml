@@ -1,0 +1,10 @@
+# Wave 14 unit (Phase 3): legacy patch 100-lib32-nvidia-580xx-utils.sh converted verbatim.
+# Own-vs-upstream: lib32-nvidia-580xx-utils split onto its own pkg-aur-add call, gated on nvidia-580xx-utils installed, in bin/hexciri-install-gaming-gpu-lib32 (anchor edit on patch 144's post-patch branch). No files/ payload.
+id = "100-lib32-nvidia-580xx-utils"
+kind = "fork"
+group = "gaming"
+after = ["99-once-bin-aur.sh"]
+provides = ["gaming:lib32-nvidia-580xx-utils"]
+needs = []
+merges = []
+anchor_edit = true

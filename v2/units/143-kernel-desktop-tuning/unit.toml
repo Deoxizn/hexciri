@@ -1,8 +1,9 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 135-all-configs-confirm.sh; 135-all-configs-confirm converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 135-all-configs-confirm itself uses) is the new anchor. 135-all-configs-confirm precedes 143-kernel-desktop-tuning in units/MANIFEST, so 143-kernel-desktop-tuning still runs after 135-all-configs-confirm.
 # Wave 6 re-point: after was ["140-theme-set-restart-shell.sh"], now ["135-all-configs-confirm.sh"] (nearest preceding legacy entry; the converted unit precedes this one in units/MANIFEST, so this unit still runs after it).
 id = "143-kernel-desktop-tuning"
 kind = "fork"
 group = "hardware"
-after = ["135-all-configs-confirm.sh"]
+after = ["133-theme-install-strip-prefixes.sh"]
 provides = ["sysctl:99-hexciri-desktop"]
 needs = []
 merges = []

@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 161-deleted-worktree-shell.sh; 161-deleted-worktree-shell converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 161-deleted-worktree-shell itself uses) is the new anchor. 161-deleted-worktree-shell precedes 162-polkit-cancel-pill in units/MANIFEST, so 162-polkit-cancel-pill still runs after 161-deleted-worktree-shell.
 # Wave 13 unit (Phase 3): legacy patch 162-polkit-cancel-pill.sh converted verbatim.
 # Own-vs-upstream: Upstream #20559 (Cancel pill) + #20972 (fingerprint setup reason) port: anchor edits on upstream-owned shell/plugins/polkit/PolkitAgent.qml, shell/plugins/panels/fingerprint/Enrollment.qml, shell/plugins/polkit/PolkitModel.js. The policy file itself is SKIPPED (needs hexciri-sync follow-up); Enrollment.qml falls back to `hexciri.polkit expect` while it is missing. No files/ payload.
 id = "162-polkit-cancel-pill"
 kind = "fork"
 group = "shell"
-after = ["161-deleted-worktree-shell.sh"]
+after = ["133-theme-install-strip-prefixes.sh"]
 provides = ["shell:polkit-cancel-pill"]
 needs = []
 merges = []

@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 135-all-configs-confirm.sh; 135-all-configs-confirm converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 135-all-configs-confirm itself uses) is the new anchor. 135-all-configs-confirm precedes 148-system-stats-memory in units/MANIFEST, so 148-system-stats-memory still runs after 135-all-configs-confirm.
 # Anchor re-pointed in Phase 3 Wave 11: was 144-hybrid-gpu-lib32.sh; 144 converted to a unit in Wave 11, so the nearest preceding LEGACY entry (135, the same anchor 144 itself uses) is the new anchor. 144 precedes 148 in units/MANIFEST, so 148 still runs after 144.
 # Wave 6 unit (Phase 3): legacy patch 148-system-stats-memory.sh converted verbatim.
 # Own-vs-upstream: Whole-file ship of 1 Hexciri-new bin (bin/hexciri-system-stats-memory, upstream #21385/#21388) under files/; no anchor edits, no run.sh. Placement gap NOT fixed by this conversion, same as legacy.
 id = "148-system-stats-memory"
 kind = "fork"
 group = "other"
-after = ["135-all-configs-confirm.sh"]
+after = ["133-theme-install-strip-prefixes.sh"]
 provides = ["other:system-stats-memory"]
 needs = []
 merges = []

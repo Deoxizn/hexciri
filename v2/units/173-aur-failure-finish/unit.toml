@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 172-quit-steam-before-removing.sh; 172-quit-steam-before-removing converted to a unit in Wave 14, so the nearest preceding LEGACY entry (171-hostname-browser-locks.sh, the same anchor 172-quit-steam-before-removing itself uses) is the new anchor. 172-quit-steam-before-removing precedes 173-aur-failure-finish in units/MANIFEST, so 173-aur-failure-finish still runs after 172-quit-steam-before-removing.
 # Wave 11 unit (Phase 3): legacy patch 173-aur-failure-finish.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy #18279 port: anchor edits on the fork-shipped bin/hexciri-update (aur_updated flag + failure tolerance + retry warning) and cli.json (update.aurFailed key); the anchors are the post-167/168 state and 173 runs after 167 in merged order. Docs + tests skipped, same as legacy (no docs/ or test/ in FORK_OUT). No files/ payload.
 id = "173-aur-failure-finish"
 kind = "fork"
 group = "other"
-after = ["172-quit-steam-before-removing.sh"]
+after = ["171-hostname-browser-locks.sh"]
 provides = ["other:aur-failure-finish"]
 needs = []
 merges = []

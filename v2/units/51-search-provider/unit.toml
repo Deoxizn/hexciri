@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 50-imv-mpv-calc-float.sh; 50-imv-mpv-calc-float converted to a unit in Wave 14, so the nearest preceding LEGACY entry (44-gruvbox-keyboard-amber.sh, the same anchor 50-imv-mpv-calc-float itself uses) is the new anchor. 50-imv-mpv-calc-float precedes 51-search-provider in units/MANIFEST, so 51-search-provider still runs after 50-imv-mpv-calc-float.
 # Wave 1 unit (Phase 3): legacy patch 51-search-provider.sh converted verbatim.
 # Own-vs-upstream: Hexciri-original rows on upstream-owned menu.jsonc via line-based edits only; no whole-file ship.
 id = "51-search-provider"
 kind = "fork"
 group = "shell"
-after = ["50-imv-mpv-calc-float.sh"]
+after = ["44-gruvbox-keyboard-amber.sh"]
 provides = ["menu:themes-sync-rows"]
 needs = []
 merges = []

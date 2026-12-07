@@ -1,8 +1,9 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 135-all-configs-confirm.sh; 135-all-configs-confirm converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 135-all-configs-confirm itself uses) is the new anchor. 135-all-configs-confirm precedes 146-high-memory-cap in units/MANIFEST, so 146-high-memory-cap still runs after 135-all-configs-confirm.
 # Anchor re-pointed in Phase 3 Wave 11: was 144-hybrid-gpu-lib32.sh; 144 converted to a unit in Wave 11, so the nearest preceding LEGACY entry (135, the same anchor 144 itself uses) is the new anchor. 144 precedes 146 in units/MANIFEST, so 146 still runs after 144.
 id = "146-high-memory-cap"
 kind = "fork"
 group = "power"
-after = ["135-all-configs-confirm.sh"]
+after = ["133-theme-install-strip-prefixes.sh"]
 provides = ["high-memory-cap"]
 needs = []
 merges = []

@@ -1,0 +1,10 @@
+# Wave 14 unit (Phase 3): legacy patch 19-refresh-config-backups.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20342 port: unique mktemp backup names + skip-if-identical + abort on copy failure in bin/hexciri-refresh-config (anchor edits). No files/ payload.
+id = "19-refresh-config-backups"
+kind = "fork"
+group = "other"
+after = ["12-battlenet.sh"]
+provides = ["other:refresh-config-backups"]
+needs = []
+merges = []
+anchor_edit = true

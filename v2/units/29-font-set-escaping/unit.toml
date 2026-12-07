@@ -1,0 +1,10 @@
+# Wave 14 unit (Phase 3): legacy patch 29-font-set-escaping.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #19969 font-set slice: sed_escape/xml_escape helpers + --follow-symlinks on the terminal-config sed edits in bin/hexciri-font-set (anchor edits; the fontconfig <string> line occurs twice in the fork, patch 02's second match block, and both get the escaped name). No files/ payload.
+id = "29-font-set-escaping"
+kind = "fork"
+group = "theme"
+after = ["27-reclaim-workspaces.sh"]
+provides = ["theme:font-set-escaping"]
+needs = []
+merges = []
+anchor_edit = true

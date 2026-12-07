@@ -1,0 +1,10 @@
+# Wave 14 unit (Phase 3): legacy patch 61-bar-tooltips.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #19205 port: bar indicator tooltips — per-item hover reporting in WidgetButton.qml, hoveredIndicatorItems + z: -1 hidden-block zone in Indicators.qml, reveal held for active blocks in BarIndicator.qml (anchor edits on the live fork forms: patch 04's modifiers forwarding and patch 23's id validation survive, asserted in the block). No files/ payload.
+id = "61-bar-tooltips"
+kind = "fork"
+group = "shell"
+after = ["54-firmware-exit2.sh"]
+provides = ["shell:bar-tooltips"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,0 +1,10 @@
+# Wave 14 unit (Phase 3): legacy patch 172-quit-steam-before-removing.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #21309 port: quit a running Steam (SIGTERM, 10s, SIGKILL) before removing it + XDG-aware steam_dirs array in bin/hexciri-remove-gaming-steam (anchor edits). No files/ payload.
+id = "172-quit-steam-before-removing"
+kind = "fork"
+group = "gaming"
+after = ["171-hostname-browser-locks.sh"]
+provides = ["gaming:quit-steam-before-removing"]
+needs = []
+merges = []
+anchor_edit = true

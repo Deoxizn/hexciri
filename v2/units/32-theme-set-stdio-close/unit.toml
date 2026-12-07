@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 29-font-set-escaping.sh; 29-font-set-escaping converted to a unit in Wave 14, so the nearest preceding LEGACY entry (27-reclaim-workspaces.sh, the same anchor 29-font-set-escaping itself uses) is the new anchor. 29-font-set-escaping precedes 32-theme-set-stdio-close in units/MANIFEST, so 32-theme-set-stdio-close still runs after 29-font-set-escaping.
 # Anchor re-pointed in Phase 3 Wave 12: was 31-theme-helper-reduction.sh; 31 converted to a unit in Wave 12, so the nearest preceding LEGACY entry (29, the same anchor 31 itself uses) is the new anchor. 31 precedes 32 in units/MANIFEST, so 32 still runs after 31.
 # Wave 6 unit (Phase 3): legacy patch 32-theme-set-stdio-close.sh converted verbatim.
 # Own-vs-upstream: Anchor edits on upstream-owned bin/hexciri-theme-set (via the bin/hexciri-theme-set symlink, resolved with realpath, same as legacy); upstream PR #20133 port, one-liner x3. No files/ payload.
 id = "32-theme-set-stdio-close"
 kind = "fork"
 group = "theme"
-after = ["29-font-set-escaping.sh"]
+after = ["27-reclaim-workspaces.sh"]
 provides = ["theme:stdio-close"]
 needs = []
 merges = []

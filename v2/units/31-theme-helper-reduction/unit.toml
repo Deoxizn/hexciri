@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 29-font-set-escaping.sh; 29-font-set-escaping converted to a unit in Wave 14, so the nearest preceding LEGACY entry (27-reclaim-workspaces.sh, the same anchor 29-font-set-escaping itself uses) is the new anchor. 29-font-set-escaping precedes 31-theme-helper-reduction in units/MANIFEST, so 31-theme-helper-reduction still runs after 29-font-set-escaping.
 # Wave 12 unit (Phase 3): legacy patch 31-theme-helper-reduction.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy PR #20131 (commit c8217b831, theme slice) port: anchor edits on the fork-shipped theme helper bins (hexciri-theme-color awk-free, hexciri-theme-set-glass scans once, hexciri-theme-set-gnome sets only on change). Patch 30's glass seds are the anchor text this patch was written against (30 < 31). No files/ payload.
 id = "31-theme-helper-reduction"
 kind = "fork"
 group = "theme"
-after = ["29-font-set-escaping.sh"]
+after = ["27-reclaim-workspaces.sh"]
 provides = ["theme:theme-helper-reduction"]
 needs = []
 merges = []

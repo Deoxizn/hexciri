@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 135-all-configs-confirm.sh; 135-all-configs-confirm converted to a unit in Wave 14, so the nearest preceding LEGACY entry (133-theme-install-strip-prefixes.sh, the same anchor 135-all-configs-confirm itself uses) is the new anchor. 135-all-configs-confirm precedes 156-super-p-removal in units/MANIFEST, so 156-super-p-removal still runs after 135-all-configs-confirm.
 # Anchor re-pointed in Phase 3 Wave 13: was 152-lid-open.sh; 152 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (135, the same anchor 152 itself uses) is the new anchor. 152 precedes 156 in units/MANIFEST, so 156 still runs after 152.
 # Wave 11 unit (Phase 3): legacy patch 156-super-p-removal.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy #20771 port: two deletions (tiling.lua Super+P bind, keybindings.json Pseudo window row) on upstream-owned files. Manual skipped, same as legacy (no docs/ in FORK_OUT). The patch defines install_new_file/replace_file but never calls them: no files/ payload.
 id = "156-super-p-removal"
 kind = "fork"
 group = "shell"
-after = ["135-all-configs-confirm.sh"]
+after = ["133-theme-install-strip-prefixes.sh"]
 provides = ["shell:super-p-removal"]
 needs = []
 merges = []

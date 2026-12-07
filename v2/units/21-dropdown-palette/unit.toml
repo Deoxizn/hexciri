@@ -1,0 +1,10 @@
+# Wave 14 unit (Phase 3): legacy patch 21-dropdown-palette.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20353 port: click-selects-row in Dropdown/SearchableDropdown + loadColors() palette reset in shell/Commons/Color.qml (anchor edits; the PR's hunks contain no omarchy identifiers, and the two omarchy strings elsewhere in Color.qml are handled by the fork rename pass, not this patch). No files/ payload.
+id = "21-dropdown-palette"
+kind = "fork"
+group = "shell"
+after = ["12-battlenet.sh"]
+provides = ["shell:dropdown-palette"]
+needs = []
+merges = []
+anchor_edit = true

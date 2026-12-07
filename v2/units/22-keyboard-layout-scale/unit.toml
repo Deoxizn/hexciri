@@ -1,0 +1,10 @@
+# Wave 14 unit (Phase 3): legacy patch 22-keyboard-layout-scale.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20356 port (draft): scale-aware Translate on the keyboard-layout label button in shell/plugins/bar/widgets/KeyboardLayout.qml (anchor edit). No files/ payload.
+id = "22-keyboard-layout-scale"
+kind = "fork"
+group = "shell"
+after = ["12-battlenet.sh"]
+provides = ["shell:keyboard-layout-scale"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 61-bar-tooltips.sh; 61-bar-tooltips converted to a unit in Wave 14, so the nearest preceding LEGACY entry (54-firmware-exit2.sh, the same anchor 61-bar-tooltips itself uses) is the new anchor. 61-bar-tooltips precedes 67-terminal-fastpath in units/MANIFEST, so 67-terminal-fastpath still runs after 61-bar-tooltips.
 # Wave 12 unit (Phase 3): legacy patch 67-terminal-fastpath.sh converted verbatim.
 # Own-vs-upstream: Hexciri-original fast path: anchor edits on the fork bins hexciri-launch-terminal + hexciri-launch-tui (single-pass --pid=/--dir=/--app-id=/-e parsing with can_fast_path=1, anything else falls back to xdg-terminal-exec). MARKER-guarded, already-present short-circuit. No files/ payload.
 id = "67-terminal-fastpath"
 kind = "fork"
 group = "other"
-after = ["61-bar-tooltips.sh"]
+after = ["54-firmware-exit2.sh"]
 provides = ["other:terminal-fastpath"]
 needs = []
 merges = []

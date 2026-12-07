@@ -11,15 +11,21 @@
 15-dock-typo-search
 17-brightness-live
 18-screenrecord-fullscreen
+19-refresh-config-backups
 20-dock-window-matching
+21-dropdown-palette
+22-keyboard-layout-scale
 23-lock-pam-hardening
 24-plugin-manifest-hardening
 25-snappier-shell-ui
 26-watcher-reaping-style
 28-theme-switcher-perf
+29-font-set-escaping
 30-preserve-symlinked-configs
 31-theme-helper-reduction
 32-theme-set-stdio-close
+33-keybindings-cache
+34-notification-icons
 36-screenrecord-tmux-perf
 39-lid-external-power
 40-fingerprint-pam-apply
@@ -28,6 +34,7 @@
 47-5k2k-monitor-panel
 48-icons-sync
 49-icons-sync-fixes
+50-imv-mpv-calc-float
 51-search-provider
 52-update-config-relocate
 55-power-panel
@@ -36,12 +43,14 @@
 58-lazy-overlays
 59-plugin-services-first
 60-skip-ime-watcher
+61-bar-tooltips
 62-session-memorylow-oomd
 63-thp-journal-cap
 64-disable-nmi-watchdog
 65-balanced-on-battery
 66-chromium-vaapi
 67-terminal-fastpath
+68-browser-handoff-flags
 71-bluetooth-rfkill-hci
 74-windows-key
 81-hwp-dynamic-boost
@@ -50,6 +59,7 @@
 84-theme-bg-generate
 85-lock-layout-label
 86-browser-memory-saver
+87-wifi-scanner-defer
 88-agents-panel-stall-fix
 89-luks-drive-unlock-card
 90-lpmd-arrow-wildcat
@@ -60,6 +70,7 @@
 96-clock-resync
 97-fingerprint-panel
 98-fingerprint-management
+100-lib32-nvidia-580xx-utils
 102-superwhisper-bin-repack
 103-icons-sync-strata-hp
 106-plugin-add-branch
@@ -73,6 +84,7 @@
 124-titlebars
 125-remove-119
 134-thpm-heroic-hook
+135-all-configs-confirm
 140-theme-set-restart-shell
 143-kernel-desktop-tuning
 144-hybrid-gpu-lib32
@@ -86,7 +98,9 @@
 155-workspace-layouts
 156-super-p-removal
 157-menu-search-ink
+158-passwordless-indicators
 159-lock-shake
+161-deleted-worktree-shell
 162-polkit-cancel-pill
 164-titlebar-logos
 165-new-icons
@@ -94,6 +108,8 @@
 168-1password-browser-restart
 169-running-checks
 170-disable-sudo-lecture
+172-quit-steam-before-removing
 173-aur-failure-finish
 174-retroarch-theme
 175-instant-answers-bangs
+177-shell-restart-no-theme-cover

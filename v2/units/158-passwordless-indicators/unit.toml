@@ -1,0 +1,10 @@
+# Wave 14 unit (Phase 3): legacy patch 158-passwordless-indicators.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20941 partial port: passwordless sudo indicator active-only (BarIndicator comment, PasswordlessSudo.qml hunks, drop bar.passwordlessSudo i18n key; anchor edits). The PasswordlessLogin half is skipped: the fork has no PasswordlessLogin.qml and no bar.passwordlessLogin key (foundation #20406 never ported). No files/ payload.
+id = "158-passwordless-indicators"
+kind = "fork"
+group = "shell"
+after = ["133-theme-install-strip-prefixes.sh"]
+provides = ["shell:passwordless-indicators"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,0 +1,10 @@
+# Wave 14 unit (Phase 3): legacy patch 135-all-configs-confirm.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original confirm guard (patch 52 follow-up): gum confirm in bin/hexciri-reinstall-configs before resetting all configs + HEXCIRI_REINSTALL_CONFIGS_CONFIRMED=1 skip in bin/hexciri-reinstall (anchor edits). No files/ payload.
+id = "135-all-configs-confirm"
+kind = "fork"
+group = "other"
+after = ["133-theme-install-strip-prefixes.sh"]
+provides = ["other:all-configs-confirm"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 14: was 87-wifi-scanner-defer.sh; 87-wifi-scanner-defer converted to a unit in Wave 14, so the nearest preceding LEGACY entry (77-screensaver-per-monitor.sh, the same anchor 87-wifi-scanner-defer itself uses) is the new anchor. 87-wifi-scanner-defer precedes 94-lpmd-meteor-lake in units/MANIFEST, so 94-lpmd-meteor-lake still runs after 87-wifi-scanner-defer.
 # Anchor re-pointed in Phase 3 Wave 13: was 90-lpmd-arrow-wildcat.sh; 90 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (87, the same anchor 90 itself uses) is the new anchor. 90 precedes 94 in units/MANIFEST, so 94 still runs after 90.
 # Wave 4 re-point: after was ["93-battery-persistent-warnings.sh"], now ["91-zram-swappiness.sh"] (nearest preceding legacy entry; the converted unit precedes this one in units/MANIFEST, so this unit still runs after it).
 # Wave 6 re-point: after was ["91-zram-swappiness.sh"], now ["90-lpmd-arrow-wildcat.sh"] (nearest preceding legacy entry; the converted unit precedes this one in units/MANIFEST, so this unit still runs after it).
 id = "94-lpmd-meteor-lake"
 kind = "fork"
 group = "hardware"
-after = ["87-wifi-scanner-defer.sh"]
+after = ["77-screensaver-per-monitor.sh"]
 provides = ["lpmd:meteor-lake-wlt"]
 needs = []
 merges = []
