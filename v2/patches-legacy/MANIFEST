@@ -33,7 +33,6 @@
 35-notification-toast-skip.sh
 36-screenrecord-tmux-perf.sh
 38-sddm-wait-drm.sh
-41-network-bluetooth-clis.sh
 42-screenrecord-faststart.sh
 43-image-picker-python3.sh
 44-gruvbox-keyboard-amber.sh
@@ -91,7 +90,6 @@
 161-deleted-worktree-shell.sh
 162-polkit-cancel-pill.sh
 164-titlebar-logos.sh
-165-new-icons.sh
 168-1password-browser-restart.sh
 169-running-checks.sh
 171-hostname-browser-locks.sh

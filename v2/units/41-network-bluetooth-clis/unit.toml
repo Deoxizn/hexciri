@@ -1,0 +1,10 @@
+# Wave 7 unit (Phase 3): legacy patch 41-network-bluetooth-clis.sh converted verbatim.
+# Own-vs-upstream: Anchor edit on upstream-owned bin/hexciri (network GROUP_DESCRIPTIONS line, upstream PR #20331); bin/hexciri-network-wifi, bin/hexciri-network-ethernet and bin/hexciri-bluetooth are Hexciri-new files shipped whole under files/ (upstream PRs #20331/#20332, renamed). Panel wiring, the #20351 autoconnect fix and tests skipped, same as legacy (no panel/test target in FORK_OUT). The three bins land 644 in a fresh clone (push-files drops the exec bit); no run.sh -x check touches them, and deploy-time chmod +x covers them, so no chmod fix (unlike 93/84).
+id = "41-network-bluetooth-clis"
+kind = "fork"
+group = "hardware"
+after = ["38-sddm-wait-drm.sh"]
+provides = ["hardware:network-bluetooth-clis"]
+needs = []
+merges = []
+anchor_edit = true

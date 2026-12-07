@@ -5,6 +5,7 @@
 32-theme-set-stdio-close
 39-lid-external-power
 40-fingerprint-pam-apply
+41-network-bluetooth-clis
 48-icons-sync
 49-icons-sync-fixes
 51-search-provider
@@ -40,6 +41,7 @@
 153-logind-clamshell
 155-workspace-layouts
 157-menu-search-ink
+165-new-icons
 167-browser-prewarm
 170-disable-sudo-lecture
 174-retroarch-theme
