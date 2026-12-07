@@ -1,0 +1,10 @@
+# Merges 1 unit (Phase 3): legacy patches 57-shell-jemalloc-followup + 123-dock-rework merged (one logical change: 123 rewrote 57's DockWindow header). 57's dock guard also skips when 123's `visible: window.present` is present, so the merged unit's already-present guards survive in the final tree and the pair is bare-probe idempotent (57 alone was excluded: 123 rewrote its DockWindow header and removed its `visible: window.shown` line). Slot is 123's: 123's blocks anchor on the post-120 tree (shell.json pins, Util.mix), so the merged unit cannot sit at 57's slot.
+# Own-vs-upstream: Upstream PR #20409 port (57: MALLOC_CONF tune + scrub + dock unmap) + dock rework (123: 21 fork edits across dock bins, shell.json, menu/i18n). Anchor edits on upstream-owned files. No files/ payload. Note: 123's block10 hunk 9 (bringForward comment) is folded into the 20-23 merged unit, so it skips here (its NEW is already present) — that is expected, not a missed edit. Note: 155's 7 later rewrites of 123's text (layout-toggle order swaps in block04's pairs 0-4 + DockWindow menu order in block12 + menu.jsonc layout-row swap in block07) are folded into this unit's NEWs (and OLD_0/OLD_2/OLD_3 where a later pair's OLD anchors on a rewritten shared line), so 155's own replacements skip here; 155 itself is NOT merged away.
+id = "57-123-dock-shell"
+kind = "fork"
+group = "shell"
+after = ["101-plain-repack.sh"]
+provides = ["shell:shell-jemalloc-followup", "dock:hexciri-rework"]
+needs = []
+merges = ["57-shell-jemalloc-followup", "123-dock-rework"]
+anchor_edit = true

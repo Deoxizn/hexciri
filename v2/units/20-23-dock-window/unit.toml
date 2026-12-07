@@ -1,0 +1,10 @@
+# Merges 1 unit (Phase 3): legacy patches 20-dock-window-matching + 23-lock-pam-hardening merged (one logical change: 23 anchors on 20's bringForward and rewrites it). 23's Dock bringForward validation is folded into 20's bringForward NEW text, and 123's block10 hunk 9 (the bringForward comment: "clicked dock's workspace" -> "workspace in front of the user") is folded in too, so the merged unit's already-present guards survive in the final tree and the pair is bare-probe idempotent (20 alone was excluded: 23 rewrote its bringForward new text, and 123 rewrote one line inside it). 123's own hunk 9 then skips (its NEW is already present).
+# Own-vs-upstream: Upstream #20126 noAnim helper + #20344 bringForward port (20) + omarchy #19970 port (23: Background/Indicators/Dock bringForward hex validation, lock settle-once, tailscale, wifiqr). Anchor edits on upstream-owned shell files. No files/ payload.
+id = "20-23-dock-window"
+kind = "fork"
+group = "shell"
+after = ["110-screensaver-prebuilt.sh"]
+provides = ["shell:dock-window-matching", "shell:lock-pam-hardening"]
+needs = []
+merges = ["20-dock-window-matching", "23-lock-pam-hardening"]
+anchor_edit = true

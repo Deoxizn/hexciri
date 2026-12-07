@@ -1,0 +1,10 @@
+# Merges 1 unit (Phase 3): legacy patches 100-lib32-nvidia-580xx-utils + 144-hybrid-gpu-lib32 merged (one logical change: 144 rewrote 100's new text). 144's two lib32 replacements are folded into 100's NEW text, so the merged unit's already-present guards survive in the final tree and the pair is bare-probe idempotent (100 alone was excluded: 144 re-emitted its split with nvidia-prime in every branch plus extra pkg-present branches).
+# Own-vs-upstream: lib32-nvidia-580xx-utils split onto its own pkg-aur-add call, gated on nvidia-580xx-utils installed (100) + upstream omarchy #20588 port (144: nvidia-prime + installed-driver lib32 fallback + Integrated-mode hints). Anchor edits on the fork-shipped gaming bins + cli.json. No files/ payload.
+id = "100-144-hybrid-gpu-lib32"
+kind = "fork"
+group = "gaming"
+after = ["126-git-sync-restore.sh"]
+provides = ["gaming:lib32-nvidia-580xx-utils", "gaming:hybrid-gpu-lib32"]
+needs = []
+merges = ["100-lib32-nvidia-580xx-utils", "144-hybrid-gpu-lib32"]
+anchor_edit = true

@@ -1,0 +1,10 @@
+# Merges 1 unit (Phase 3): legacy patches 168-1password-browser-restart + 169-running-checks merged (one logical change: 169 renames 168's running-browser bin and rewrites its 1password call site). 169's rename is folded into 168's 1password NEW text, so the merged unit's already-present guards survive in the final tree and the pair is bare-probe idempotent (168 alone was excluded: its 1password NEW was rewritten by 169).
+# Own-vs-upstream: Upstream #20979 port (168: running-browser check, restart-browser v2, 1password/update call sites) + #20985 port (169: runs-* bins + rename + caller updates). No files/ payload besides the four bins.
+id = "168-169-running-checks"
+kind = "fork"
+group = "other"
+after = ["126-git-sync-restore.sh"]
+provides = ["browser:1password-browser-restart", "other:running-checks"]
+needs = []
+merges = ["168-1password-browser-restart", "169-running-checks"]
+anchor_edit = true

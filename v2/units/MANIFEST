@@ -1,7 +1,6 @@
 00-compat-alias
 01-binds
 06-sddm-about
-07-theme-set-gnome
 08-update-eos
 09-opencode
 10-plugin-update
@@ -17,10 +16,9 @@
 17-brightness-live
 18-screenrecord-fullscreen
 19-refresh-config-backups
-20-dock-window-matching
 21-dropdown-palette
 22-keyboard-layout-scale
-23-lock-pam-hardening
+20-23-dock-window
 24-plugin-manifest-hardening
 25-snappier-shell-ui
 26-watcher-reaping-style
@@ -28,7 +26,7 @@
 28-theme-switcher-perf
 29-font-set-escaping
 30-preserve-symlinked-configs
-31-theme-helper-reduction
+07-31-theme-set-gnome
 32-theme-set-stdio-close
 33-keybindings-cache
 34-notification-icons
@@ -49,7 +47,6 @@
 54-firmware-exit2
 55-power-panel
 56-udisks2-automounter
-57-shell-jemalloc-followup
 58-lazy-overlays
 59-plugin-services-first
 60-skip-ime-watcher
@@ -81,7 +78,6 @@
 97-fingerprint-panel
 98-fingerprint-management
 99-once-bin-aur
-100-lib32-nvidia-580xx-utils
 102-superwhisper-bin-repack
 103-icons-sync-strata-hp
 106-plugin-add-branch
@@ -92,7 +88,7 @@
 117-gaming-window-rules
 118-floating-window-rules
 120-clear-bar
-123-dock-rework
+57-123-dock-shell
 124-titlebars
 125-remove-119
 131-superwhisper-remove-path
@@ -102,7 +98,7 @@
 135-all-configs-confirm
 140-theme-set-restart-shell
 143-kernel-desktop-tuning
-144-hybrid-gpu-lib32
+100-144-hybrid-gpu-lib32
 146-high-memory-cap
 148-system-stats-memory
 149-xbox-controllers
@@ -120,8 +116,7 @@
 164-titlebar-logos
 165-new-icons
 167-browser-prewarm
-168-1password-browser-restart
-169-running-checks
+168-169-running-checks
 170-disable-sudo-lecture
 171-hostname-browser-locks
 172-quit-steam-before-removing
