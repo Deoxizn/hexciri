@@ -992,10 +992,10 @@ install_kernel_headers() {
 
 # --- Core packages ---
 
-step "Installing core Hyprland, uwsm, SDDM, portals, Qt6, tools, fonts"
+step "Installing core Hyprland, uwsm, greetd, portals, Qt6, tools, fonts"
 
 CORE_PKGS=(
-  hyprland uwsm sddm
+  hyprland uwsm greetd
   xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
   xdg-user-dirs xdg-utils xdg-terminal-exec xorg-xwayland # xdg-terminal-exec: Arch Extra stable 0.14.4-1, verified live 2026-11-25 (was extra-testing at install time, Devi 20:37 MST). Every terminal-with-args launch needs it: launch-terminal with args, launch-tui, floating-terminal-with-presentation, TUI desktop entries, Quickshell Terminal=true entries. Without it the grid shows "App failure: Command not found: xdg-terminal-exec".
   qt6-base qt6-declarative qt6-wayland qt6-svg qt6-5compat qt6-multimedia qt6-imageformats squashfs-tools # squashfs-tools: Hexciri Settings AppImages pane (reads AppImage name/icon without running it)
@@ -3801,6 +3801,15 @@ place_staged_user_file() {
 
 # Patch 38: SDDM waits for the real GPU driver before starting.
 place_staged_system_file "etc/systemd/system/sddm.service.d/10-hexciri-wait-drm.conf" "$_SYSROOT/etc/systemd/system/sddm.service.d/10-hexciri-wait-drm.conf" 644 _SYSTEMD_CHANGED
+# Patch 179: Omarchy 4.6 login screen (greetd). PAM files need no
+# daemon-reload; the systemd drop-ins do.
+place_staged_system_file "etc/pam.d/greetd-greeter" "$_SYSROOT/etc/pam.d/greetd-greeter" 644
+place_staged_system_file "etc/pam.d/hexciri-login" "$_SYSROOT/etc/pam.d/hexciri-login" 644
+place_staged_system_file "etc/systemd/system/greetd.service.d/10-hexciri-wait-drm.conf" "$_SYSROOT/etc/systemd/system/greetd.service.d/10-hexciri-wait-drm.conf" 644 _SYSTEMD_CHANGED
+place_staged_system_file "etc/systemd/system/systemd-suspend.service.d/10-hexciri-login-recover.conf" "$_SYSROOT/etc/systemd/system/systemd-suspend.service.d/10-hexciri-login-recover.conf" 644 _SYSTEMD_CHANGED
+place_staged_system_file "etc/systemd/system/systemd-hibernate.service.d/10-hexciri-login-recover.conf" "$_SYSROOT/etc/systemd/system/systemd-hibernate.service.d/10-hexciri-login-recover.conf" 644 _SYSTEMD_CHANGED
+place_staged_system_file "etc/systemd/system/systemd-suspend-then-hibernate.service.d/10-hexciri-login-recover.conf" "$_SYSROOT/etc/systemd/system/systemd-suspend-then-hibernate.service.d/10-hexciri-login-recover.conf" 644 _SYSTEMD_CHANGED
+place_staged_system_file "etc/systemd/system/systemd-hybrid-sleep.service.d/10-hexciri-login-recover.conf" "$_SYSROOT/etc/systemd/system/systemd-hybrid-sleep.service.d/10-hexciri-login-recover.conf" 644 _SYSTEMD_CHANGED
 # Patch 39: a closed laptop on external power does not suspend.
 place_staged_system_file "etc/systemd/logind.conf.d/30-lid-external-power.conf" "$_SYSROOT/etc/systemd/logind.conf.d/30-lid-external-power.conf" 644 _LOGIND_CHANGED
 # Patch 62: session MemoryLow 768M + oomd 60%/10s. All five land
@@ -4441,6 +4450,20 @@ if [ -f "$FORK_OUT/etc/sudoers.d/hexciri-theme-browser" ]; then
 else
   warn "fork etc/sudoers.d/hexciri-theme-browser not found, theme switch falls back to pkexec"
 fi
+# Patch 179: passwordless login-colors write (greetd login screen).
+# Same visudo-checked pattern as theme-browser above.
+if [ -f "$FORK_OUT/etc/sudoers.d/hexciri-theme-splash" ]; then
+  TMP_SUDOERS="$(mktemp)"
+  cp -a "$FORK_OUT/etc/sudoers.d/hexciri-theme-splash" "$TMP_SUDOERS"
+  if visudo -cf "$TMP_SUDOERS" >/dev/null 2>&1; then
+    sudo install -Dm440 "$TMP_SUDOERS" /etc/sudoers.d/hexciri-theme-splash && info "Installed: /etc/sudoers.d/hexciri-theme-splash (passwordless login-colors write)" || warn "could not install /etc/sudoers.d/hexciri-theme-splash, theme switch falls back to pkexec"
+  else
+    warn "sudoers hexciri-theme-splash failed visudo -cf, NOT installed (theme switch falls back to pkexec)"
+  fi
+  rm -f "$TMP_SUDOERS"
+else
+  warn "fork etc/sudoers.d/hexciri-theme-splash not found, theme switch falls back to pkexec"
+fi
 # Patch 170: disable the sudo first-time lecture (upstream #20531).
 # The fork carries no other etc/sudoers.d files from upstream (only
 # theme-browser is staged), so this one is staged by the patch and
@@ -4543,6 +4566,33 @@ else
   info "  patch 72: CUPS socket activation skipped (no systemctl here)"
 fi
 
+# --- Switch the login screen from SDDM to greetd (Omarchy 4.6, patch 179) ---
+# One-time migration: if SDDM is still the display manager, carry its
+# user/autologin over, enable greetd and disable SDDM. If greetd is
+# already the DM, do nothing (never touch the user's login config).
+# If neither is enabled (fresh install), set greetd up for the
+# installing user. --from-sddm names nobody on a fresh install (SDDM
+# never logged anyone in), so name $USER explicitly there.
+step "Switching the login screen from SDDM to greetd"
+if systemctl is-enabled --quiet sddm.service 2>/dev/null; then
+  sudo "$HEXCIRI_PATH/bin/hexciri-system-login" --from-sddm
+  if [ -n "${USER:-}" ] && ! grep -qE '^command = "/usr/share/hexciri/default/splash/greeter [^"]' /etc/greetd/config.toml 2>/dev/null; then
+    sudo "$HEXCIRI_PATH/bin/hexciri-system-login" "$USER"
+  fi
+  sudo systemctl enable --force greetd.service
+  sudo systemctl disable sddm.service
+  info "Login screen switched to greetd (SDDM user/autologin carried over); reboot to use it"
+elif systemctl is-enabled --quiet greetd.service 2>/dev/null; then
+  info "Login screen already greetd, leaving it alone"
+else
+  if [ -n "${USER:-}" ]; then
+    sudo "$HEXCIRI_PATH/bin/hexciri-system-login" "$USER" || sudo "$HEXCIRI_PATH/bin/hexciri-system-login" --reset
+  else
+    sudo "$HEXCIRI_PATH/bin/hexciri-system-login" --reset
+  fi
+  sudo systemctl enable greetd.service
+  info "Login screen set to greetd for ${USER:-the first account}; reboot to use it"
+fi
 # --- SDDM fingerprint (login unlock, 2026-11-23) ---
 # hexciri_has_fingerprint_reader / hexciri_finger_enrolled (2026-11-24,
 # Devi desktop dokoz, no reader: SDDM password login failed while the same
@@ -4638,6 +4688,30 @@ else
   if [ -f /usr/share/sddm/themes/hexciri/theme.conf ] && grep -q '^Fingerprint=' /usr/share/sddm/themes/hexciri/theme.conf 2>/dev/null; then
     sudo sed -i '/^Fingerprint=/d' /usr/share/sddm/themes/hexciri/theme.conf 2>/dev/null && info "SDDM theme Fingerprint flag removed (no reader)" || true
   fi
+# --- Greetd fingerprint hint (patch 180) ---
+# The greetd login screen shows its fingerprint hint only when a reader
+# is present and prints are enrolled for the login user; the flag file is
+# what the greeter reads, because it runs as the greeter user and cannot
+# ask fprintd about another user's prints. The PAM gate in
+# /etc/pam.d/hexciri-login is the live check, so a stale flag only ever
+# hides or shows the hint: fingerprint login itself still works through
+# an empty-password Enter, and a machine without a reader is unaffected.
+# Runs on every install/update, so enrolling or removing prints takes
+# effect at the next update (enrollment itself needs no update: the PAM
+# gate checks the live state on every login).
+step "Writing the greetd fingerprint flag"
+sudo mkdir -p /var/lib/hexciri/login 2>/dev/null || true
+if hexciri_has_fingerprint_reader && hexciri_finger_enrolled; then
+  if printf 'fingerprint
+' | sudo tee /var/lib/hexciri/login/fingerprint >/dev/null 2>&1 && sudo chmod 644 /var/lib/hexciri/login/fingerprint 2>/dev/null; then
+    info "Greetd fingerprint hint on: reader + enrolled prints found"
+  else
+    warn "could not write /var/lib/hexciri/login/fingerprint, greetd fingerprint hint stays off"
+  fi
+else
+  sudo rm -f /var/lib/hexciri/login/fingerprint 2>/dev/null || true
+  info "Greetd fingerprint hint off: no reader or no enrolled prints"
+fi
 fi
 # --- SDDM keyring auto-unlock (Brave password prompt, 2026-11-24) ---
 # Root cause: gnome-keyring was installed (CORE_PKGS) and Seahorse with
@@ -5853,7 +5927,7 @@ fi
 if [ -f "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-nautilus.fragment.css" ]; then
   cp -a "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-nautilus.fragment.css" "$HOME/.config/hexciri/hooks/lib/nautilus-gtk4.fragment.css"
 fi
-for _hook in "hexciri-theme-hook-gtk.sh:10-hexciri-gtk" "hexciri-theme-hook-adapta.sh:11-hexciri-adapta" "hexciri-theme-hook-thpm-sync.sh:15-hexciri-thpm-sync" "hexciri-theme-hook-thpm.sh:20-hexciri-thpm" "hexciri-theme-hook-dorion.sh:21-hexciri-dorion" "hexciri-theme-hook-zed.sh:22-hexciri-zed"; do
+for _hook in "hexciri-theme-hook-gtk.sh:10-hexciri-gtk" "hexciri-theme-hook-adapta.sh:11-hexciri-adapta" "hexciri-theme-hook-thpm-sync.sh:15-hexciri-thpm-sync" "hexciri-theme-hook-thpm.sh:20-hexciri-thpm" "hexciri-theme-hook-dorion.sh:21-hexciri-dorion" "hexciri-theme-hook-zed.sh:22-hexciri-zed" "hexciri-theme-hook-splash.sh:92-hexciri-splash"; do
   _hook_src="${_hook%%:*}"; _hook_dst="${_hook##*:}"
   if [ -f "$HEXCIRI_REPO_ROOT/v2/$_hook_src" ]; then
     cp -a "$HEXCIRI_REPO_ROOT/v2/$_hook_src" "$HOME/.config/hexciri/hooks/theme-set.d/$_hook_dst"
@@ -5878,6 +5952,12 @@ for _uh in "$INSTALLER_DIR"/units/*/hooks/*; do
   info "  theme hook: theme-set.d/$_uh_dst installed (unit hook)"
 done
 unset _uh _uh_dst
+# Patch 179: write the login-screen colors now (the hook above only
+# fires on the NEXT theme change; this install's theme-set ran
+# before the hook existed). Best-effort, never fatal.
+if [ -x "$HEXCIRI_PATH/bin/hexciri-theme-set-splash" ]; then
+  "$HEXCIRI_PATH/bin/hexciri-theme-set-splash" 2>/dev/null && info "  login colors: /var/lib/hexciri/login/colors written for the greetd login screen" || info "  login colors: could not write /var/lib/hexciri/login/colors (next theme change retries)"
+fi
 # Bridge + sync once now, not only on the next theme switch: the
 # template-dir bridge has to exist before the renderer runs (it runs
 # before the hooks on a switch), so a switch right after this update
