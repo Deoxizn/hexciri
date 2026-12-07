@@ -1816,9 +1816,14 @@ edit("greetd-switch-step",
      'step "Switching the login screen from SDDM to greetd"')
 
 # 6. Theme hook: run the login-colors writer on every theme change.
+# Patch 134 appends "hexciri-theme-hook-heroic.sh:23-hexciri-heroic" to this
+# same list, so anchor on the prefix up to the zed entry (not the trailing
+# "; do"): the old anchor assumed the list ends at zed and dies with
+# count 0 once 134 has run. Inserting after zed keeps the splash hook
+# deployed; its 92 prefix still runs it last.
 edit("theme-hook-list",
-     'for _hook in "hexciri-theme-hook-gtk.sh:10-hexciri-gtk" "hexciri-theme-hook-adapta.sh:11-hexciri-adapta" "hexciri-theme-hook-thpm-sync.sh:15-hexciri-thpm-sync" "hexciri-theme-hook-thpm.sh:20-hexciri-thpm" "hexciri-theme-hook-dorion.sh:21-hexciri-dorion" "hexciri-theme-hook-zed.sh:22-hexciri-zed"; do',
-     'for _hook in "hexciri-theme-hook-gtk.sh:10-hexciri-gtk" "hexciri-theme-hook-adapta.sh:11-hexciri-adapta" "hexciri-theme-hook-thpm-sync.sh:15-hexciri-thpm-sync" "hexciri-theme-hook-thpm.sh:20-hexciri-thpm" "hexciri-theme-hook-dorion.sh:21-hexciri-dorion" "hexciri-theme-hook-zed.sh:22-hexciri-zed" "hexciri-theme-hook-splash.sh:92-hexciri-splash"; do',
+     'for _hook in "hexciri-theme-hook-gtk.sh:10-hexciri-gtk" "hexciri-theme-hook-adapta.sh:11-hexciri-adapta" "hexciri-theme-hook-thpm-sync.sh:15-hexciri-thpm-sync" "hexciri-theme-hook-thpm.sh:20-hexciri-thpm" "hexciri-theme-hook-dorion.sh:21-hexciri-dorion" "hexciri-theme-hook-zed.sh:22-hexciri-zed"',
+     'for _hook in "hexciri-theme-hook-gtk.sh:10-hexciri-gtk" "hexciri-theme-hook-adapta.sh:11-hexciri-adapta" "hexciri-theme-hook-thpm-sync.sh:15-hexciri-thpm-sync" "hexciri-theme-hook-thpm.sh:20-hexciri-thpm" "hexciri-theme-hook-dorion.sh:21-hexciri-dorion" "hexciri-theme-hook-zed.sh:22-hexciri-zed" "hexciri-theme-hook-splash.sh:92-hexciri-splash"',
      '"hexciri-theme-hook-splash.sh:92-hexciri-splash"')
 edit("patch-fingerprint-hook",
      '    for _ff in "$HEXCIRI_REPO_ROOT/v2/hexciri-update-hexciri" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-ansi" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-env.sh"',
