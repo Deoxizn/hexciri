@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Hexciri fork patch 183: Omarchy 4.6 Plymouth shutdown splash.
+# Fix 2026-12-07: shutdown-splash-step now anchors on the fork+placement
+# guard fi line alone (patch 129 inserts its GTK step between the _MTL
+# unset and that fi, so the unset+fi pair anchor counted 0 in the replay).
 #
 # Upstream 4.6.0 (v4.6.0) draws the shutdown/reboot screen with Plymouth:
 # the plymouth package, the hexciri theme (default/plymouth/), the
@@ -1796,13 +1799,9 @@ place_staged_system_file "usr/lib/dracut/modules.d/50hexciri-splash/hexciri-spla
 # dracut module + boot mask land in the image. Best-effort throughout:
 # a failure warns, it never fails the update.
 edit("shutdown-splash-step",
-     """unset _MTL_SYSROOT _MTL_CPUINFO _MTL_POWER_SUPPLY _MTL_CONFIG _MTL_DROPIN_DIR _MTL_DROPIN _MTL_DROPIN_CONTENT _MTL_CPU_MODEL _MTL_IS_INTEL _MTL_HAS_BATTERY
-
-fi # end fork + placement guard (minimal re-apply: skipped in provision-only mode)
+     """fi # end fork + placement guard (minimal re-apply: skipped in provision-only mode)
 """,
-     """unset _MTL_SYSROOT _MTL_CPUINFO _MTL_POWER_SUPPLY _MTL_CONFIG _MTL_DROPIN_DIR _MTL_DROPIN _MTL_DROPIN_CONTENT _MTL_CPU_MODEL _MTL_IS_INTEL _MTL_HAS_BATTERY
-
-# --- Plymouth shutdown splash (Omarchy 4.6, patch 183) ---
+     """# --- Plymouth shutdown splash (Omarchy 4.6, patch 183) ---
 # Inside the fork+placement guard on purpose: a patch-only `hexciri
 # update` runs --re-apply, which skips system provisioning (CORE_PKGS)
 # and the post-placement provision region, so the package, the theme
