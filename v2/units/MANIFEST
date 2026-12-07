@@ -1,7 +1,11 @@
 06-sddm-about
+08-update-eos
 02-menu-audit
 18-screenrecord-fullscreen
 24-plugin-manifest-hardening
+25-snappier-shell-ui
+26-watcher-reaping-style
+28-theme-switcher-perf
 32-theme-set-stdio-close
 39-lid-external-power
 40-fingerprint-pam-apply

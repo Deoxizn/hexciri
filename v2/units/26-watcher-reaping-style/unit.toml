@@ -1,0 +1,10 @@
+# Wave 8 unit (Phase 3): legacy patch 26-watcher-reaping-style.sh converted verbatim.
+# Own-vs-upstream: Upstream omacom/omarchy #19968 (commit 4e633234d) port: anchor edits across 7 shell files (InputDevices, Style, UntypedInput, MultiSelect, PanelSlider, AppLibrary, BackgroundSwitch). The InputMethodState.qml onDestruction hunk was folded into patch 60 (whole-file replacement there), so it is not in this unit, same as legacy. LIVE CHECK STILL OPEN (legacy header, 2026-11-26): `hyprctl --batch` (Style.qml) needs a live check against Hyprland 0.57; upstream ships it and falls back to nothing on parse failure. Test-only upstream files NOT ported, same as legacy (test/ is not in FORK_OUT).
+id = "26-watcher-reaping-style"
+kind = "fork"
+group = "shell"
+after = ["23-lock-pam-hardening.sh"]
+provides = ["shell:watcher-reaping-style"]
+needs = []
+merges = []
+anchor_edit = true

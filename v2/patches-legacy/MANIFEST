@@ -7,7 +7,6 @@
 04-widgetbutton.sh
 05-background-strata.sh
 07-theme-set-gnome.sh
-08-update-eos.sh
 09-opencode.sh
 10-plugin-update.sh
 11-plugin-enable.sh
@@ -21,10 +20,7 @@
 21-dropdown-palette.sh
 22-keyboard-layout-scale.sh
 23-lock-pam-hardening.sh
-25-snappier-shell-ui.sh
-26-watcher-reaping-style.sh
 27-reclaim-workspaces.sh
-28-theme-switcher-perf.sh
 29-font-set-escaping.sh
 30-preserve-symlinked-configs.sh
 31-theme-helper-reduction.sh
