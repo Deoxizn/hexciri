@@ -1,0 +1,32 @@
+  unset _DRACUT_CONF_DIR _DRACUT_FIXED _dc
+fi
+
+# --- nvidia-powerd Dynamic Boost (upstream #20937, patch 145) ---
+# Dynamic Boost raises mobile RTX power ceilings above the firmware
+# fallback (e.g. 95 W -> 175 W); NVDA0820 is the ACPI NVPCF device it
+# talks to, so gating on it keeps nvidia-powerd off desktops and
+# unsupported laptops. GSP driver here means the Turing+ install
+# (nvidia-open/-dkms or closed nvidia/-dkms); Pascal 580xx has no GSP.
+# Runs on every invocation (fresh install and update), like the dracut
+# step above, because the driver install branches are skipped under
+# --re-apply. enable only (not --now): the driver stack needs a reboot
+# after install anyway, and powerd starts at boot.
+_powerd_battery=0
+for _ps in "${HEXCIRI_POWER_SUPPLY_PATH:-/sys/class/power_supply}"/*; do
+  [ -r "$_ps/type" ] || continue
+  [ "$(cat "$_ps/type" 2>/dev/null)" = "Battery" ] || continue
+  if [ -r "$_ps/scope" ] && [ "$(cat "$_ps/scope" 2>/dev/null)" = "Device" ]; then continue; fi
+  _powerd_battery=1; break
+done
+if [ "$_powerd_battery" = "1" ] && compgen -G "/sys/bus/acpi/devices/NVDA0820:*" >/dev/null && \
+  [ -f /usr/lib/systemd/system/nvidia-powerd.service ] && \
+  { pacman -Q nvidia-open >/dev/null 2>&1 || pacman -Q nvidia-open-dkms >/dev/null 2>&1 || pacman -Q nvidia >/dev/null 2>&1 || pacman -Q nvidia-dkms >/dev/null 2>&1; }; then
+  if sudo systemctl enable nvidia-powerd.service 2>/dev/null; then
+    info "Enabled nvidia-powerd.service (Dynamic Boost on supported NVIDIA laptop)"
+  else
+    warn "could not enable nvidia-powerd.service, run by hand: sudo systemctl enable nvidia-powerd.service"
+  fi
+fi
+unset _powerd_battery _ps
+
+# --- Spicetify needs write access to the Spotify bundle (2026-12-03) ---

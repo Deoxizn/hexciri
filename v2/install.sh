@@ -2556,6 +2556,17 @@ if [ -z "${_APPLY_SH_SHA_BEFORE_PATCHES:-}" ]; then
   _APPLY_SH_SHA_BEFORE_PATCHES="$(sha256sum "$INSTALLER_DIR/patches/apply.sh" 2>/dev/null | cut -d' ' -f1)"
   export _APPLY_SH_SHA_BEFORE_PATCHES
 fi
+# Phase 1 units (design §6): the additive unit runner. When
+# HEXCIRI_UNITS=1, the pilot units (134, 170, 145) run first, from
+# v2/units/; the legacy pilot patches then skip via their
+# already-present guards, so the placed trees are identical either
+# way. When 0 (default), the legacy patches run as before and the
+# units never execute. The runner dies naming the unit on failure,
+# same guarantee as the patch runner below. Units are invoked via
+# bash, never exec'd (github push-files lands repo files mode 644).
+if [ "${HEXCIRI_UNITS:-0}" = "1" ] && [ -f "$INSTALLER_DIR/units/apply.sh" ]; then
+  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || die "units failed (v2/units/apply.sh names the failing unit above)"
+fi
 if [ -f "$PATCHES_DIR/apply.sh" ]; then
   HEXCIRI_PATCH_COUNT_FILE="${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}"
   rm -f "$HEXCIRI_PATCH_COUNT_FILE" 2>/dev/null || true

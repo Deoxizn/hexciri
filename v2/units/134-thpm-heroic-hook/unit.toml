@@ -1,0 +1,8 @@
+id = "134-thpm-heroic-hook"
+kind = "fork+provision"
+group = "theme"
+after = []
+provides = ["theme-hook:23-hexciri-heroic", "thpm-heroic-enable"]
+needs = ["thpm"]
+merges = []
+anchor_edit = true

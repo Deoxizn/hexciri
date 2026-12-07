@@ -1,0 +1,13 @@
+  info "  THPM steam integration left disabled (enable with: thpm enable steam, once Steam is installed)"
+fi
+# Enable THPM heroic here, not in the THPM step: the theme is applied
+# by now, so THPM can render the Heroic stylesheet from the staged
+# colors.toml (patch 134). Only when Heroic is installed; otherwise it
+# stays disabled for `thpm enable heroic`. The 23-hexciri-heroic hook
+# symlinks the rendered stylesheet into Heroic's themes folder on
+# every switch after this.
+if command -v thpm >/dev/null 2>&1 && command -v heroic >/dev/null 2>&1; then
+  thpm enable heroic >/tmp/hexciri-thpm-heroic.log 2>&1 && info "  THPM heroic integration enabled (Heroic present)" || warn "  thpm enable heroic failed (see /tmp/hexciri-thpm-heroic.log), Heroic theming stays off until: thpm enable heroic"
+elif command -v thpm >/dev/null 2>&1; then
+  info "  THPM heroic integration left disabled (enable with: thpm enable heroic, once Heroic is installed)"
+fi
