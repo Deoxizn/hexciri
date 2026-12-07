@@ -1,7 +1,8 @@
+# Anchor re-pointed in Phase 3 Wave 13: was 169-running-checks.sh; 169 converted to a unit in Wave 13; 169's own anchor is 161-deleted-worktree-shell.sh (168 is converted in this same wave, so the nearest remaining-legacy predecessor is 161, not 168). 169 precedes 170 in units/MANIFEST, so 170 still runs after 169.
 id = "170-disable-sudo-lecture"
 kind = "fork"
 group = "security"
-after = ["169-running-checks.sh"]
+after = ["161-deleted-worktree-shell.sh"]
 provides = ["sudoers:hexciri-sudo-no-lecture"]
 needs = []
 merges = []

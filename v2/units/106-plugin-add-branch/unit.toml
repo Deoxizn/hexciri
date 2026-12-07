@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 13: was 102-superwhisper-bin-repack.sh; 102 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (101, the same anchor 102 itself uses) is the new anchor. 102 precedes 106 in units/MANIFEST, so 106 still runs after 102.
 # Wave 11 unit (Phase 3): legacy patch 106-plugin-add-branch.sh converted verbatim.
 # Own-vs-upstream: Hexciri-original fix for a documented-but-broken command (arch-updates README): anchor edits on the upstream-renamed bin/hexciri-plugin-add (--branch parsing + validation, clone_args, usage + omarchy:args header; the omarchy: prefix is deliberately NOT renamed, the fork router parses it). No files/ payload.
 id = "106-plugin-add-branch"
 kind = "fork"
 group = "other"
-after = ["102-superwhisper-bin-repack.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["other:plugin-add-branch"]
 needs = []
 merges = []

@@ -1,0 +1,10 @@
+# Wave 13 unit (Phase 3): legacy patch 00-compat-alias.sh converted verbatim (whole-file wiring kept verbatim in run.sh; see the own-vs-upstream call).
+# Own-vs-upstream: Hexciri-original compat wiring (moved verbatim from v2/install.sh, 2026-11-24): wires hexciri-compat.sh into bin/hexciri-launch-shell, default/bash/env-bootstrap, default/hypr/hexciri.lua (compat require + custom-binds require) and default/hypr/bootstrap.lua (legacy module preload alias). Whole-file wiring kept verbatim in run.sh (60/117 precedent); bootstrap_ok/hyprlua_ok helpers carried verbatim because the bootstrap.lua check calls bootstrap_ok. Anchors after 03-dock.sh: 00 is the first legacy entry, so there is no preceding legacy entry; 03 is the first remaining legacy entry and its file (config/shell.json) is disjoint from 00's four files, as are 01's and 02's (the other two units re-pointed to 03) — the merged order runs 03 before 00/01/02, and the sim fork-out diff proves the placed tree identical. No files/ payload.
+id = "00-compat-alias"
+kind = "fork"
+group = "shell"
+after = ["03-dock.sh"]
+provides = ["shell:compat-alias"]
+needs = []
+merges = []
+anchor_edit = true

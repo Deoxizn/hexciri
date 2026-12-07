@@ -1,0 +1,54 @@
+#!/bin/bash
+# hexciri-pkg-repack-add: install Hexciri-vendored repack packages.
+#
+# A repack is a package that lives in NEITHER the Arch repos NOR the
+# AUR: its PKGBUILD is vendored in the fork tree at
+# /usr/share/hexciri/install/repacks/<pkg>/ (from v2/repacks/<pkg>/ in
+# the Hexciri repo, copied there by the fork patch that ships it).
+# This helper builds it with makepkg (as the user, never as root) and
+# installs the built package with pacman -U, then verifies with
+# pacman -Q, the same post-install check hexciri-pkg-aur-add does.
+#
+# Usage: hexciri-pkg-repack-add <pkg>...
+# Env: HEXCIRI_PATH (default /usr/share/hexciri), HEXCIRI_REPACKS_DIR
+# (override, for testing). Exits 1 on the first failure; already
+# installed packages are skipped, like hexciri-pkg-aur-add.
+# Requires: makepkg (base-devel, installed by the Hexciri installer)
+# and sudo for the makedepends install and the final pacman -U.
+
+set -euo pipefail
+
+REPACKS_DIR="${HEXCIRI_REPACKS_DIR:-${HEXCIRI_PATH:-/usr/share/hexciri}/install/repacks}"
+
+if (( EUID == 0 )); then
+  echo "Error: hexciri-pkg-repack-add must run as the user, not root (makepkg refuses to build as root)" >&2
+  exit 1
+fi
+
+(( $# > 0 )) || { echo "Usage: hexciri-pkg-repack-add <package>..." >&2; exit 1; }
+
+build=""
+cleanup() { if [ -n "$build" ]; then rm -rf "$build"; fi; }  # must exit 0 when build is empty, or the EXIT trap fails a good install
+trap cleanup EXIT
+
+for pkg in "$@"; do
+  if pacman -Q -- "$pkg" &>/dev/null; then
+    echo "$pkg is already installed, skipping"
+    continue
+  fi
+  src="$REPACKS_DIR/$pkg"
+  [ -f "$src/PKGBUILD" ] || { echo "Error: no vendored repack for '$pkg' (missing $src/PKGBUILD); this package needs a fork patch that vendors it" >&2; exit 1; }
+  build="$(mktemp -d)"
+  cp -a "$src/." "$build/"
+  ( cd "$build" && makepkg -s --noconfirm ) || { echo "Error: makepkg failed for $pkg" >&2; exit 1; }
+  built=( "$build"/*.pkg.tar.zst )
+  [ -e "${built[0]}" ] || { echo "Error: makepkg built no package for $pkg" >&2; exit 1; }
+  sudo pacman -U --noconfirm --needed -- "${built[@]}" || { echo "Error: pacman -U failed for $pkg" >&2; exit 1; }
+  if ! pacman -Q -- "$pkg" &>/dev/null; then
+    echo "Error: Package '$pkg' did not install" >&2
+    exit 1
+  fi
+  rm -rf "$build"
+  build=""
+  echo "Installed $pkg from vendored repack"
+done

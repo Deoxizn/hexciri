@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 13: was 162-polkit-cancel-pill.sh; 162 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (161, the same anchor 162 itself uses) is the new anchor. 162 precedes 167 in units/MANIFEST, so 167 still runs after 162.
 # Anchor re-pointed in Phase 3 Wave 10: was 164-titlebar-logos.sh; 164 converted to a unit in Wave 10, so the nearest preceding LEGACY entry (162, the same anchor 164 itself uses) is the new anchor. 164 precedes 167 in units/MANIFEST, so 167 still runs after 164.
 # Wave 7 re-point: after was ["165-new-icons.sh"], now ["164-titlebar-logos.sh"] (nearest preceding legacy entry; the converted unit precedes this one in units/MANIFEST, so this unit still runs after it).
 id = "167-browser-prewarm"
 kind = "fork"
 group = "browser"
-after = ["162-polkit-cancel-pill.sh"]
+after = ["161-deleted-worktree-shell.sh"]
 provides = ["browser:prewarm"]
 needs = []
 merges = []

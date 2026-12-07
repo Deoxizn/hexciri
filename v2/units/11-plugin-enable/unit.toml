@@ -1,0 +1,10 @@
+# Wave 13 unit (Phase 3): legacy patch 11-plugin-enable.sh converted verbatim (whole-file rewrite kept verbatim in run.sh; see the own-vs-upstream call).
+# Own-vs-upstream: Hexciri-original multi-id enable (moved verbatim from v2/install.sh, 2026-11-24; Nyxiri bar enable bug): whole-file rewrite of the fork bin hexciri-plugin-enable, gated on the upstream anchor + hexciri-plugin-catalog shape check, bash -n + info/warn. Kept verbatim in run.sh (60/117 precedent: a whole-file rewrite of a fork bin stays in verbatim code, not files/, so the anchor assertions survive). No files/ payload.
+id = "11-plugin-enable"
+kind = "fork"
+group = "other"
+after = ["10-plugin-update.sh"]
+provides = ["other:plugin-enable"]
+needs = []
+merges = []
+anchor_edit = true

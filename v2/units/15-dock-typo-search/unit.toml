@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 13: was 13-pkg-aur.sh; 13 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (12, the same anchor 13 itself uses) is the new anchor. 13 precedes 15 in units/MANIFEST, so 15 still runs after 13.
 # Wave 12 unit (Phase 3): legacy patch 15-dock-typo-search.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy PR #19938 port: typo-tolerant dock search (same queryTypoScore engine as 14, second pass over the dock AppGrid) is anchor edits on upstream-owned shell/services/AppSearch.js. No other unit touches AppSearch.js. No files/ payload.
 id = "15-dock-typo-search"
 kind = "fork"
 group = "shell"
-after = ["13-pkg-aur.sh"]
+after = ["12-battlenet.sh"]
 provides = ["shell:dock-typo-search"]
 needs = []
 merges = []

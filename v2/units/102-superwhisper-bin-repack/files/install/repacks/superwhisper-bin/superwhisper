@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# Hexciri repack of superwhisper's launcher wrapper (fork patch 102, 2026-11-28).
+# Forked from omacom/omarchy-pkgs master pkgbuilds/superwhisper-bin/superwhisper.
+# Renames vs upstream: "Omarchy loads shortcuts.lua" -> "Hexciri loads shortcuts.lua";
+# the `update` refusal now says the update comes through Hexciri's vendored package.
+
+# Hexciri loads shortcuts.lua from its selected backend, so the vendor's
+# generated Hyprland block must live in a file Hyprland does not load.
+export SUPERWHISPER_HYPR_BINDINGS="${XDG_CONFIG_HOME:-$HOME/.config}/superwhisper/hypr-block.lua"
+mkdir -p "${SUPERWHISPER_HYPR_BINDINGS%/*}"
+if [[ ! -e $SUPERWHISPER_HYPR_BINDINGS ]]; then
+  install -m600 /dev/null "$SUPERWHISPER_HYPR_BINDINGS"
+fi
+
+if [[ ${1:-} == "update" ]]; then
+  echo "Superwhisper is updated through Hexciri's vendored package." >&2
+  exit 1
+fi
+exec /opt/superwhisper/run.sh "$@"

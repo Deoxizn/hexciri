@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 3 Wave 13: was 90-lpmd-arrow-wildcat.sh; 90 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (87, the same anchor 90 itself uses) is the new anchor. 90 precedes 92 in units/MANIFEST, so 92 still runs after 90.
 # Wave 4 unit (Phase 3): legacy patch 92-battery-20-warning.sh converted verbatim.
 # Wave 6 re-point: after was ["91-zram-swappiness.sh"], now ["90-lpmd-arrow-wildcat.sh"] (nearest preceding legacy entry; the converted unit precedes this one in units/MANIFEST, so this unit still runs after it).
 # Own-vs-upstream: Anchor edits on upstream-owned BatteryModel.js / Service.qml (upstream PR #20264 port). Anchors key on post-55 text and the preflight dies when 55's markers are absent; 55 precedes 92 in units/MANIFEST, so 92 runs after 55.
 id = "92-battery-20-warning"
 kind = "fork"
 group = "power"
-after = ["90-lpmd-arrow-wildcat.sh"]
+after = ["87-wifi-scanner-defer.sh"]
 provides = ["battery:warning-20"]
 needs = []
 merges = []

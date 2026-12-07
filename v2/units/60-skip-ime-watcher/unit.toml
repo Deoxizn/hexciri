@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 13: was 57-shell-jemalloc-followup.sh; 57 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (54, the same anchor 57 itself uses) is the new anchor. 57 precedes 60 in units/MANIFEST, so 60 still runs after 57.
 # Wave 12 unit (Phase 3): legacy patch 60-skip-ime-watcher.sh converted verbatim (whole-file replacement kept verbatim in run.sh; see the own-the-file call).
 # Own-vs-upstream: OWN THE FILE (inventory §4.3 call, recorded here): upstream omarchy #20411 rewrites ~85% of the 38-line pin file, and the patch header documents that git apply of the .diff was tried first and failed on line count, so the port writes both whole files with sha256 pins and dies on drift; an anchor-edit conversion would be a rewrite, not a conversion. The replacement is the upstream post-PR file with the single HEXCIRI_PATH rename; patch 26's onDestruction hunk is already folded into it. A future upstream change fails loudly at patch time (pre-image anchors + sha256 pins) instead of silently dropping. The .js is upstream-new to the fork. Whole-file replacement kept verbatim in run.sh (117 precedent: whole-file ships stay in verbatim code so the drift-die survives, not files/). No files/ payload.
 id = "60-skip-ime-watcher"
 kind = "fork"
 group = "shell"
-after = ["57-shell-jemalloc-followup.sh"]
+after = ["54-firmware-exit2.sh"]
 provides = ["shell:skip-ime-watcher"]
 needs = []
 merges = []

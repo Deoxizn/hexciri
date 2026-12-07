@@ -1,0 +1,10 @@
+# Wave 13 unit (Phase 3): legacy patch 90-lpmd-arrow-wildcat.sh converted verbatim (lpmd.sh ships as a files/ payload; the migration convergence step is kept verbatim in run.sh).
+# Own-vs-upstream: Upstream PR #20397 port: stages install/hardware/intel/lpmd.sh with Arrow Lake-U (181) + Wildcat Lake (213) in the allowlist (ships as a files/ payload; the edit-in-place branch for a future copy_subsets-landed file is subsumed by the mirror) and runs the migration convergence step verbatim in run.sh (patch 72's pattern: Intel + battery + model 181/213 only, no-op elsewhere; AMD machines, including Devi's, skip). The migration's numeric summary printf is dropped (the runner's mirror already logged the create, 120 precedent).
+id = "90-lpmd-arrow-wildcat"
+kind = "fork"
+group = "hardware"
+after = ["87-wifi-scanner-defer.sh"]
+provides = ["hardware:lpmd-arrow-wildcat"]
+needs = []
+merges = []
+anchor_edit = true

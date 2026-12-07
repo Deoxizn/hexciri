@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 13: was 57-shell-jemalloc-followup.sh; 57 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (54, the same anchor 57 itself uses) is the new anchor. 57 precedes 58 in units/MANIFEST, so 58 still runs after 57.
 # Wave 2 unit (Phase 3): legacy patch 58-lazy-overlays.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #20410 ported via anchor edits on upstream-owned Emojis.qml, manifests + shell.qml; no whole-file ship.
 id = "58-lazy-overlays"
 kind = "fork"
 group = "shell"
-after = ["57-shell-jemalloc-followup.sh"]
+after = ["54-firmware-exit2.sh"]
 provides = ["shell:lazy-overlays"]
 needs = []
 merges = []

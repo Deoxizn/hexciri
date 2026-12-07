@@ -1,0 +1,10 @@
+# Wave 13 unit (Phase 3): legacy patch 152-lid-open.sh converted verbatim (new bins ship as files/bin/ payloads).
+# Own-vs-upstream: Upstream #21163 port: new bin hexciri-system-lid-open (files/bin/ payload), Lid Switch binds in default/hypr/bindings/utilities.lua + lock Service.qml wake IPC (anchor edits). The omarchy-shell whitelist hunk is skipped (no fork target; hexciri-shell routes lock wake generically). No files/ payload besides the bin.
+id = "152-lid-open"
+kind = "fork"
+group = "hardware"
+after = ["135-all-configs-confirm.sh"]
+provides = ["hardware:lid-open"]
+needs = []
+merges = []
+anchor_edit = true

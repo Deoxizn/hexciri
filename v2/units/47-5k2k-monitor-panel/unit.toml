@@ -1,0 +1,10 @@
+# Wave 13 unit (Phase 3): legacy patch 47-5k2k-monitor-panel.sh converted verbatim.
+# Own-vs-upstream: Upstream PR #20026 (5K2K label) + #20143 (queued text-size steps) port: anchor edits on upstream-owned shell/plugins/panels/monitor/Model.js + Panel.qml. Patch 17's brightness hunks are disjoint (47's onOpenedChanged anchor starts below 17's line). No files/ payload.
+id = "47-5k2k-monitor-panel"
+kind = "fork"
+group = "hardware"
+after = ["44-gruvbox-keyboard-amber.sh"]
+provides = ["hardware:5k2k-monitor-panel"]
+needs = []
+merges = []
+anchor_edit = true

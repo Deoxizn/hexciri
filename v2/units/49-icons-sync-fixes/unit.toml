@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 13: was 47-5k2k-monitor-panel.sh; 47 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (44, the same anchor 47 itself uses) is the new anchor. 47 precedes 49 in units/MANIFEST, so 49 still runs after 47.
 # Wave 5 unit (Phase 3): legacy patch 49-icons-sync-fixes.sh converted verbatim.
 # Own-vs-upstream: Whole-file replace of bin/hexciri-icons-sync (Hexciri-original, no upstream PR) shipped under files/; the runner's install_file overwrites a differing destination, which IS the legacy replace_file semantics. The legacy fingerprint guard (die unless the current file is the patch-48 version) is replaced by merged order: 48 immediately precedes 49, nothing between them touches icons-sync, and the replacement content is byte-identical to the legacy heredoc. No anchor edits, no edits/ dir; run.sh only validates + reports.
 id = "49-icons-sync-fixes"
 kind = "fork"
 group = "icons"
-after = ["47-5k2k-monitor-panel.sh"]
+after = ["44-gruvbox-keyboard-amber.sh"]
 provides = ["icons:sync-fixes"]
 needs = []
 merges = []

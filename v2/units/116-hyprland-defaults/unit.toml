@@ -1,0 +1,10 @@
+# Wave 13 unit (Phase 3): legacy patch 116-hyprland-defaults.sh converted verbatim.
+# Own-vs-upstream: Upstream #20932/#21178/#21211 port: allow_tearing comment, explicit vrr = 0, direct_scanout removal in default/hypr/looknfeel.lua (anchor edits; the monitors.lua half was removed 2026-12-05 because patch 125 overwrites that file). The fork pin predates #20584, so the patch mostly pins already-off defaults. No files/ payload.
+id = "116-hyprland-defaults"
+kind = "fork"
+group = "shell"
+after = ["111-restart-quiet.sh"]
+provides = ["shell:hyprland-defaults"]
+needs = []
+merges = []
+anchor_edit = true
