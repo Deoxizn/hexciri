@@ -3946,13 +3946,22 @@ place_staged_user_file "etc/systemd/user/hexciri-clock-resync.timer" "$HOME/.con
 # and enabling would start it at graphical-session.target before that
 # import. The daemon-reload in the _USER_CHANGED block below covers it.
 place_staged_user_file "etc/systemd/user/hexciri-browser-prewarm.service" "$HOME/.config/systemd/user/hexciri-browser-prewarm.service" 644 _USER_CHANGED
-if [ "$_USER_CHANGED" = "1" ]; then
-  if systemctl --user show-environment >/dev/null 2>&1; then
+# Self-healing enable (patch 178): enable whenever the path unit is not
+# already enabled, not only when a unit file changed this run. The path
+# unit is what re-runs the icons sync when an app reinstalls its desktop
+# entry; a single failed enable used to leave it disabled forever, so an
+# app update that clobbered a hicolor shadow-link (Strata's RC installer
+# overwrites the symlink with a real brand SVG on every update) was never
+# repaired. Mirrors the clock-resync timer enable below.
+if systemctl --user show-environment >/dev/null 2>&1; then
+  if [ "$_USER_CHANGED" = "1" ]; then
     systemctl --user daemon-reload 2>/dev/null && info "User systemd daemon-reloaded (session.slice + icons-sync units live)" || warn "user daemon-reload failed, session.slice + icons-sync units apply at the next login"
-    systemctl --user enable --now hexciri-icons-sync.path 2>/dev/null && info "Enabled icons-sync path unit (icons sync on app install)" || warn "could not enable hexciri-icons-sync.path, run by hand: systemctl --user enable --now hexciri-icons-sync.path"
-  else
-    warn "no user systemd bus, icons-sync units installed but not enabled (run by hand after login: systemctl --user enable --now hexciri-icons-sync.path)"
   fi
+  if [ "$_USER_CHANGED" = "1" ] || ! systemctl --user is-enabled --quiet hexciri-icons-sync.path 2>/dev/null; then
+    systemctl --user enable --now hexciri-icons-sync.path 2>/dev/null && info "Enabled icons-sync path unit (icons sync on app install)" || warn "could not enable hexciri-icons-sync.path, run by hand: systemctl --user enable --now hexciri-icons-sync.path"
+  fi
+elif [ "$_USER_CHANGED" = "1" ]; then
+  warn "no user systemd bus, icons-sync units installed but not enabled (run by hand after login: systemctl --user enable --now hexciri-icons-sync.path)"
 fi
 # --- Patch 96: clock-resync timer enable ---
 # Enable the timer the place calls above installed. The
@@ -4677,6 +4686,18 @@ else
   fi
 fi
 unset _theme_skip
+
+# Patch 178: repair icons clobbered by app updates. The icons sync runs
+# on theme-set, but on a re-run with an unchanged theme theme-set is
+# skipped (patch 166), so an app update that overwrote a hicolor
+# shadow-link (Strata's installer replaces the symlink with a real
+# brand SVG on every update) is never repaired until the next theme
+# change. Run the sync here on re-runs, after the theme step and
+# before the shell restart: it is idempotent (a no-op when nothing
+# changed) and best-effort, so it never fails the install.
+if [ "${IS_RERUN:-0}" = "1" ] && [ -x "$HEXCIRI_PATH/bin/hexciri-icons-sync" ]; then
+  "$HEXCIRI_PATH/bin/hexciri-icons-sync" 2>/dev/null || warn "hexciri-icons-sync failed, icons may be stale until the next theme change"
+fi
 
 # --- GTK settings + portal FileChooser (LocalSend file picker, 2026-11-23, fixed 2026-11-24) ---
 # The picker is the xdg-desktop-portal FileChooser dialog, served out of
