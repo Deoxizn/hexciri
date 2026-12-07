@@ -1,0 +1,10 @@
+# Wave 3 unit (Phase 3): legacy patch 98-fingerprint-management.sh converted verbatim.
+# Own-vs-upstream: Anchor edits on 97's panel files + upstream-owned ToggleSwitch.qml / lock Service.qml / shell.json / setup + enroll + remove bins; default/fingerprint/*.py + FingerprintArt/Management/ManagementView.qml are Hexciri-new files shipped whole under files/. Does NOT re-ship 97's Panel/EnrollView/Enrollment/EnrollmentModel files.
+id = "98-fingerprint-management"
+kind = "fork"
+group = "hardware"
+after = ["96-clock-resync.sh"]
+provides = ["fingerprint:management"]
+needs = []
+merges = []
+anchor_edit = true

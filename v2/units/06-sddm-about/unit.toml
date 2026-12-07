@@ -1,0 +1,10 @@
+# Wave 3 unit (Phase 3): legacy patch 06-sddm-about.sh converted (live half only — the SDDM half was DROPPED, not converted: 179 replaced SDDM with greetd; 179's header says the SDDM fingerprint/keyring steps 'no-op safely when /etc/pam.d/sddm is gone' and removing them 'is a cleanup patch'; login fingerprint now goes through /etc/pam.d/hexciri-login (180); the health check tests greetd, not sddm (ae8d424). Dropped: the setup-script SDDM block insert (python section 1) and the remove-script SDDM strip function + call (python section 6). The sim's fork-out diff shows exactly those two deletions and nothing else.).
+# Own-vs-upstream: Anchor edits + a whole-file rewrite (hexciri-launch-about) of Hexciri-owned bins (hexciri- prefix) and upstream-owned default/hypr/apps/system.lua; no whole-file ship of an upstream-owned file. SDDM half dropped, not converted (see below).
+id = "06-sddm-about"
+kind = "fork"
+group = "other"
+after = ["05-background-strata.sh"]
+provides = ["about:launcher"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,6 +1,8 @@
+06-sddm-about
 02-menu-audit
 18-screenrecord-fullscreen
 24-plugin-manifest-hardening
+40-fingerprint-pam-apply
 51-search-provider
 52-update-config-relocate
 58-lazy-overlays
@@ -8,6 +10,8 @@
 82-hardware-menu-labels
 83-qml-defer-unplaced
 94-lpmd-meteor-lake
+97-fingerprint-panel
+98-fingerprint-management
 120-clear-bar
 123-dock-rework
 125-remove-119

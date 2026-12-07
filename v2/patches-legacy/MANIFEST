@@ -6,7 +6,6 @@
 03-dock.sh
 04-widgetbutton.sh
 05-background-strata.sh
-06-sddm-about.sh
 07-theme-set-gnome.sh
 08-update-eos.sh
 09-opencode.sh
@@ -36,7 +35,6 @@
 36-screenrecord-tmux-perf.sh
 38-sddm-wait-drm.sh
 39-lid-external-power.sh
-40-fingerprint-pam-apply.sh
 41-network-bluetooth-clis.sh
 42-screenrecord-faststart.sh
 43-image-picker-python3.sh
@@ -81,8 +79,6 @@
 92-battery-20-warning.sh
 93-battery-persistent-warnings.sh
 96-clock-resync.sh
-97-fingerprint-panel.sh
-98-fingerprint-management.sh
 99-once-bin-aur.sh
 100-lib32-nvidia-580xx-utils.sh
 101-plain-repack.sh

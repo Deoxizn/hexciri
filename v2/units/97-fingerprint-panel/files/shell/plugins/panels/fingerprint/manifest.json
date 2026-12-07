@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "hexciri.fingerprint",
+  "name": "Fingerprint",
+  "version": "1.0.0",
+  "author": "Hexciri",
+  "description": "Full-screen fingerprint setup. Summon with: hexciri-shell shell summon hexciri.fingerprint",
+  "kinds": [
+    "panel"
+  ],
+  "entryPoints": {
+    "panel": "Panel.qml"
+  }
+}
