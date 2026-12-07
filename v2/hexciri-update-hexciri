@@ -178,6 +178,35 @@ git_sync() {
     OLD_COMMIT="$(git -C "$CHECKOUT" rev-parse --short HEAD 2>/dev/null || echo none)"
     say_detail "Syncing Hexciri nyx with git: $CHECKOUT"
     git_retry git -C "$CHECKOUT" fetch --quiet origin "$BRANCH" || { detail "git fetch failed"; return 1; }
+    # Patch 126: restore patch-time artifacts before pull. Patches
+    # rewrite v2/install.sh and v2/hexciri-tools.toml in the checkout at
+    # install time, so the next update's `git pull --ff-only` refuses on
+    # the dirty tree and falls back to the 43 MB tarball every time.
+    # These three files carry no user data; restore them to HEAD when
+    # dirty, before the branch checkout and pull. The restore is atomic
+    # (git show to a temp file + rename) so a running bash keeps reading
+    # the old inode if the file being restored is this wrapper itself.
+    # A restore failure only logs; the pull may then fail and the
+    # tarball fallback handles it, the update never dies here. Does NOT
+    # cover the separate pizza.dirty.settings plugin checkout.
+    for _rs in v2/install.sh v2/hexciri-update-hexciri v2/hexciri-tools.toml; do
+      if git -C "$CHECKOUT" status --porcelain -- "$_rs" 2>>"$DETAIL_LOG" | grep -q .; then
+        _rs_tmp="$(mktemp "$CHECKOUT/$_rs.XXXXXX" 2>/dev/null || echo "")"
+        if [ -n "$_rs_tmp" ] && git -C "$CHECKOUT" show "HEAD:$_rs" > "$_rs_tmp" 2>>"$DETAIL_LOG"; then
+          if mv "$_rs_tmp" "$CHECKOUT/$_rs" 2>>"$DETAIL_LOG"; then
+            detail "git sync: restored dirty patch-time artifact $_rs"
+          else
+            rm -f "$_rs_tmp"
+            detail "git sync: could not restore $_rs (mv failed), leaving it dirty"
+          fi
+        else
+          [ -n "$_rs_tmp" ] && rm -f "$_rs_tmp"
+          detail "git sync: could not restore $_rs (git show failed), leaving it dirty"
+        fi
+        unset _rs_tmp
+      fi
+    done
+    unset _rs
     git -C "$CHECKOUT" checkout --quiet "$BRANCH" 2>>"$DETAIL_LOG" || { detail "git checkout $BRANCH failed"; return 1; }
     git_retry git -C "$CHECKOUT" pull --ff-only --quiet origin "$BRANCH" || { detail "git pull --ff-only failed"; return 1; }
   else
