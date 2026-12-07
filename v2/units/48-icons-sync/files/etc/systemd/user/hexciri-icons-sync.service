@@ -1,0 +1,6 @@
+[Unit]
+Description=Generate themed icons for applications without a hand-made template
+
+[Service]
+Type=oneshot
+ExecStart=/usr/share/hexciri/bin/hexciri-icons-sync

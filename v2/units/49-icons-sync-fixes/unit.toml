@@ -1,0 +1,10 @@
+# Wave 5 unit (Phase 3): legacy patch 49-icons-sync-fixes.sh converted verbatim.
+# Own-vs-upstream: Whole-file replace of bin/hexciri-icons-sync (Hexciri-original, no upstream PR) shipped under files/; the runner's install_file overwrites a differing destination, which IS the legacy replace_file semantics. The legacy fingerprint guard (die unless the current file is the patch-48 version) is replaced by merged order: 48 immediately precedes 49, nothing between them touches icons-sync, and the replacement content is byte-identical to the legacy heredoc. No anchor edits, no edits/ dir; run.sh only validates + reports.
+id = "49-icons-sync-fixes"
+kind = "fork"
+group = "icons"
+after = ["47-5k2k-monitor-panel.sh"]
+provides = ["icons:sync-fixes"]
+needs = []
+merges = []
+anchor_edit = true

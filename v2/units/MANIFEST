@@ -4,6 +4,8 @@
 24-plugin-manifest-hardening
 39-lid-external-power
 40-fingerprint-pam-apply
+48-icons-sync
+49-icons-sync-fixes
 51-search-provider
 52-update-config-relocate
 55-power-panel
@@ -16,6 +18,7 @@
 94-lpmd-meteor-lake
 97-fingerprint-panel
 98-fingerprint-management
+103-icons-sync-strata-hp
 120-clear-bar
 123-dock-rework
 125-remove-119

@@ -85,6 +85,13 @@ grep -q -- '--transient' "$_BATTERY_LOW" || die "hexciri-battery-low lost --tran
 grep -q -- '-u critical' "$_BATTERY_LOW" || die "hexciri-battery-low lost -u critical"
 grep -q -- '-t 30000' "$_BATTERY_LOW" && die "hexciri-battery-low still sets -t 30000"
 grep -q 'hexciri-hook battery-low' "$_BATTERY_LOW" || die "hexciri-battery-low lost its hook call"
+# Wave 5 fix: push-files lands files/ payloads as 644 in git (exec bit
+# lost), so the runner's mirror installs this bin non-executable; legacy
+# install_new_file installed it 755. Restore the bit before the -x check
+# below (deployment chmods bin/* +x anyway; this only matters at patch
+# time). The other 7 files/bin/* payloads are 644 in git too, but nothing
+# at patch time -x-checks or executes them.
+chmod +x "$FORK_OUT/bin/hexciri-battery-low-dismiss"
 [ -x "$FORK_OUT/bin/hexciri-battery-low-dismiss" ] || die "hexciri-battery-low-dismiss is not executable"
 [ -f "$FORK_OUT/config/hexciri/hooks/battery-low.d/play-warning-sound" ] || die "staged play-warning-sound hook missing"
 

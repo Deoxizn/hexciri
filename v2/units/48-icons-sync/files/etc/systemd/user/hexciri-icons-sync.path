@@ -1,0 +1,11 @@
+[Unit]
+Description=Regenerate themed icons when installed applications change
+
+[Path]
+PathChanged=/usr/share/applications
+PathChanged=/usr/local/share/applications
+PathChanged=%h/.local/share/applications
+Unit=hexciri-icons-sync.service
+
+[Install]
+WantedBy=default.target
