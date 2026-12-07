@@ -1,6 +1,0 @@
-#!/bin/bash
-
-# hexciri:summary=Returns true if hyprsunset is running.
-# hexciri:hidden=true
-
-pgrep -u "$USER" -x hyprsunset >/dev/null
