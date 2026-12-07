@@ -1,0 +1,10 @@
+# Wave 6 unit (Phase 3): legacy patch 62-session-memorylow-oomd.sh converted verbatim.
+# Own-vs-upstream: Whole-file ship of 5 Hexciri-new systemd drop-ins (oomd + session slice MemoryLow 768M) under files/; no anchor edits, no run.sh. Placement gap NOT fixed by this conversion: the drop-ins are staged in FORK_OUT and still need a placement step, same as legacy (patches 38/39).
+id = "62-session-memorylow-oomd"
+kind = "fork"
+group = "power"
+after = ["61-bar-tooltips.sh"]
+provides = ["power:session-memorylow-oomd"]
+needs = []
+merges = []
+anchor_edit = false

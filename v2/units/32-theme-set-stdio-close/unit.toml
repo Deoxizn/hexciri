@@ -1,0 +1,10 @@
+# Wave 6 unit (Phase 3): legacy patch 32-theme-set-stdio-close.sh converted verbatim.
+# Own-vs-upstream: Anchor edits on upstream-owned bin/hexciri-theme-set (via the bin/hexciri-theme-set symlink, resolved with realpath, same as legacy); upstream PR #20133 port, one-liner x3. No files/ payload.
+id = "32-theme-set-stdio-close"
+kind = "fork"
+group = "theme"
+after = ["31-theme-helper-reduction.sh"]
+provides = ["theme:stdio-close"]
+needs = []
+merges = []
+anchor_edit = true

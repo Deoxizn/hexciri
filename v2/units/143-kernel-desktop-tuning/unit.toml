@@ -1,7 +1,8 @@
+# Wave 6 re-point: after was ["140-theme-set-restart-shell.sh"], now ["135-all-configs-confirm.sh"] (nearest preceding legacy entry; the converted unit precedes this one in units/MANIFEST, so this unit still runs after it).
 id = "143-kernel-desktop-tuning"
 kind = "fork"
 group = "hardware"
-after = ["140-theme-set-restart-shell.sh"]
+after = ["135-all-configs-confirm.sh"]
 provides = ["sysctl:99-hexciri-desktop"]
 needs = []
 merges = []

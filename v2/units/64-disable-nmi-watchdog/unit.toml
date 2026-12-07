@@ -1,0 +1,10 @@
+# Wave 6 unit (Phase 3): legacy patch 64-disable-nmi-watchdog.sh converted verbatim.
+# Own-vs-upstream: Whole-file ship of 1 Hexciri-new sysctl drop-in (NMI watchdog off) under files/; no anchor edits, no run.sh. Placement gap NOT fixed by this conversion, same as legacy.
+id = "64-disable-nmi-watchdog"
+kind = "fork"
+group = "power"
+after = ["61-bar-tooltips.sh"]
+provides = ["power:nmi-watchdog-off"]
+needs = []
+merges = []
+anchor_edit = false

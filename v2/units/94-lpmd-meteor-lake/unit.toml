@@ -1,8 +1,9 @@
 # Wave 4 re-point: after was ["93-battery-persistent-warnings.sh"], now ["91-zram-swappiness.sh"] (nearest preceding legacy entry; the converted unit precedes this one in units/MANIFEST, so this unit still runs after it).
+# Wave 6 re-point: after was ["91-zram-swappiness.sh"], now ["90-lpmd-arrow-wildcat.sh"] (nearest preceding legacy entry; the converted unit precedes this one in units/MANIFEST, so this unit still runs after it).
 id = "94-lpmd-meteor-lake"
 kind = "fork"
 group = "hardware"
-after = ["91-zram-swappiness.sh"]
+after = ["90-lpmd-arrow-wildcat.sh"]
 provides = ["lpmd:meteor-lake-wlt"]
 needs = []
 merges = []

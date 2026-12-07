@@ -1,9 +1,10 @@
 # Wave 1 unit (Phase 3): legacy patch 82-hardware-menu-labels.sh converted verbatim.
+# Wave 6 re-point: after was ["81-hwp-dynamic-boost.sh"], now ["77-screensaver-per-monitor.sh"] (nearest preceding legacy entry; the converted unit precedes this one in units/MANIFEST, so this unit still runs after it).
 # Own-vs-upstream: Upstream PR #20425 ported via anchor edits on upstream-owned menu.jsonc + menu i18n; no whole-file ship.
 id = "82-hardware-menu-labels"
 kind = "fork"
 group = "hardware"
-after = ["81-hwp-dynamic-boost.sh"]
+after = ["77-screensaver-per-monitor.sh"]
 provides = ["menu:hardware-labels"]
 needs = []
 merges = []

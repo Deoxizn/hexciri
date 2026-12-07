@@ -1,0 +1,10 @@
+# Wave 6 unit (Phase 3): legacy patch 91-zram-swappiness.sh converted verbatim.
+# Own-vs-upstream: Whole-file ship of install/hardware/low-memory.sh + the zram-generator + sysctl confs under files/; the python block is a validation only (staged confs must byte-match the script's heredocs), it edits nothing. The placement extension (patch 79's list) is committed install.sh text, same as legacy. No anchor edits; run.sh validates only.
+id = "91-zram-swappiness"
+kind = "fork"
+group = "power"
+after = ["90-lpmd-arrow-wildcat.sh"]
+provides = ["power:zram-swappiness"]
+needs = []
+merges = []
+anchor_edit = true

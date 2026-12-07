@@ -1,0 +1,10 @@
+# Wave 6 unit (Phase 3): legacy patch 109-theme-set-hexciri-path-default.sh converted verbatim.
+# Own-vs-upstream: Anchor edit on upstream-owned bin/hexciri-theme-set (HEXCIRI_PATH default + export); no files/ payload. The -x check in the validations is on bin/hexciri-theme-set itself, an upstream file (symlink to bin/hexciri-theme), not a files/ payload, so it needs no chmod fix.
+id = "109-theme-set-hexciri-path-default"
+kind = "fork"
+group = "theme"
+after = ["106-plugin-add-branch.sh"]
+provides = ["theme:hexciri-path-default"]
+needs = []
+merges = []
+anchor_edit = true

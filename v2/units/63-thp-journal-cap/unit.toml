@@ -1,0 +1,10 @@
+# Wave 6 unit (Phase 3): legacy patch 63-thp-journal-cap.sh converted verbatim.
+# Own-vs-upstream: Whole-file ship of 2 Hexciri-new drop-ins (journald cap 100M + THP madvise tmpfiles) under files/; no anchor edits, no run.sh. Placement gap NOT fixed by this conversion, same as legacy.
+id = "63-thp-journal-cap"
+kind = "fork"
+group = "power"
+after = ["61-bar-tooltips.sh"]
+provides = ["power:thp-journal-cap"]
+needs = []
+merges = []
+anchor_edit = false

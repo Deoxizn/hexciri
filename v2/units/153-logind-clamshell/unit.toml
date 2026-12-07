@@ -1,0 +1,10 @@
+# Wave 6 unit (Phase 3): legacy patch 153-logind-clamshell.sh converted verbatim.
+# Own-vs-upstream: Whole-file replace of both monitor-watch bins (Hexciri-renamed upstream #20692 post-images) shipped under files/; the runner's install_file overwrites a differing destination, which IS the legacy replace_file semantics (49 precedent). No anchor edits, no edits/ dir; run.sh only validates + reports.
+id = "153-logind-clamshell"
+kind = "fork"
+group = "hardware"
+after = ["152-lid-open.sh"]
+provides = ["hardware:logind-clamshell"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,0 +1,10 @@
+# Wave 6 unit (Phase 3): legacy patch 174-retroarch-theme.sh converted verbatim.
+# Own-vs-upstream: Anchor edits on upstream-owned bin/hexciri-theme-set (other_theme_commands) + bin/hexciri-install-gaming-retroarch (RGUI driver + preset, upstream #21620); bin/hexciri-theme-set-retroarch is a Hexciri-new file shipped whole under files/. Docs/manual/test hunks skipped, same as legacy (no docs/ or test/ dir in FORK_OUT).
+id = "174-retroarch-theme"
+kind = "fork"
+group = "theme"
+after = ["173-aur-failure-finish.sh"]
+provides = ["theme:retroarch"]
+needs = []
+merges = []
+anchor_edit = true

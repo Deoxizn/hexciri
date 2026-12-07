@@ -1,0 +1,10 @@
+# Wave 6 unit (Phase 3): legacy patch 84-theme-bg-generate.sh converted verbatim.
+# Own-vs-upstream: Anchor edit on upstream-owned bin/hexciri-theme-set (fallback call, upstream PR #20097 slice); bin/hexciri-theme-bg-generate is a Hexciri-new file shipped whole under files/. The packaged-backgrounds machinery is deliberately NOT ported, same as legacy. run.sh chmods the mirrored bin +x before the legacy -x check (Wave 5's 93 precedent: push-files lands files/bin/* as 644 in a fresh clone).
+id = "84-theme-bg-generate"
+kind = "fork"
+group = "theme"
+after = ["77-screensaver-per-monitor.sh"]
+provides = ["theme:bg-generate"]
+needs = []
+merges = []
+anchor_edit = true

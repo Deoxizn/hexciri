@@ -1,0 +1,10 @@
+# Wave 6 unit (Phase 3): legacy patch 140-theme-set-restart-shell.sh converted verbatim.
+# Own-vs-upstream: Anchor edit on upstream-owned bin/hexciri-theme-set (restart-shell block at the herdr-mirror tail); the block takes the theme-set path directly as argv[1], as in legacy. No files/ payload, no bash -n validation in legacy (kept as-is).
+id = "140-theme-set-restart-shell"
+kind = "fork"
+group = "theme"
+after = ["135-all-configs-confirm.sh"]
+provides = ["theme:restart-shell"]
+needs = []
+merges = []
+anchor_edit = true

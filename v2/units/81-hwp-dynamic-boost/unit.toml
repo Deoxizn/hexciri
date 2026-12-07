@@ -1,0 +1,10 @@
+# Wave 6 unit (Phase 3): legacy patch 81-hwp-dynamic-boost.sh converted verbatim.
+# Own-vs-upstream: Whole-file ship of 1 Hexciri-new tmpfiles drop-in (Intel HWP dynamic boost) under files/; no anchor edits, no run.sh. Placement gap NOT fixed by this conversion: the drop-in is staged in FORK_OUT and still needs a placement step, same as legacy (the placement step is already committed).
+id = "81-hwp-dynamic-boost"
+kind = "fork"
+group = "power"
+after = ["77-screensaver-per-monitor.sh"]
+provides = ["power:hwp-dynamic-boost"]
+needs = []
+merges = []
+anchor_edit = false
