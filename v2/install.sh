@@ -6236,18 +6236,21 @@ else
   warn "  quickshell binary not found"
   HC_FAIL=1
 fi
-if systemctl is-enabled --quiet sddm 2>/dev/null; then
-  hc_info "  sddm: enabled"
+# Display manager is greetd since patch 179 (Omarchy 4.6 login screen):
+# SDDM was replaced, so the health check looks at greetd, not SDDM.
+# greetd has no last-user state file, so the old sddm last-user line is
+# gone with no equivalent.
+if systemctl is-enabled --quiet greetd 2>/dev/null; then
+  hc_info "  greetd: enabled"
 else
-  warn "  sddm: not enabled"
+  warn "  greetd: not enabled"
   HC_FAIL=1
 fi
-if [ -f /usr/share/sddm/themes/hexciri/Main.qml ]; then
-  hc_info "  sddm theme: /usr/share/sddm/themes/hexciri (Main.qml present)"
+if grep -qF 'command = "/usr/share/hexciri/default/splash/greeter' /etc/greetd/config.toml 2>/dev/null && [ -f /usr/share/hexciri/default/splash/ui/greeter.qml ]; then
+  hc_info "  greeter: /etc/greetd/config.toml runs the Hexciri greeter (greeter.qml present)"
 else
-  warn "  sddm theme: hexciri theme not installed, SDDM uses its default theme (cosmetic only, login still works)"
+  warn "  greeter: /etc/greetd/config.toml does not run the Hexciri greeter or greeter.qml is missing (cosmetic only, login still works)"
 fi
-if [ -f /var/lib/sddm/state.conf ] && grep -q '^User=' /var/lib/sddm/state.conf 2>/dev/null; then hc_info "  sddm last user: $(grep '^User=' /var/lib/sddm/state.conf | cut -d= -f2)"; else warn "  sddm last user: /var/lib/sddm/state.conf has no Last User, first SDDM login relies on the theme's first-user fallback (re-run the installer to seed it)"; fi
 command -v kitty >/dev/null 2>&1 && hc_info "  terminal: kitty present" || warn "  terminal: kitty NOT installed, terminal binds fall back to xdg-terminal-exec"
 if ! command -v foot >/dev/null 2>&1 && [ -f "$HOME/.local/share/applications/foot.desktop" ]; then warn "  foot entry: ~/.local/share/applications/foot.desktop exists but foot is not installed, Foot will show in the app grid (run: rm ~/.local/share/applications/foot.desktop)"; fi
 command -v tmux >/dev/null 2>&1 && hc_info "  tmux: present" || warn "  tmux: NOT installed, Learn > Tmux and Super+Alt+Return will fail"
@@ -6269,22 +6272,25 @@ if pacman -Q fprintd >/dev/null 2>&1 || command -v fprintd-enroll >/dev/null 2>&
 # (command -v fprintd is wrong: the daemon lives at /usr/lib/fprintd,
 # the user CLIs are fprintd-enroll/verify/list.)
 if command -v fprintd-list >/dev/null 2>&1 && /usr/bin/fprintd-list "$USER" 2>/dev/null | grep -qE '^[[:space:]]*-[[:space:]]*#[0-9]+:'; then
-  if grep -q 'pam_unix.so try_first_pass likeauth nullok' /etc/pam.d/sddm 2>/dev/null && grep -q pam_fprintd.so /etc/pam.d/sddm 2>/dev/null; then
-    hc_info "  fingerprint: SDDM login has pam_unix first, then pam_fprintd (password alone logs in)"
-  elif grep -q pam_fprintd.so /etc/pam.d/sddm 2>/dev/null; then
-    warn "  fingerprint: /etc/pam.d/sddm has pam_fprintd but no pam_unix-first line (old order: fingerprint demanded after password)"
+  if grep -q 'pam_unix.so try_first_pass likeauth nullok' /etc/pam.d/hexciri-login 2>/dev/null && grep -q pam_fprintd.so /etc/pam.d/hexciri-login 2>/dev/null; then
+    hc_info "  fingerprint: greetd login has pam_unix first, then pam_fprintd (password alone logs in)"
+  elif grep -q pam_fprintd.so /etc/pam.d/hexciri-login 2>/dev/null; then
+    warn "  fingerprint: /etc/pam.d/hexciri-login has pam_fprintd but no pam_unix-first line (old order: fingerprint demanded after password)"
   else
-    warn "  fingerprint: enrolled, but /etc/pam.d/sddm has no pam_fprintd, SDDM login stays password-only"
+    warn "  fingerprint: enrolled, but /etc/pam.d/hexciri-login has no pam_fprintd, greetd login stays password-only"
   fi
 fi
 if ! hexciri_has_fingerprint_reader 2>/dev/null; then
-  if grep -q pam_fprintd.so /etc/pam.d/sddm 2>/dev/null; then
-    warn "  fingerprint: /etc/pam.d/sddm still has pam_fprintd but no fingerprint reader was detected, SDDM password login may fail (re-run the installer to strip it)"
+  # patch 180 always writes pam_fprintd into hexciri-login, guarded by the
+  # fingerprint skip gate (no reader / no prints / lid shut -> skipped), so
+  # its presence alone is not a problem. Warn only when the gate is missing.
+  if grep -q pam_fprintd.so /etc/pam.d/hexciri-login 2>/dev/null && ! grep -q hexciri-greeter-fingerprint-skip /etc/pam.d/hexciri-login 2>/dev/null; then
+    warn "  fingerprint: /etc/pam.d/hexciri-login has pam_fprintd but no fingerprint skip gate and no reader was detected, greetd password login may fail (re-run the installer to strip it)"
   else
-    hc_info "  fingerprint: no reader detected, SDDM is password-only"
+    hc_info "  fingerprint: no reader detected, greetd login is password-only"
   fi
 fi
-if grep -q 'pam_gnome_keyring.so' /etc/pam.d/sddm 2>/dev/null && grep -q 'pam_gnome_keyring.so auto_start' /etc/pam.d/sddm 2>/dev/null; then hc_info "  keyring: SDDM PAM unlocks gnome-keyring at login (Brave launches with no password prompt)"; else warn "  keyring: /etc/pam.d/sddm has no pam_gnome_keyring.so, Brave asks for the keyring password on every launch (re-run the installer)"; fi
+if grep -q 'pam_gnome_keyring.so' /etc/pam.d/hexciri-login 2>/dev/null && grep -q 'pam_gnome_keyring.so auto_start' /etc/pam.d/hexciri-login 2>/dev/null; then hc_info "  keyring: greetd login PAM unlocks gnome-keyring at login (Brave launches with no password prompt)"; else warn "  keyring: /etc/pam.d/hexciri-login has no pam_gnome_keyring.so, Brave asks for the keyring password on every launch (re-run the installer)"; fi
 command -v gnome-keyring-daemon >/dev/null 2>&1 && hc_info "  keyring daemon: gnome-keyring-daemon present" || warn "  keyring daemon: gnome-keyring-daemon NOT installed, Brave has no Secret Service backend"
 if command -v mpv >/dev/null 2>&1; then hc_info "  video: mpv present"; else warn "  video: mpv NOT installed"; fi
 if command -v gpu-screen-recorder >/dev/null 2>&1; then hc_info "  screenrecord: gpu-screen-recorder present"; else warn "  screenrecord: gpu-screen-recorder NOT installed, menu Capture > Screenrecord will fail"; fi
