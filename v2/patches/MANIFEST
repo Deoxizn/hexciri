@@ -163,3 +163,4 @@
 176-default-browser-bangs.sh
 177-shell-restart-no-theme-cover.sh
 178-icons-sync-repair-on-update.sh
+179-greetd-login-screen.sh
