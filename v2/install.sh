@@ -1418,9 +1418,9 @@ else
 fi
 echo "This step ships no Hyprland config file yet. The forked Lua config is placed in step 4 below."
 
-# --- SDDM and uwsm session ---
+# --- Hexiri uwsm session (greetd is the login screen now, patch 179) ---
 
-step "Setting up SDDM and the Hexiri uwsm session"
+step "Setting up the Hexiri uwsm session"
 
 if [ ! -f /usr/share/wayland-sessions/hyprland.desktop ]; then
   warn "hyprland.desktop not found in /usr/share/wayland-sessions/. The Hexiri session below depends on it."
@@ -1442,14 +1442,15 @@ rm -f "$TMP_DESKTOP"
 echo "Installed /usr/share/wayland-sessions/hexciri.desktop"
 if [ "${IS_RERUN:-0}" != "1" ]; then cat /usr/share/wayland-sessions/hexciri.desktop; fi
 
-step "Enabling SDDM"
-sudo systemctl enable sddm
+# The display manager is enabled by the greetd switch step (provision,
+# patch 179): it carries SDDM's user/autologin over, enables greetd and
+# disables SDDM. Enabling SDDM here would fight it.
 
 # --- Verify EndeavourOS shipped services ---
 
 step "Verifying EndeavourOS services are enabled (these ship with EndeavourOS, do not reinstall)"
 echo "EndeavourOS already ships: pacman, yay, PipeWire, NetworkManager, bluez, power-profiles-daemon, upower, fonts, FirewallD, dracut, systemd-boot."
-for svc in NetworkManager bluetooth power-profiles-daemon firewalld sddm; do
+for svc in NetworkManager bluetooth power-profiles-daemon firewalld; do
   if systemctl is-enabled --quiet "$svc"; then
     echo "enabled: $svc"
   else
@@ -1459,8 +1460,8 @@ for svc in NetworkManager bluetooth power-profiles-daemon firewalld sddm; do
 done
 
 step "Quick service state check"
-if systemctl is-enabled --quiet NetworkManager bluetooth power-profiles-daemon firewalld sddm 2>/dev/null; then
-  info "Services enabled: NetworkManager, bluetooth, power-profiles-daemon, firewalld, sddm"
+if systemctl is-enabled --quiet NetworkManager bluetooth power-profiles-daemon firewalld 2>/dev/null; then
+  info "Services enabled: NetworkManager, bluetooth, power-profiles-daemon, firewalld"
 else
   warn "One or more services above did not report enabled. Check systemctl status for that service."
 fi
