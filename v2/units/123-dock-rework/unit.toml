@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 3 Wave 10: was 118-floating-window-rules.sh; 118 converted to a unit in Wave 10, so the nearest preceding LEGACY entry (116, the same anchor 118 itself uses) is the new anchor. 118 precedes 123 in units/MANIFEST, so 123 still runs after 118.
 # Anchor re-pointed in Phase 3 Wave 2: was 120-clear-bar.sh; 120
 # converted to a unit in Wave 2, so the nearest preceding LEGACY
 # entry (118, the same anchor 120 itself uses) is the new anchor.
@@ -5,7 +6,7 @@
 id = "123-dock-rework"
 kind = "fork"
 group = "shell"
-after = ["118-floating-window-rules.sh"]
+after = ["116-hyprland-defaults.sh"]
 provides = ["dock:hexciri-rework"]
 needs = []
 merges = []

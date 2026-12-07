@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 10: was 154-screensaver-dbus.sh; 154 converted to a unit in Wave 10, so the nearest preceding LEGACY entry (152, the same anchor 154 itself uses) is the new anchor. 154 precedes 155 in units/MANIFEST, so 155 still runs after 154.
 # Wave 1 unit (Phase 3): legacy patch 155-workspace-layouts.sh converted verbatim.
 # Own-vs-upstream: Upstream #20769 ported via anchor edits; the three layout bins are existing Hexciri bins edited in place, not new files (the legacy patch defines install_new_file but never calls it).
 id = "155-workspace-layouts"
 kind = "fork"
 group = "shell"
-after = ["154-screensaver-dbus.sh"]
+after = ["152-lid-open.sh"]
 provides = ["workspace:layout-cycle"]
 needs = []
 merges = []

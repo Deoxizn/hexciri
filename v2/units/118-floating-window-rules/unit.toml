@@ -1,0 +1,10 @@
+# Wave 10 unit (Phase 3): legacy patch 118-floating-window-rules.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy #20778/#20787/#20791/#20792/#20795/#20801/#21091 port: workspace-modes.lua place/cascade/titlebar-buttons + helpers.lua self_framed_apps are anchor edits on upstream-owned files; the window-tile bin is Hexciri-new (#20778's version, renamed) and stays inside the verbatim block (drift-die preserved), not files/; cli.json window.tiled keys are anchor edits. #20792 already shipped by 117, nothing to do here. #20787's gsettings default + migration still need the inline install.sh follow-up (double header until it lands). No files/ payload.
+id = "118-floating-window-rules"
+kind = "fork"
+group = "shell"
+after = ["116-hyprland-defaults.sh"]
+provides = ["shell:floating-window-rules"]
+needs = []
+merges = []
+anchor_edit = true

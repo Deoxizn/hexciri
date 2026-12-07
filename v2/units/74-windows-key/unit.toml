@@ -1,0 +1,10 @@
+# Wave 10 unit (Phase 3): legacy patch 74-windows-key.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy bin/omarchy-windows-key at the pin, renamed by the fork's copy loop (guarded: section 0 checks is_allowed_bin lists the bare name windows-key, section 1 checks the renamed bin carries the renames); the wider sweep (MSDM + OA3 + SMBIOS + all ACPI tables) is a port of the v1 shell's windows_key, folded from patch 75; the Setup > Windows product key row (U+F0372 icon) is Hexciri-new, folded from patches 76/78. No files/ payload: the bin ships via the copy loop, the unit only guards + splices + adds the menu row.
+id = "74-windows-key"
+kind = "fork"
+group = "other"
+after = ["73-screensaver.sh"]
+provides = ["other:windows-key"]
+needs = []
+merges = []
+anchor_edit = true

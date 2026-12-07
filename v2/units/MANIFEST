@@ -24,10 +24,13 @@
 63-thp-journal-cap
 64-disable-nmi-watchdog
 65-balanced-on-battery
+74-windows-key
 81-hwp-dynamic-boost
 82-hardware-menu-labels
 83-qml-defer-unplaced
 84-theme-bg-generate
+85-lock-layout-label
+88-agents-panel-stall-fix
 91-zram-swappiness
 92-battery-20-warning
 93-battery-persistent-warnings
@@ -37,6 +40,7 @@
 103-icons-sync-strata-hp
 109-theme-set-hexciri-path-default
 117-gaming-window-rules
+118-floating-window-rules
 120-clear-bar
 123-dock-rework
 124-titlebars
@@ -49,8 +53,10 @@
 149-xbox-controllers
 151-battery-history
 153-logind-clamshell
+154-screensaver-dbus
 155-workspace-layouts
 157-menu-search-ink
+164-titlebar-logos
 165-new-icons
 167-browser-prewarm
 170-disable-sudo-lecture

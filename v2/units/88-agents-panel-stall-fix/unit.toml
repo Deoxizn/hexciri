@@ -1,0 +1,10 @@
+# Wave 10 unit (Phase 3): legacy patch 88-agents-panel-stall-fix.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy PR #20401 port: anchor edits on upstream-owned shell/plugins/agents/{Agent,Main,Panel}.qml (updatedAt strip, finishUpdate with deferred retry + sync, deferred open refresh + lazy AddView + focus helpers). Fork expressions preserved (AddView visibility, blocked: retargeted at addViewLoader.item). No new files.
+id = "88-agents-panel-stall-fix"
+kind = "fork"
+group = "shell"
+after = ["87-wifi-scanner-defer.sh"]
+provides = ["shell:agents-panel-stall-fix"]
+needs = []
+merges = []
+anchor_edit = true

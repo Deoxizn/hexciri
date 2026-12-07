@@ -48,12 +48,9 @@
 # numeric order deliberately: apply.sh reads MANIFEST top to bottom.
 110-screensaver-prebuilt.sh
 73-screensaver.sh
-74-windows-key.sh
 77-screensaver-per-monitor.sh
-85-lock-layout-label.sh
 86-browser-memory-saver.sh
 87-wifi-scanner-defer.sh
-88-agents-panel-stall-fix.sh
 89-luks-drive-unlock-card.sh
 90-lpmd-arrow-wildcat.sh
 96-clock-resync.sh
@@ -65,7 +62,6 @@
 111-restart-quiet.sh
 115-libreoffice-qt6-revert.sh
 116-hyprland-defaults.sh
-118-floating-window-rules.sh
 126-git-sync-restore.sh
 131-superwhisper-remove-path.sh
 132-display-mode-dedicated.sh
@@ -73,13 +69,11 @@
 135-all-configs-confirm.sh
 144-hybrid-gpu-lib32.sh
 152-lid-open.sh
-154-screensaver-dbus.sh
 156-super-p-removal.sh
 158-passwordless-indicators.sh
 159-lock-shake.sh
 161-deleted-worktree-shell.sh
 162-polkit-cancel-pill.sh
-164-titlebar-logos.sh
 168-1password-browser-restart.sh
 169-running-checks.sh
 171-hostname-browser-locks.sh

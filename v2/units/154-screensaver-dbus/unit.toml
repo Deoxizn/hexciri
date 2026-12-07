@@ -1,0 +1,10 @@
+# Wave 10 unit (Phase 3): legacy patch 154-screensaver-dbus.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy #20606 port: screensaver.py is Hexciri-new (verbatim upstream helper, renamed HEXCIRI_PATH) and ships as files/shell/plugins/services/idle/screensaver.py (165 precedent) with a run.sh chmod +x before validation (93/149 precedent: push-files lands files/ as 644, legacy install_new_file installed it 755); the idle Service.qml edits are anchor edits on an upstream-owned file. Tests skipped, same as legacy (no test/ in FORK_OUT).
+id = "154-screensaver-dbus"
+kind = "fork"
+group = "shell"
+after = ["152-lid-open.sh"]
+provides = ["shell:screensaver-dbus"]
+needs = []
+merges = []
+anchor_edit = true

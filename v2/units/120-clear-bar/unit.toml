@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 10: was 118-floating-window-rules.sh; 118 converted to a unit in Wave 10, so the nearest preceding LEGACY entry (116, the same anchor 118 itself uses) is the new anchor. 118 precedes 120 in units/MANIFEST, so 120 still runs after 118.
 # Wave 2 unit (Phase 3): legacy patch 120-clear-bar.sh converted verbatim.
 # Own-vs-upstream: Upstream ports (#20536/#20591/#20624/#20654/#20671/#20904/#21089) via anchor edits on upstream-owned files; shell/Ui/EdgeMist.qml is Hexciri-new (upstream #21089 component, new file in the fork) shipped whole under files/.
 id = "120-clear-bar"
 kind = "fork"
 group = "shell"
-after = ["118-floating-window-rules.sh"]
+after = ["116-hyprland-defaults.sh"]
 provides = ["bar:clear-cluster"]
 needs = []
 merges = []

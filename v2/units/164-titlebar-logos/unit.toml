@@ -1,0 +1,10 @@
+# Wave 10 unit (Phase 3): legacy patch 164-titlebar-logos.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy #20764/#21079 port: the 44 -logo templates (21 agent pairs + terminal-logo pair, arcade + papercraft) are Hexciri-renamed upstream art and ship as files/icons/ (165 precedent); the foot.desktop X-Hexciri-Titlebar-Icon line is an anchor edit on the fork-shipped entry. The agent .desktop X-Titlebar-Icon hunks are skipped, same as legacy (no fork target: default/applications/ is not in the FORK_OUT subset).
+id = "164-titlebar-logos"
+kind = "fork"
+group = "icons"
+after = ["162-polkit-cancel-pill.sh"]
+provides = ["icons:titlebar-logos"]
+needs = []
+merges = []
+anchor_edit = true

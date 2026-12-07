@@ -1,0 +1,10 @@
+# Wave 10 unit (Phase 3): legacy patch 85-lock-layout-label.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy PR #20347 port: the lock KeyboardLayoutModel.js is Hexciri-new (mirrors the bar's model; a cloned lock copies only its own directory) and stays inside the verbatim block (drift-die preserved), not files/; LockView.qml label + Service.qml wiring are anchor edits on upstream-owned files. No files/ payload.
+id = "85-lock-layout-label"
+kind = "fork"
+group = "shell"
+after = ["77-screensaver-per-monitor.sh"]
+provides = ["shell:lock-layout-label"]
+needs = []
+merges = []
+anchor_edit = true

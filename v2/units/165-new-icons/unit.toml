@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 10: was 164-titlebar-logos.sh; 164 converted to a unit in Wave 10, so the nearest preceding LEGACY entry (162, the same anchor 164 itself uses) is the new anchor. 164 precedes 165 in units/MANIFEST, so 165 still runs after 164.
 # Wave 7 unit (Phase 3): legacy patch 165-new-icons.sh converted verbatim.
 # Own-vs-upstream: Whole-file ship of 128 Hexciri-renamed upstream icon templates (arcade + papercraft sets, upstream #21094/#21092) plus the 2 thinkingmachines agent-panel assets under files/; no anchor edits, no edits/ dir; run.sh only validates + reports (153 precedent). The models-launchers bin and the theme-set-icons MODEL_FALLBACKS hunk are skipped, same as legacy (no fork target). No -x checks, no chmod fix needed.
 id = "165-new-icons"
 kind = "fork"
 group = "icons"
-after = ["164-titlebar-logos.sh"]
+after = ["162-polkit-cancel-pill.sh"]
 provides = ["icons:new-icons"]
 needs = []
 merges = []
