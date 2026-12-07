@@ -165,3 +165,4 @@
 178-icons-sync-repair-on-update.sh
 179-greetd-login-screen.sh
 180-greetd-fingerprint-login.sh
+181-boot-splash-dracut.sh
