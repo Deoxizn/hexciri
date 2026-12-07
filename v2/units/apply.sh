@@ -15,9 +15,11 @@
 #   1. Compute the unit sha (unit-meta.py: every file in the unit dir).
 #   2. If the sha matches unit-state v2, skip it entirely (do not run
 #      run.sh at all). Count as state-skipped.
-#   3. Else run it: mirror files/ into $FORK_OUT, validate steps/
-#      (steps run in the provision phase, not here), run run.sh if
-#      present (fork work). A changed unit with anchor_edit = true
+#   3. Else run it: mirror files/ into $FORK_OUT (modes normalized
+#      to 755/644 by executability, never copied from the checkout —
+#      git tracks only the exec bit, so source bits are umask noise),
+#      validate steps/ (steps run in the provision phase, not here),
+#      run run.sh if present (fork work). A changed unit with anchor_edit = true
 #      forces a full replay (design §2.7 residual exception: an anchor
 #      edit cannot safely re-run onto a tree holding the old version).
 #   4. After all units succeed, write the unit state (it describes the
@@ -127,7 +129,13 @@ _run_unit() {
   if [ -d "$_dir/files" ]; then
     ( cd "$_dir/files" && find . -type f -print0 | sort -z | while IFS= read -r -d '' _f; do
         _rel="${_f#./}"
-        _mode="$(stat -c %a "$_dir/files/$_rel")"
+        # Mode is derived from executability only (755 / 644), never
+        # copied from the source file: git tracks just the exec bit, so
+        # the source's exact bits are checkout-umask noise (a clone at
+        # umask 0007 yields 660), and the placed mode must be
+        # deterministic. Legacy patches pin the same 644/755, so this
+        # matches legacy exactly.
+        if [ -x "$_dir/files/$_rel" ]; then _mode=755; else _mode=644; fi
         install_file "$_dir/files/$_rel" "$FORK_OUT/$_rel" "$_mode" >>"$_patch_log" 2>&1 || exit 1
       done ) || die "unit $_id: files/ mirror failed"
   fi
