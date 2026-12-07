@@ -1,1 +1,0 @@
-"$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-zed.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-heroic.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook.toml"
