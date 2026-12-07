@@ -1,7 +1,7 @@
 id = "170-disable-sudo-lecture"
 kind = "fork"
 group = "security"
-after = []
+after = ["169-running-checks.sh"]
 provides = ["sudoers:hexciri-sudo-no-lecture"]
 needs = []
 merges = []

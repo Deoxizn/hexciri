@@ -1,0 +1,8 @@
+id = "146-high-memory-cap"
+kind = "fork"
+group = "power"
+after = ["144-hybrid-gpu-lib32.sh"]
+provides = ["high-memory-cap"]
+needs = []
+merges = []
+anchor_edit = true

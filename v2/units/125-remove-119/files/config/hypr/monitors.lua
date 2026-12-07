@@ -1,0 +1,7 @@
+-- Monitor settings live in Hexciri Settings (Super+Ctrl+S).
+-- This file is intentionally empty: Hexciri Settings is the only writer
+-- for monitor mode, position, scale and rotation. It writes them to
+-- ~/.config/hypr/hexciri-settings.lua, which loads after this file and
+-- applies at boot. An older copy of this file had monitor rules here
+-- that fought Settings (a drag could re-save a fallback 60Hz rate);
+-- it is backed up alongside this file (.hexciri.bak).

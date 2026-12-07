@@ -12,8 +12,8 @@
 #      binds can be tested: Brave Origin, zathura, imv, zed, Obsidian, mpv)
 #   2. Download omacom/omarchy at the pinned commit as a tarball (no git, no auth),
 #      verify SHA from the tarball top dir, then fork and rename the shell
-#      (fork patches live in v2/patches/, one file per patch, applied
-#      in order by v2/patches/apply.sh).
+#      (fork patches live in v2/patches-legacy/, one file per patch,
+#      applied in order by the combined runner v2/units/apply.sh).
 #      On a re-run the fork is CACHED (2026-11-24, Devi: every update re-forked
 #      Omarchy from scratch): if the fork fingerprint (fork code + pinned
 #      commit + repo files copied into the fork) is unchanged, the download
@@ -273,19 +273,34 @@ _hc_term() {
 # compact mode, stdout otherwise) and appends the same lines to the log.
 hc_summary() {
   local _ptotal _papplied _pskipped _themes _reboot _title _line
+  # Patch 112: the bar total counts every step in this file, but a re-run
+  # skips the fresh-install-only steps and the reboot step, so it only
+  # runs ~51 of 66 and the bar stops at 77%. The work is done; show the
+  # bar complete before the summary prints. No-op when already at 100%
+  # (fresh install) and in verbose/non-TTY mode (_hc_show returns early).
+  if [ "${_HC_STEP_TOTAL:-0}" -gt 0 ] && [ "${_HC_STEP_N:-0}" -lt "$_HC_STEP_TOTAL" ]; then
+    _HC_STEP_N="$_HC_STEP_TOTAL"
+    _hc_show "Done"
+  fi
   _ptotal=0; _papplied=0; _pskipped=0
   if [ -f "${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}" ]; then
     read -r _ptotal _papplied _pskipped < "${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}" 2>/dev/null || true
   fi
-  if [ "$_ptotal" -eq 0 ] && [ -f "$INSTALLER_DIR/patches/MANIFEST" ]; then
-    _ptotal="$(grep -cve '^[[:space:]]*#' -e '^[[:space:]]*$' "$INSTALLER_DIR/patches/MANIFEST" 2>/dev/null || true)"
+  if [ "$_ptotal" -eq 0 ]; then
+    _ptotal=0
+    for _mf in "$INSTALLER_DIR/units/MANIFEST" "$INSTALLER_DIR/patches-legacy/MANIFEST"; do
+      [ -f "$_mf" ] && _ptotal=$((_ptotal + $(grep -cve '^[[:space:]]*#' -e '^[[:space:]]*$' "$_mf" 2>/dev/null || true)))
+    done
+    unset _mf
     _ptotal="${_ptotal:-0}"
   fi
   _themes="$(find "$HEXCIRI_PATH/themes" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')"
   _themes="${_themes:-0}"
   if [ "${IS_RERUN:-0}" = "1" ]; then
     _title="Hexciri update complete."
-    _reboot="no (the update handles the reboot offer)"
+    # Patch 113: the parenthetical is noise on the summary line;
+    # the update's reboot offer is a separate step, not this value.
+    _reboot="no"
   else
     _title="Hexciri install complete."
     _reboot="yes"
@@ -324,7 +339,7 @@ step() {
 # with HEXCIRI_INSTALL_VERBOSE=1 / HEXCIRI_UPDATE_VERBOSE=1.
 FORK_LOG="${HEXCIRI_INSTALL_FORK_LOG:-/tmp/hexciri-install-fork-${HEXCIRI_RUN_TS}.log}"
 [ -z "${HEXCIRI_INSTALL_FORK_LOG:-}" ] && _hexciri_log_link /tmp/hexciri-install-fork.log "$FORK_LOG"
-FORK_CACHE_DIR="$HOME/.cache/hexciri/fork-cache"
+FORK_CACHE_DIR="$HOME/.cache/hexciri/fork-cache-v2"
 SKIP_FORK=0
 FORK_FP=""
 
@@ -336,34 +351,45 @@ FORK_FP=""
 #   upstream_fingerprint(): fork+rename+rewrite core only (fork marker
 #     -> patches marker) + pinned commit. Changes only when the
 #     upstream fork itself changes.
-#   patch_fingerprint(): v2/patches/* content (sorted) + repo files
-#     copied into the fork (hexciri-update-hexciri, hexciri-theme-ansi)
-#     + the Hexciri Settings plugin step below. Changes when a patched
-#     bin/script or the Settings step changes. A patch change moves
-#     ONLY this fingerprint now, never upstream/system, so the updater
-#     re-applies the fork instead of re-running the whole installer.
-#     (2026-11-24 patches refactor: the fork patches moved out of this
-#     file into v2/patches/, one file per patch, applied in order by
-#     v2/patches/apply.sh. The Settings range is the one remaining
-#     install.sh range here, kept deliberately: that step installs into
-#     the placed tree and is covered by --re-apply like the patches.)
-#   installer_tree_sha(): install.sh + v2/patches/* (content, sorted).
+#   patch_fingerprint(): v2/units/* + v2/patches-legacy/* (MANIFEST
+#     listed) + v2/repacks/*/* + v2/lib/* + repo files copied into
+#     the fork (theme hooks, theme tooling, custom Lua), all as
+#     "<sha>  <relative-path>" lines, sorted. Changes when a unit,
+#     a legacy patch, a repack, or a repo file changes. A patch
+#     change moves ONLY this fingerprint now, never upstream/system,
+#     so the updater re-applies the fork instead of re-running the
+#     whole installer. (Phase 2 cutover, 2026-12-07: the old Settings
+#     sed range is gone; provision's widened range covers that step.)
+#   installer_tree_sha(): install.sh + v2/units/* +
+#     v2/patches-legacy/* + v2/repacks/*/* + v2/lib/* +
+#     v2/hexciri-update-hexciri + v2/hexciri-tools.toml, same
+#     sorted-relative-path scheme, output "hexciri-tree-v2:<sha>".
 #     What hexciri-update-hexciri compares against
-#     /usr/share/hexciri/.installer-sha. It used to be install.sh alone,
-#     so a patch-only change would have looked unchanged and the update
-#     would have skipped it.
+#     /usr/share/hexciri/.installer-sha. The v2 prefix means an old
+#     bare-hex marker can never compare equal: one full re-run on
+#     every machine after cutover, then quiet again.
 #   fork_fingerprint(): combined, kept for legacy checks.
-#   provision_fingerprint() (2026-11-24, minimal re-apply): the
-#     system-config steps after placement (browser sudoers, lock PAM,
-#     SDDM fingerprint/keyring, locale, boot timeout, theme, GTK,
-#     EOS icon, speedtest, SDDM theme, Strata, Spotify wrapper,
-#     trim). Changes when one of those steps changes.
+#   provision_fingerprint() (2026-11-24, minimal re-apply; widened
+#     2026-12-07): the whole placement + provision region (Place
+#     the forked tree through the health check) + v2/units/*. The
+#     old two ranges missed the folded install.sh blocks (129, 130,
+#     94, 143, 146, 147, 145, 121/122/138, 134-enable), so a fold
+#     would have light-synced past them. Changes when one of those
+#     steps changes.
 #   system_fingerprint() (2026-11-24, minimal re-apply): system
 #     provisioning before the fork (preflight, packages, apps, GPU,
-#     SDDM, services) + mise/THPM. Changes when a package list or
+#     SDDM, services) + mise/THPM + v2/hexciri-base.packages +
+#     v2/hexciri-tools.toml. Changes when a package list or
 #     provisioning step changes; that used to change NEITHER fork
 #     fingerprint, so it light-synced and never applied at all.
 #     Now it forces a full installer re-run instead.
+# All five fingerprint values are computed ONCE, from the SYNCED
+# (pre-patch) tree, at the fork-cache check, and exported so the
+# patch-105 re-exec inherits them: the re-exec'd process reads the
+# PATCHED install.sh, so recomputing there would make the installed
+# markers differ from the wrapper's computation and updates would
+# never go quiet. Light-sync and --print-fingerprints compute from
+# the synced tree too (no patch phase runs there), same values.
 # A change to output wording / health only changes NONE of the four:
 # the self-update light-syncs instead of re-running the installer.
 upstream_fingerprint() {
@@ -371,6 +397,44 @@ upstream_fingerprint() {
     sed -n '/^# --- Fork and rename, inline/,/^# --- Apply fork patches (v2\/patches\/) ---/p' "$INSTALLER_DIR/install.sh"
     printf 'pinned=%s\n' "$PINNED_SHA"
   } | sha256sum | cut -d' ' -f1
+}
+# Phase 2 file-hash helpers (design §6): fingerprint inputs are
+# FILES, not sed ranges over install.sh text, so a committed fold
+# moves a fingerprint and a runtime tail-patch insert cannot. Every
+# emitted line is "<sha256>  <path-relative-to-the-repo-root>", and
+# the caller sorts the lines before hashing, so the result is
+# identical from any checkout location.
+_hash_rel_file() {
+  local _rel="$1" _abs="$HEXCIRI_REPO_ROOT/$1"
+  if [ -f "$_abs" ]; then
+    printf '%s  %s\n' "$(sha256sum "$_abs" | cut -d' ' -f1)" "$_rel"
+  else
+    printf 'missing %s\n' "$_rel"
+  fi
+}
+_hash_tree_rel() {
+  # _hash_tree_rel <dir-relative-to-repo-root>: every file under it.
+  local _dir="$1" _f
+  if [ -d "$HEXCIRI_REPO_ROOT/$_dir" ]; then
+    ( cd "$HEXCIRI_REPO_ROOT/$_dir" && find . -type f | LC_ALL=C sort | while IFS= read -r _f; do
+      printf '%s  %s\n' "$(sha256sum "$_f" | cut -d' ' -f1)" "$_dir/${_f#./}"
+    done )
+  else
+    printf 'missing dir %s\n' "$_dir"
+  fi
+}
+_hash_legacy_list() {
+  # patches-legacy: MANIFEST + apply.sh + the MANIFEST-listed files
+  # only, so a dead reference file in the dir cannot move the hash.
+  local _m="$HEXCIRI_REPO_ROOT/v2/patches-legacy/MANIFEST" _e
+  _hash_rel_file v2/patches-legacy/MANIFEST
+  _hash_rel_file v2/patches-legacy/apply.sh
+  if [ -f "$_m" ]; then
+    while IFS= read -r _e; do
+      case "$_e" in ''|'#'*) continue ;; esac
+      _hash_rel_file "v2/patches-legacy/$_e"
+    done < "$_m"
+  fi
 }
 installer_tree_sha() {
   {
@@ -388,72 +452,71 @@ installer_tree_sha() {
     # fork-cache-hit runs never reach the snapshot, and no patch ran
     # there so live == synced).
     if [ -n "${_INSTALL_SH_SHA_BEFORE_PATCHES:-}" ]; then
-      printf '%s  %s\n' "$_INSTALL_SH_SHA_BEFORE_PATCHES" "$INSTALLER_DIR/install.sh"
+      printf '%s  %s\n' "$_INSTALL_SH_SHA_BEFORE_PATCHES" "v2/install.sh"
     else
-      sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null || printf 'missing %s\n' "$INSTALLER_DIR/install.sh"
+      _hash_rel_file v2/install.sh
     fi
-    if [ -d "$INSTALLER_DIR/patches" ]; then
-      for _ts in "$INSTALLER_DIR"/patches/*; do
-        # Patch 137: apply.sh is rewritten by patch 127 during the
-        # patch phase, so hash the pre-patch snapshot when set (like
-        # install.sh above), or the marker can never equal the
-        # wrapper's NEW_SHA (which hashed the synced apply.sh).
-        if [ -f "$_ts" ]; then
-          if [ "$_ts" = "$INSTALLER_DIR/patches/apply.sh" ] && [ -n "${_APPLY_SH_SHA_BEFORE_PATCHES:-}" ]; then
-            printf '%s  %s\n' "$_APPLY_SH_SHA_BEFORE_PATCHES" "$_ts"
-          else
-            sha256sum "$_ts"
-          fi
-        fi
-      done
-    else
-      printf 'missing patches dir %s\n' "$INSTALLER_DIR/patches"
-    fi
-    # Repacks (patch 101): see patch_fingerprint() above.
-    if [ -d "$INSTALLER_DIR/repacks" ]; then
-      for _ts in "$INSTALLER_DIR"/repacks/*/*; do
-        [ -f "$_ts" ] && sha256sum "$_ts"
-      done
-    else
-      printf 'missing repacks dir %s\n' "$INSTALLER_DIR/repacks"
-    fi
-  } | sha256sum | cut -d' ' -f1
+    _hash_tree_rel v2/units
+    _hash_legacy_list
+    # Repacks (patch 101): the glob below is 101's marker, verbatim:
+    # its runtime edit to the wrapper skips when this exact line is
+    # present, so keep the glob text byte-identical.
+    for _ts in "$HEXCIRI_REPO_ROOT"/v2/repacks/*/*; do
+      [ -f "$_ts" ] && printf '%s  %s\n' "$(sha256sum "$_ts" | cut -d' ' -f1)" "v2/repacks/${_ts##*/v2/repacks/}"
+    done
+    _hash_tree_rel v2/lib
+    _hash_rel_file v2/hexciri-update-hexciri
+    _hash_rel_file v2/hexciri-tools.toml
+  } | LC_ALL=C sort | sha256sum | cut -d' ' -f1 | { read -r _s; printf 'hexciri-tree-v2:%s\n' "$_s"; }
 }
 patch_fingerprint() {
   {
-    if [ -d "$INSTALLER_DIR/patches" ]; then
-      for _pf in "$INSTALLER_DIR"/patches/*; do
-        [ -f "$_pf" ] && sha256sum "$_pf"
-      done
-    else
-      printf 'missing patches dir %s\n' "$INSTALLER_DIR/patches"
-    fi
-    sed -n '/^# --- Hexciri Settings, Hexciri shell plugin/,/^step "Installing Hexciri theme hooks/p' "$INSTALLER_DIR/install.sh"
-    for _ff in "$HEXCIRI_REPO_ROOT/v2/hexciri-update-hexciri" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-ansi" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-env.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-gtk.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-adapta.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-thpm.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-thpm-sync.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-color" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-dorion.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-zed.sh" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook.toml" "$HEXCIRI_REPO_ROOT/v2/hexciri-custom-binds.lua" "$HEXCIRI_REPO_ROOT/v2/hexciri-custom-apps.lua" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-link" "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-sync" "$HEXCIRI_REPO_ROOT/v2/hexciri-web-search" "$HEXCIRI_REPO_ROOT/v2/hexciri-settings-tabs" "$HEXCIRI_REPO_ROOT/v2/hexciri-launch-settings" "$HEXCIRI_REPO_ROOT/v2/hexciri-font-maple-cn-present" "$HEXCIRI_REPO_ROOT/bin/hexciri-mime-defaults"; do
-      if [ -f "$_ff" ]; then sha256sum "$_ff"; else printf 'missing %s\n' "$_ff"; fi
-    done
+    _hash_tree_rel v2/units
+    _hash_legacy_list
     # Repacks (patch 101): PKGBUILDs vendored at v2/repacks/<pkg>/
     # are copied into the fork by their patches, so a repack-only
     # change must move this fingerprint too, or the updater would
     # reuse the cached fork and never land it.
     for _rf in "$HEXCIRI_REPO_ROOT"/v2/repacks/*/*; do
-      [ -f "$_rf" ] && sha256sum "$_rf"
+      [ -f "$_rf" ] && printf '%s  %s\n' "$(sha256sum "$_rf" | cut -d' ' -f1)" "v2/repacks/${_rf##*/v2/repacks/}"
     done
-  } | sha256sum | cut -d' ' -f1
+    # Repo files the fork/provision steps read (the old _ff list, now
+    # as relative paths): theme hooks, theme tooling, custom Lua.
+    # 179 compat: the literal "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-hook-splash.sh"
+    # below is patch 179's fingerprint-edit marker; it must stay in
+    # this function so 179's edit skips instead of dying.
+    for _ff in v2/hexciri-update-hexciri v2/hexciri-theme-ansi v2/hexciri-theme-env.sh v2/hexciri-theme-hook-gtk.sh v2/hexciri-theme-hook-adapta.sh v2/hexciri-theme-hook-thpm.sh v2/hexciri-theme-hook-thpm-sync.sh v2/hexciri-theme-color v2/hexciri-theme-hook-dorion.sh v2/hexciri-theme-hook-zed.sh v2/hexciri-theme-hook-splash.sh v2/hexciri-theme-hook.toml v2/hexciri-custom-binds.lua v2/hexciri-custom-apps.lua v2/hexciri-theme-link v2/hexciri-theme-sync v2/hexciri-web-search v2/hexciri-settings-tabs v2/hexciri-launch-settings v2/hexciri-font-maple-cn-present v2/hexciri-hyprland-monitor-recover bin/hexciri-mime-defaults; do
+      _hash_rel_file "$_ff"
+    done
+  } | LC_ALL=C sort | sha256sum | cut -d' ' -f1
 }
 fork_fingerprint() {
   printf '%s %s\n' "$(upstream_fingerprint)" "$(patch_fingerprint)" | sha256sum | cut -d' ' -f1
 }
 provision_fingerprint() {
   {
-    sed -n '/^# --- Browser policy for theme-set-browser + lock PAM ---/,/^# --- Hexciri theme hooks (2026-11-24, Devi: modified better Omarchy theme hook) ---/p' "$INSTALLER_DIR/install.sh"
-    sed -n '/^# --- Spotify fallback wrapper (post-placement) ---/,/^# --- Health check, like v1 ---/p' "$INSTALLER_DIR/install.sh"
+    # Phase 2: one range over the whole placement + provision region
+    # (Place the forked tree through the health check), so every
+    # folded install.sh block (129, 130, 94, 143, 146, 147, 145,
+    # 121/122/138, 134-enable) moves this fingerprint. The old two
+    # ranges did NOT cover those blocks, so a fold would have
+    # light-synced past them. Computed from the SYNCED tree
+    # (pre-patch, see the fork-cache check), so a runtime tail-patch
+    # insert inside the range cannot make the installed marker
+    # differ from the wrapper's computation.
+    sed -n '/^# --- Place the forked tree to its install targets ---/,/^# --- Health check, like v1 ---/p' "$INSTALLER_DIR/install.sh"
+    # Units (incl. any future v2/units/*/steps/): a unit change
+    # moves provision as well as patch, so the updater re-applies
+    # the fork instead of light-syncing past it.
+    _hash_tree_rel v2/units
   } | sha256sum | cut -d' ' -f1
 }
 system_fingerprint() {
   {
     sed -n '/^# --- Preflight ---/,/^# --- Fork cache check/p' "$INSTALLER_DIR/install.sh"
     sed -n '/^# --- mise + Hexciri tools config/,/^# --- Place the forked tree to its install targets ---/p' "$INSTALLER_DIR/install.sh" | grep -vF 'binds_chain_ok "$FORK_OUT"'
+    _hash_rel_file v2/hexciri-base.packages
+    _hash_rel_file v2/hexciri-tools.toml
   } | sha256sum | cut -d' ' -f1
 }
 # --print-fingerprints: no side effects, used by hexciri-update-hexciri
@@ -734,7 +797,7 @@ current_theme_name() {
 # no fork, no theme re-apply, no settings touched at all.
 if [ "${LIGHT_SYNC:-0}" = "1" ]; then
   _ls_sha="$(installer_tree_sha)"
-  for _ls_f in hexciri-update-hexciri hexciri-theme-ansi hexciri-theme-color hexciri-theme-link hexciri-web-search hexciri-settings-tabs hexciri-launch-settings hexciri-font-maple-cn-present; do
+  for _ls_f in hexciri-update-hexciri hexciri-theme-ansi hexciri-theme-color hexciri-theme-link hexciri-web-search hexciri-settings-tabs hexciri-launch-settings hexciri-font-maple-cn-present hexciri-hyprland-monitor-recover; do
     if [ -f "$HEXCIRI_REPO_ROOT/v2/$_ls_f" ] && [ -d /usr/share/hexciri/bin ]; then
       if ! cmp -s "$HEXCIRI_REPO_ROOT/v2/$_ls_f" "/usr/share/hexciri/bin/$_ls_f" 2>/dev/null; then
         sudo install -Dm755 "$HEXCIRI_REPO_ROOT/v2/$_ls_f" "/usr/share/hexciri/bin/$_ls_f" && info "Light sync: updated /usr/share/hexciri/bin/$_ls_f"
@@ -1473,9 +1536,18 @@ fi # end system-provisioning guard (minimal re-apply: skipped in both re-apply m
 if [ "${REAPPLY_PROV:-0}" != "1" ]; then
 # --- Fork cache check (2026-11-24, split 2026-11-24: upstream vs patches) ---
 # BEGIN FORK CACHE CHECK
-UP_FP="$(upstream_fingerprint)"
-PATCH_FP="$(patch_fingerprint)"
-FORK_FP="$(fork_fingerprint)"
+# Phase 2: all five fingerprints are computed ONCE, from the
+# SYNCED (pre-patch) tree, and exported so the patch-105
+# re-exec inherits them (see the header comment above the
+# fingerprint functions). The env preference is what makes
+# the re-exec'd process reuse the first process's values
+# instead of recomputing from the PATCHED install.sh.
+UP_FP="${UP_FP:-$(upstream_fingerprint)}"
+PATCH_FP="${PATCH_FP:-$(patch_fingerprint)}"
+FORK_FP="${FORK_FP:-$(fork_fingerprint)}"
+PROV_FP="${PROV_FP:-$(provision_fingerprint)}"
+SYS_FP="${SYS_FP:-$(system_fingerprint)}"
+export UP_FP PATCH_FP FORK_FP PROV_FP SYS_FP
 SKIP_FORK=0
 SKIP_UPSTREAM=0
 SKIP_PATCHES=0
@@ -1661,7 +1733,7 @@ is_allowed_bin() {
       provision-user | provision-first-run | provision-hardware | provision-owner | reinstall-configs | reinstall | reinstall-pkgs | version | version-branch | version-channel | version-pkgs | update | update-* | mise-install | mise-default-tools | launch-* | \
       cmd-* | default-terminal | action | i18n | notification-wait | software-rendering | toggle-enabled | hyprland-toggle-enabled | hyprland-software-rendering | hw-software-rendering | powerprofiles-init | powerprofiles-set | powerprofiles-floor | powerprofiles-list | hyprland-monitor-watch | hyprland-monitor-clamshell | hyprland-monitor-modeless | hyprland-monitor-external-active | hyprland-monitor-identity | hyprland-monitor-internal | hyprland-monitor-internal-mirror | hyprland-monitor-laptop | hyprland-workspace-layout-current | hyprland-workspace-layout-toggle | hyprland-workspace-layout-default | hw-laptop | hw-clamshell | hw-external-monitors | system-lid-inhibit | restart-hyprctl | \
       capture-* | system-* | system | hyprland-* | notification-* | toggle-* | icons-* | hw-* | region | region-* | hibernation-* | sleep-* | audio-* | battery-* | bluetooth-* | brightness-* | clipboard-* | branding-* | default-* | theme-* | agent | agent-* | pkg-present | pkg-add | pkg-missing | pkg-install | pkg-aur-install | pkg-aur-accessible | pkg-remove | pkg-drop | sudo-keepalive | cmd-present | reminder | transcode | transcode-* | tray-* | weather-* | tui-* | webapp-* | osd | \
-      dock | dns | state | show-* | setup-* | device-* | drive-* | apply-lock | sudo-passwordless | security-functions | display-* | monitor-* | network-* | font-* | disk-speedtest | windows-key | file-select | input-method | git-url-check | kernel | language | locale-session | locale-generate | refresh-shell | refresh-tmux | refresh-hyprsunset | refresh-applications | refresh-config | install-font | install-app | install-and-launch | install-editor-zed | install-gaming-steam | install-gaming-heroic | install-gaming-lutris | install-gaming-retroarch | install-gaming-battlenet | install-gaming-geforce-now | install-gaming-gpu-lib32 | remove-browser | remove-security-fingerprint | remove-gaming-steam | remove-gaming-retroarch | remove-gaming-minecraft | remove-gaming-geforce-now | install-browser | install-terminal | install-editor-vscode | install-editor-helix | install-dev-env | remove-dev-env | install-service-1password | install-service-dropbox | install-service-microsoft | install-service-nordvpn | install-service-once | install-service-signal | install-service-tailscale | remove-service-1password | remove-service-dropbox | remove-service-microsoft | remove-service-ssh-agent | remove-service-tailscale | remove-security-fido2 | remove-security-sshd | install-dictation-hex | install-dictation-superwhisper | install-dictation-voxtype | remove-dictation-hex | remove-dictation-superwhisper | remove-dictation-voxtype | install-gaming-xbox-cloud | install-gaming-xbox-controllers | remove-gaming-battlenet | remove-gaming-heroic | remove-gaming-lutris | remove-gaming-moonlight | remove-gaming-xbox-cloud | remove-gaming-xbox-controllers | games-retro-install | games-retro-cores | games-vibes-install | games-vibes-remove | games-vibes-launch | games-vibes-copy | install-chromium-copy-url | install-chromium-ytdlp | install-video-decode | install-camera | pkg-aur-add | chromium-add-feature | chromium-copy-url-host | chromium-ytdlp-host | tailscale-receive | tailscale-send | install-ai-chatgpt | install-ai-claude | install-ai-hermes | install-ai-openclaw | install-ai-t3-code | remove-ai-amp | remove-ai-antigravity | remove-ai-chatgpt | remove-ai-claude | remove-ai-grok-bot | remove-ai-hermes | remove-ai-lm-studio | remove-ai-ollama | remove-ai-openclaw | remove-ai-perplexity | remove-ai-t3-code | install-hermes-cli | install-openclaw-cli | install-t3code-app | openclaw-onboard | launch-openclaw)
+      dock | dns | state | show-* | setup-* | device-* | drive-* | apply-lock | sudo-passwordless | security-functions | display-* | monitor-* | network-* | font-* | disk-speedtest | windows-key | file-select | input-method | git-url-check | kernel | language | locale-session | locale-generate | refresh-shell | refresh-tmux | refresh-hyprsunset | refresh-applications | refresh-config | refresh-dock | install-font | install-app | install-and-launch | install-editor-zed | install-gaming-steam | install-gaming-heroic | install-gaming-lutris | install-gaming-retroarch | install-gaming-battlenet | install-gaming-geforce-now | install-gaming-gpu-lib32 | remove-browser | remove-security-fingerprint | remove-gaming-steam | remove-gaming-retroarch | remove-gaming-minecraft | remove-gaming-geforce-now | install-browser | install-terminal | install-editor-vscode | install-editor-helix | install-dev-env | remove-dev-env | install-service-1password | install-service-dropbox | install-service-microsoft | install-service-nordvpn | install-service-once | install-service-signal | install-service-tailscale | remove-service-1password | remove-service-dropbox | remove-service-microsoft | remove-service-ssh-agent | remove-service-tailscale | remove-security-fido2 | remove-security-sshd | install-dictation-hex | install-dictation-superwhisper | install-dictation-voxtype | remove-dictation-hex | remove-dictation-superwhisper | remove-dictation-voxtype | install-gaming-xbox-cloud | install-gaming-xbox-controllers | remove-gaming-battlenet | remove-gaming-heroic | remove-gaming-lutris | remove-gaming-moonlight | remove-gaming-xbox-cloud | remove-gaming-xbox-controllers | games-retro-install | games-retro-cores | games-vibes-install | games-vibes-remove | games-vibes-launch | games-vibes-copy | install-chromium-copy-url | install-chromium-ytdlp | install-video-decode | install-camera | pkg-aur-add | chromium-add-feature | chromium-copy-url-host | chromium-ytdlp-host | tailscale-receive | tailscale-send | install-ai-chatgpt | install-ai-claude | install-ai-hermes | install-ai-openclaw | install-ai-t3-code | remove-ai-amp | remove-ai-antigravity | remove-ai-chatgpt | remove-ai-claude | remove-ai-grok-bot | remove-ai-hermes | remove-ai-lm-studio | remove-ai-ollama | remove-ai-openclaw | remove-ai-perplexity | remove-ai-t3-code | install-hermes-cli | install-openclaw-cli | install-t3code-app | openclaw-onboard | launch-openclaw)
       # Dinner audit 2026-11-23: the families above were missing, so binds and
       # menu rows that call them failed with Command not found, exactly like
       # monitor-watch did. capture-* (screenshot/screenrecording/text/region),
@@ -2518,19 +2590,20 @@ fi
 if [ "${SKIP_PATCHES:-0}" = "0" ]; then
 
 # --- Apply fork patches (v2/patches/) ---
-# The fork patches used to live inline here (~3000 lines). They moved to
-# v2/patches/ on 2026-11-24 (Devi: "shouldn't all patches have been in a
-# /patches on GH, be cleaner?"): one file per patch, applied in MANIFEST
-# order by v2/patches/apply.sh, each patch a standalone script taking
-# FORK_OUT. Behavior is identical, only the location changed; the runner
-# dies naming the failing patch, so the installer never continues onto
-# a half-patched fork. PATCHES_DIR override is for sims/tests only.
-PATCHES_DIR="${HEXCIRI_PATCHES_DIR:-$INSTALLER_DIR/patches}"
-# apply.sh is invoked via bash, never exec'd, so -f is the right test,
-# not -x: github push-files lands repo files mode 644 (no exec bit),
-# and a fresh git clone has apply.sh 644 too. -x died on every update
-# with "not in the installer tree" even though the patches dir was
-# pulled fine (2026-11-24, Devi 16:54 MST, laptop).
+# Phase 2 cutover (2026-12-07): the patch phase is now ONE combined
+# runner, v2/units/apply.sh, which merges v2/units/MANIFEST and
+# v2/patches-legacy/MANIFEST (each unit anchored after a legacy
+# entry, see apply.sh) and dispatches each entry in the original
+# MANIFEST order (units in place of the patch they replace).
+# The legacy tail still runs here — the 105 fork-only
+# anchor patches, the 28 no-anchor patches, 179/180/181/182/183,
+# 101 and 126 — until Phase 3 converts them. The old v2/patches/
+# directory is gone; its remaining contents moved to
+# v2/patches-legacy/ (same files, same MANIFEST order, minus the
+# 26 converted entries). PATCHES_DIR override is for sims/tests only.
+# The runner dies naming the failing entry, so the installer never
+# continues onto a half-patched fork.
+PATCHES_DIR="${HEXCIRI_PATCHES_DIR:-$INSTALLER_DIR/patches-legacy}"
 # Patch 105: snapshot install.sh before the patch phase, so the re-exec
 # below only fires when a patch actually changed this file.
 # Patch 114: export it and only set it when unset, so the patch-105
@@ -2546,33 +2619,25 @@ if [ -z "${_INSTALL_SH_SHA_BEFORE_PATCHES:-}" ]; then
   _INSTALL_SH_SHA_BEFORE_PATCHES="$(sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null | cut -d' ' -f1)"
   export _INSTALL_SH_SHA_BEFORE_PATCHES
 fi
-# Patch 137: snapshot apply.sh too. Patch 127 rewrites it during the
-# patch phase, and installer_tree_sha() hashes it, so without a
-# pre-patch snapshot the marker can never equal the wrapper's NEW_SHA
-# (which hashed the synced apply.sh). Same export + set-only-when-unset
-# pattern as install.sh above, so the patch-105 re-exec inherits the
-# ORIGINAL pre-patch sha.
-if [ -z "${_APPLY_SH_SHA_BEFORE_PATCHES:-}" ]; then
-  _APPLY_SH_SHA_BEFORE_PATCHES="$(sha256sum "$INSTALLER_DIR/patches/apply.sh" 2>/dev/null | cut -d' ' -f1)"
-  export _APPLY_SH_SHA_BEFORE_PATCHES
-fi
-# Phase 1 units (design §6): the additive unit runner. When
-# HEXCIRI_UNITS=1, the pilot units (134, 170, 145) run first, from
-# v2/units/; the legacy pilot patches then skip via their
-# already-present guards, so the placed trees are identical either
-# way. When 0 (default), the legacy patches run as before and the
-# units never execute. The runner dies naming the unit on failure,
-# same guarantee as the patch runner below. Units are invoked via
-# bash, never exec'd (github push-files lands repo files mode 644).
-if [ "${HEXCIRI_UNITS:-0}" = "1" ] && [ -f "$INSTALLER_DIR/units/apply.sh" ]; then
-  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || die "units failed (v2/units/apply.sh names the failing unit above)"
-fi
-if [ -f "$PATCHES_DIR/apply.sh" ]; then
+# Phase 2: the v1 patch-state file is dead. Patch 127 (per-patch skip
+# state) is deleted; unit-state v2 (v2/units/apply.sh) is the only
+# skip state now. Remove the v1 file so it can never be misread as
+# v2 by any reader that still looks for it. The legacy tail has no
+# skip reader post-cutover; the first run after cutover is a full
+# replay by construction (new marker format + new fork cache).
+rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/hexciri/patch-state" 2>/dev/null || true
+# The combined runner. HEXCIRI_UNITS_TREE=fresh: FORK_OUT is always a
+# fresh upstream tree in Phase 2, so units run in full mode (the
+# decide logic would state-skip units whose work is missing from a
+# fresh tree). State is still written after success. The runner is
+# invoked via bash, never exec'd (github push-files lands repo files
+# mode 644).
+if [ -f "$INSTALLER_DIR/units/apply.sh" ]; then
   HEXCIRI_PATCH_COUNT_FILE="${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}"
   rm -f "$HEXCIRI_PATCH_COUNT_FILE" 2>/dev/null || true
-  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" bash "$PATCHES_DIR/apply.sh" "$FORK_OUT" || die "fork patches failed (v2/patches/apply.sh names the failing patch above)"
+  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" PATCHES_DIR="$PATCHES_DIR" HEXCIRI_UNITS_TREE=fresh bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || die "combined patch run failed (v2/units/apply.sh names the failing entry above)"
 else
-  die "v2/patches/apply.sh missing from the installer tree ($PATCHES_DIR), cannot apply fork patches"
+  die "v2/units/apply.sh missing from the installer tree ($INSTALLER_DIR/units), cannot apply fork patches"
 fi
 
 # Patch 105: re-exec after the patch phase (installer self-patch race).
@@ -2840,15 +2905,16 @@ for _rb in hexciri-update-hexciri hexciri-theme-ansi hexciri-theme-color hexciri
 done
 unset _rb
 # Installer tree sha marker for hexciri-update-hexciri: it re-runs this
-# installer only when the installer tree (install.sh + v2/patches/)
+# installer only when the installer tree (install.sh + v2/units/ +
+# v2/patches-legacy/ + v2/lib/ + v2/repacks/ + wrapper + tools.toml)
 # changed. installer_tree_sha() covers both, so a patch-only change
 # is not missed.
 installer_tree_sha | sudo tee "$HEXCIRI_PATH/.installer-sha" >/dev/null && info "Wrote installer sha marker /usr/share/hexciri/.installer-sha (hexciri update re-runs the installer only when this changes)" || warn "could not write installer sha marker, hexciri update will re-run the installer every time"
 [ -n "${FORK_FP:-}" ] && printf '%s\n' "$FORK_FP" | sudo tee "$HEXCIRI_PATH/.fork-fingerprint" >/dev/null || true
 [ -n "${UP_FP:-}" ] && printf '%s\n' "$UP_FP" | sudo tee "$HEXCIRI_PATH/.upstream-fingerprint" >/dev/null || true
 [ -n "${PATCH_FP:-}" ] && printf '%s\n' "$PATCH_FP" | sudo tee "$HEXCIRI_PATH/.patch-fingerprint" >/dev/null || true
-printf '%s\n' "$(provision_fingerprint)" | sudo tee "$HEXCIRI_PATH/.provision-fingerprint" >/dev/null || true
-printf '%s\n' "$(system_fingerprint)" | sudo tee "$HEXCIRI_PATH/.system-fingerprint" >/dev/null || true
+printf '%s\n' "$PROV_FP" | sudo tee "$HEXCIRI_PATH/.provision-fingerprint" >/dev/null || true
+printf '%s\n' "$SYS_FP" | sudo tee "$HEXCIRI_PATH/.system-fingerprint" >/dev/null || true
 info "Installed: $HEXCIRI_PATH/shell, $HEXCIRI_PATH/default, $HEXCIRI_PATH/themes, $HEXCIRI_PATH/bin, $HEXCIRI_PATH/install (browser-policy helpers), $HEXCIRI_PATH/icons, $HEXCIRI_PATH/config, $HEXCIRI_PATH/logo.txt, $HEXCIRI_PATH/icon.txt"
 
 mkdir -p "$HOME/.config/hypr" "$HOME/.config/hexciri" \
@@ -3179,6 +3245,11 @@ TMP_UWSM="$(mktemp)"
   printf 'HEXCIRI_PATH=/usr/share/hexciri\n'
   printf 'OMARCHY_PATH=/usr/share/hexciri\n'
   printf 'PATH=/usr/share/hexciri/bin:%s/.local/bin:%s/.local/share/mise/shims:%s\n' "$HOME" "$HOME" "$PATH"
+  # Patch 147: shader cache caps (upstream #20731). Raise Mesa and NVIDIA
+  # shader cache caps from their 1 GiB defaults to 4 GiB to avoid shader
+  # eviction and recompile stutters. ${VAR:-...} lets a user override win.
+  printf 'MESA_SHADER_CACHE_MAX_SIZE="${MESA_SHADER_CACHE_MAX_SIZE:-4G}"\n'
+  printf '__GL_SHADER_DISK_CACHE_SIZE="${__GL_SHADER_DISK_CACHE_SIZE:-4294967296}"\n'
 } > "$TMP_UWSM"
 sudo install -Dm644 "$TMP_UWSM" /usr/share/uwsm/env.d/10-hexciri
 rm -f "$TMP_UWSM"
@@ -3682,6 +3753,7 @@ _LOGIND_CHANGED=0
 _OOMD_CHANGED=0
 _JOURNALD_CHANGED=0
 _SYSCTL_CHANGED=0
+_DESKTOP_SYSCTL_CHANGED=0
 _THP_CHANGED=0
 _POWER_CHANGED=0
 _HWP_CHANGED=0
@@ -3739,12 +3811,17 @@ place_staged_system_file "etc/systemd/oomd.conf.d/10-hexciri.conf" "$_SYSROOT/et
 place_staged_system_file "etc/systemd/system/user.slice.d/10-hexciri-memory.conf" "$_SYSROOT/etc/systemd/system/user.slice.d/10-hexciri-memory.conf" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/system/user-.slice.d/10-hexciri-memory.conf" "$_SYSROOT/etc/systemd/system/user-.slice.d/10-hexciri-memory.conf" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/system/user@.service.d/20-hexciri-memory.conf" "$_SYSROOT/etc/systemd/system/user@.service.d/20-hexciri-memory.conf" 644 _SYSTEMD_CHANGED
+# Patch 146: high-memory cap unit (upstream #20437). Placed with the
+# 20- conf above so the daemon-reload below loads it before enable.
+place_staged_system_file "default/systemd/system/hexciri-high-memory.service" "$_SYSROOT/etc/systemd/system/hexciri-high-memory.service" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/user/session.slice.d/10-hexciri.conf" "$_SYSROOT/etc/systemd/user/session.slice.d/10-hexciri.conf" 644 _USER_CHANGED
 # Patch 63: THP madvise + journal cap 100M.
 place_staged_system_file "etc/systemd/journald.conf.d/10-hexciri.conf" "$_SYSROOT/etc/systemd/journald.conf.d/10-hexciri.conf" 644 _JOURNALD_CHANGED
 place_staged_system_file "etc/tmpfiles.d/hexciri-thp.conf" "$_SYSROOT/etc/tmpfiles.d/hexciri-thp.conf" 644 _THP_CHANGED
 # Patch 64: NMI watchdog off.
 place_staged_system_file "etc/sysctl.d/99-hexciri-nmi-watchdog.conf" "$_SYSROOT/etc/sysctl.d/99-hexciri-nmi-watchdog.conf" 644 _SYSCTL_CHANGED
+# Patch 143: desktop VM/split-lock/network sysctl (upstream #20729 as corrected by #20749).
+place_staged_system_file "etc/sysctl.d/99-hexciri-desktop.conf" "$_SYSROOT/etc/sysctl.d/99-hexciri-desktop.conf" 644 _DESKTOP_SYSCTL_CHANGED
 # Patch 65: balanced profile stays on balance_performance on battery.
 place_staged_system_file "etc/tmpfiles.d/hexciri-power-profiles.conf" "$_SYSROOT/etc/tmpfiles.d/hexciri-power-profiles.conf" 644 _POWER_CHANGED
 # Patch 91: low-memory zram + swappiness (PR #20420).
@@ -3810,6 +3887,13 @@ place_staged_system_file "default/systemd/system-sleep/hexciri-sleep-stats" "$_S
 if [ "$_SYSTEMD_CHANGED" = "1" ] || [ "$_LOGIND_CHANGED" = "1" ] || [ "$_OOMD_CHANGED" = "1" ] || [ "$_JOURNALD_CHANGED" = "1" ] || [ "$_LOWMEM_ZRAM_CHANGED" = "1" ]; then
   sudo systemctl daemon-reload 2>/dev/null && info "systemd daemon-reloaded (new drop-ins live)" || warn "daemon-reload failed, drop-ins apply at the next boot"
 fi
+# Patch 146: enable the high-memory cap unit (upstream #20437). The unit
+# is a no-op below 56 GiB (ConditionMemory), so enabling it whenever it
+# is placed but not yet enabled is safe; enable, not --now, because it
+# only needs to run at boot.
+if { [ "$_SYSTEMD_CHANGED" = "1" ] || ! systemctl is-enabled --quiet hexciri-high-memory.service 2>/dev/null; } && [ -f "$_SYSROOT/etc/systemd/system/hexciri-high-memory.service" ]; then
+  sudo systemctl enable hexciri-high-memory.service 2>/dev/null && info "Enabled hexciri-high-memory.service (app-graphical.slice cap on >=56 GiB hosts)" || warn "could not enable hexciri-high-memory.service, run by hand: sudo systemctl enable hexciri-high-memory.service"
+fi
 if [ "$_LOGIND_CHANGED" = "1" ]; then
   # Reload, not restart: restarting logind tears down the session.
   # The new lid handling may only take effect on reboot (upstream's
@@ -3857,6 +3941,14 @@ if [ "$_SYSCTL_CHANGED" = "1" ] || { [ -r "$_PROC_SYS/kernel/nmi_watchdog" ] && 
     sudo /usr/lib/systemd/systemd-sysctl "$_SYSROOT/etc/sysctl.d/99-hexciri-nmi-watchdog.conf" 2>/dev/null && info "Applied NMI watchdog off (kernel.nmi_watchdog=0)" || warn "could not apply the NMI watchdog sysctl, it applies at the next boot"
   else
     warn "/usr/lib/systemd/systemd-sysctl not found, NMI watchdog applies at the next boot"
+  fi
+fi
+# Patch 143: apply the desktop sysctl tuning when the conf changed.
+if [ "$_DESKTOP_SYSCTL_CHANGED" = "1" ] && [ -f "$_SYSROOT/etc/sysctl.d/99-hexciri-desktop.conf" ]; then
+  if [ -x /usr/lib/systemd/systemd-sysctl ]; then
+    sudo /usr/lib/systemd/systemd-sysctl "$_SYSROOT/etc/sysctl.d/99-hexciri-desktop.conf" 2>/dev/null && info "Applied desktop sysctl tuning (split-lock off, vm.stat_interval=10, TCP buffers)" || warn "could not apply the desktop sysctl tuning, it applies at the next boot"
+  else
+    warn "/usr/lib/systemd/systemd-sysctl not found, desktop sysctl tuning applies at the next boot"
   fi
 fi
 # Patch 91: apply low-memory swappiness + zram sizing when the confs
@@ -4172,6 +4264,31 @@ unset _SYSROOT _PROC_SYS _SYSTEMD_CHANGED _LOGIND_CHANGED _OOMD_CHANGED _JOURNAL
 # sim's fake root), HEXCIRI_CPUINFO_PATH and
 # HEXCIRI_POWER_SUPPLY_PATH override /proc/cpuinfo and
 # /sys/class/power_supply (sims only). Both are unset in normal use.
+# Patch 130: run lpmd.sh at install time (fresh-install gap).
+# install/hardware/intel/lpmd.sh is never run by the fork installer on
+# fresh installs (copy_subsets never copies install/hardware, and
+# bin/omarchy-apply-hardware is not in is_allowed_bin), so the
+# intel-lpmd daemon only arrives on the first hexciri update. Patch 90
+# stages lpmd.sh into FORK_OUT/install/hardware/ and placement copies
+# it to $HEXCIRI_PATH/install/hardware/, but nothing invokes it. Run it
+# here, in the placement step, right before patch 94's Meteor Lake
+# block (so the daemon is installed before 94 configures its drop-in).
+# The placement step runs on fresh installs and on every update,
+# including --re-apply. lpmd.sh gates itself on Intel + battery + a
+# supported CPU model and installs + enables the daemon; on any other
+# machine it exits 0. A failure only warns, it never aborts the
+# install or update.
+step "Running intel-lpmd setup (patch 130, lpmd.sh)"
+if [ -x "$HEXCIRI_PATH/install/hardware/intel/lpmd.sh" ]; then
+  if bash "$HEXCIRI_PATH/install/hardware/intel/lpmd.sh"; then
+    info "intel-lpmd setup ran (lpmd.sh; installs + enables the daemon on supported Intel laptops)"
+  else
+    warn "lpmd.sh failed, intel-lpmd may not be installed (run by hand: bash /usr/share/hexciri/install/hardware/intel/lpmd.sh)"
+  fi
+else
+  warn "lpmd.sh not found at $HEXCIRI_PATH/install/hardware/intel/lpmd.sh (patch 90 stages it; intel-lpmd setup skipped)"
+fi
+
 step "Placing intel-lpmd Meteor Lake config (patch 94)"
 sudo -v 2>/dev/null || warn "sudo timestamp refresh failed, the Meteor Lake drop-in install may be refused (re-run hexciri update)"
 _MTL_SYSROOT="${HEXCIRI_SYSROOT:-}"
@@ -4246,6 +4363,43 @@ if [ "$_MTL_IS_INTEL" = "1" ] && [ "$_MTL_HAS_BATTERY" = "1" ] && [ "$_MTL_CPU_M
   unset _MTL_CONVERGED
 fi
 unset _MTL_SYSROOT _MTL_CPUINFO _MTL_POWER_SUPPLY _MTL_CONFIG _MTL_DROPIN_DIR _MTL_DROPIN _MTL_DROPIN_CONTENT _MTL_CPU_MODEL _MTL_IS_INTEL _MTL_HAS_BATTERY
+
+# Patch 129: hide the GTK/Firefox header-bar close button (upstream #20787).
+# Windows are closed, moved and tiled with keybindings and Hexciri's
+# titlebar, so GTK apps and Firefox leave their own close button out of
+# the header bar. This is the inline install.sh follow-up to patch 118
+# (which ported only the helpers.lua hunk): the fork has no migrations
+# runner, so the upstream migration lives here, in the placement step,
+# where it runs on fresh installs and on every update (including
+# --re-apply, which skips the provision section where the GTK theme
+# step lives). It only changes the layout when it is still GNOME's
+# default 'appmenu:close', leaving a layout the user picked alone; an
+# unreadable layout (no dconf value yet on a fresh install) is treated
+# as the default and set. Same live-bus / dbus-run-session pattern as
+# the GTK theme step. Until this lands, GTK/Firefox keep their own
+# header-bar close button, and Disks/Papers get a double header
+# (Hyprland titlebar above their own) from the helpers.lua hunk alone.
+step "Hiding GTK/Firefox header-bar close button (patch 129, upstream #20787)"
+_gtk_buttons_current=""
+if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+  _gtk_buttons_current="$(gsettings get org.gnome.desktop.wm.preferences button-layout 2>/dev/null || echo "")"
+elif command -v dbus-run-session >/dev/null 2>&1; then
+  _gtk_buttons_current="$(dbus-run-session -- gsettings get org.gnome.desktop.wm.preferences button-layout 2>/dev/null || echo "")"
+fi
+if [ "$_gtk_buttons_current" = "'appmenu:close'" ] || [ -z "$_gtk_buttons_current" ]; then
+  if [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    gsettings set org.gnome.desktop.wm.preferences button-layout ":" 2>/dev/null && info "GTK window buttons: button-layout set to empty (close button hidden in GTK/Firefox header bars)" || warn "could not set GTK button-layout, GTK/Firefox keep their header-bar close button"
+  elif command -v dbus-run-session >/dev/null 2>&1; then
+    dbus-run-session -- gsettings set org.gnome.desktop.wm.preferences button-layout ":" 2>/dev/null && info "GTK window buttons: button-layout set to empty (close button hidden in GTK/Firefox header bars)" || warn "could not set GTK button-layout, GTK/Firefox keep their header-bar close button"
+  else
+    warn "no DBus session and no dbus-run-session, GTK button-layout not set (GTK/Firefox keep their header-bar close button)"
+  fi
+elif [ "$_gtk_buttons_current" = "':'" ]; then
+  info "GTK window buttons: button-layout already empty (kept)"
+else
+  info "GTK window buttons: button-layout is $_gtk_buttons_current (user-picked, kept)"
+fi
+unset _gtk_buttons_current
 
 fi # end fork + placement guard (minimal re-apply: skipped in provision-only mode)
 # Minimal re-apply: system-config steps (browser sudoers, lock PAM,
@@ -5195,6 +5349,34 @@ if pacman -Q nvidia-580xx-dkms >/dev/null 2>&1; then
   unset _DRACUT_CONF_DIR _DRACUT_FIXED _dc
 fi
 
+# --- nvidia-powerd Dynamic Boost (upstream #20937, patch 145) ---
+# Dynamic Boost raises mobile RTX power ceilings above the firmware
+# fallback (e.g. 95 W -> 175 W); NVDA0820 is the ACPI NVPCF device it
+# talks to, so gating on it keeps nvidia-powerd off desktops and
+# unsupported laptops. GSP driver here means the Turing+ install
+# (nvidia-open/-dkms or closed nvidia/-dkms); Pascal 580xx has no GSP.
+# Runs on every invocation (fresh install and update), like the dracut
+# step above, because the driver install branches are skipped under
+# --re-apply. enable only (not --now): the driver stack needs a reboot
+# after install anyway, and powerd starts at boot.
+_powerd_battery=0
+for _ps in "${HEXCIRI_POWER_SUPPLY_PATH:-/sys/class/power_supply}"/*; do
+  [ -r "$_ps/type" ] || continue
+  [ "$(cat "$_ps/type" 2>/dev/null)" = "Battery" ] || continue
+  if [ -r "$_ps/scope" ] && [ "$(cat "$_ps/scope" 2>/dev/null)" = "Device" ]; then continue; fi
+  _powerd_battery=1; break
+done
+if [ "$_powerd_battery" = "1" ] && compgen -G "/sys/bus/acpi/devices/NVDA0820:*" >/dev/null && \
+  [ -f /usr/lib/systemd/system/nvidia-powerd.service ] && \
+  { pacman -Q nvidia-open >/dev/null 2>&1 || pacman -Q nvidia-open-dkms >/dev/null 2>&1 || pacman -Q nvidia >/dev/null 2>&1 || pacman -Q nvidia-dkms >/dev/null 2>&1; }; then
+  if sudo systemctl enable nvidia-powerd.service 2>/dev/null; then
+    info "Enabled nvidia-powerd.service (Dynamic Boost on supported NVIDIA laptop)"
+  else
+    warn "could not enable nvidia-powerd.service, run by hand: sudo systemctl enable nvidia-powerd.service"
+  fi
+fi
+unset _powerd_battery _ps
+
 # --- Spicetify needs write access to the Spotify bundle (2026-12-03) ---
 # Spicetify applies themes by writing into /opt/spotify, which the AUR
 # `spotify` package owns as root. Without write access, spicetify fails
@@ -5212,6 +5394,233 @@ if command -v spicetify >/dev/null 2>&1 && [ -d /opt/spotify ]; then
     warn "Could not chmod /opt/spotify for Spicetify, spicetify apply may fail until it is writable (sudo chmod a+wr /opt/spotify; sudo chmod a+wr /opt/spotify/Apps -R)"
   fi
 fi
+
+# --- Monitor settings: Settings mirrors to monitors.lua (patch 121, 2026-12-04) ---
+# Settings is the only writer of monitor config, and it writes TWO files
+# from the same saved state so they always agree: the generated
+# ~/.config/hypr/hexciri-settings.lua (loaded last) and the Hyprland-native
+# ~/.config/hypr/monitors.lua (loaded at hyprland.lua:22). Patch 119
+# neutralised monitors.lua empty, but a hand-edited copy (or a stale Screens
+# copy) could still fight Settings: its position "auto" and mirrored layout
+# overrode the saved positions even though the generated file loaded last,
+# so the rate held at 144Hz and the workspace rules stuck but the position
+# reset every reboot. Mirroring removes the conflict: both files carry the
+# same explicit mode, position, scale, transform, and HDR parameters, so
+# whichever loads last the layout is correct, and if the generated file
+# fails to load, monitors.lua still has the right settings. The Settings app
+# writes both files on every save; this step heals the mirror on every
+# invocation, fresh install and update alike, so already-installed machines
+# are fixed by their next update. It sits outside the REAPPLY-guarded
+# region, like the Settings and dracut steps.
+#   1. monitors.lua: if the generated hexciri-settings.lua has monitor
+#      rules, rebuild monitors.lua from them (backed up once if it differs).
+#      If there is no generated monitor config, leave monitors.lua alone,
+#      so a manual config for a user who does not use Settings is kept.
+#   2. hyprland.lua: make sure it loads the generated Settings file
+#      (require("hypr.hexciri-settings")), so the stored monitor config
+#      actually applies at boot. Same line Settings itself appends; this
+#      heals machines where it went missing. Idempotent, never dies the
+#      install: failures warn and the rest still lands.
+_MON_GEN="$HOME/.config/hypr/hexciri-settings.lua"
+_MON_MIRROR="$HOME/.config/hypr/monitors.lua"
+if [ -f "$_MON_GEN" ] && grep -q '^hl\.monitor(' "$_MON_GEN" 2>/dev/null; then
+  _MON_TMP="$(mktemp "$HOME/.config/hypr/.monitors.lua.XXXXXX" 2>/dev/null || mktemp)"
+  {
+    printf '%s\n' '-- Generated by Settings (hexciri-settings:managed). Do not edit by hand.'
+    printf '%s\n' '-- Mirror of the monitor rules in hexciri-settings.lua; Settings writes both'
+    printf '%s\n' '-- files from the same saved config, so they always agree. Change monitors'
+    printf '%s\n' '-- in the Settings app, not here.'
+    printf '\n'
+    grep '^hl\.monitor(' "$_MON_GEN"
+  } > "$_MON_TMP" 2>/dev/null
+  if [ -s "$_MON_TMP" ]; then
+    if [ ! -f "$_MON_MIRROR" ] || ! cmp -s "$_MON_TMP" "$_MON_MIRROR"; then
+      if [ -f "$_MON_MIRROR" ]; then
+        _MON_BAK="$_MON_MIRROR.hexciri.bak"
+        if [ -e "$_MON_BAK" ]; then
+          _MON_BAK="$_MON_MIRROR.hexciri.bak.$(date +%Y%m%d%H%M%S)"
+        fi
+        if cp -a "$_MON_MIRROR" "$_MON_BAK" 2>/dev/null; then
+          if mv -f "$_MON_TMP" "$_MON_MIRROR" 2>/dev/null; then
+            info "  monitors: mirrored $_MON_MIRROR from the generated Settings file (backup: $_MON_BAK)"
+          else
+            warn "  monitors: could not write $_MON_MIRROR, leaving it alone (check the file by hand)"
+            rm -f "$_MON_TMP"
+          fi
+        else
+          warn "  monitors: could not back up $_MON_MIRROR, leaving it alone (check the file by hand)"
+          rm -f "$_MON_TMP"
+        fi
+        unset _MON_BAK
+      else
+        if mv -f "$_MON_TMP" "$_MON_MIRROR" 2>/dev/null; then
+          info "  monitors: wrote $_MON_MIRROR from the generated Settings file"
+        else
+          warn "  monitors: could not write $_MON_MIRROR, leaving it alone (check the file by hand)"
+          rm -f "$_MON_TMP"
+        fi
+      fi
+    else
+      rm -f "$_MON_TMP"
+    fi
+  else
+    rm -f "$_MON_TMP"
+  fi
+fi
+unset _MON_TMP _MON_GEN _MON_MIRROR
+_HYPR_MAIN="$HOME/.config/hypr/hyprland.lua"
+if [ -f "$_HYPR_MAIN" ] && ! grep -q 'require("hypr.hexciri-settings")' "$_HYPR_MAIN"; then
+  _HYPR_BAK="$_HYPR_MAIN.hexciri.bak"
+  if [ -e "$_HYPR_BAK" ]; then
+    _HYPR_BAK="$_HYPR_MAIN.hexciri.bak.$(date +%Y%m%d%H%M%S)"
+  fi
+  if cp -a "$_HYPR_MAIN" "$_HYPR_BAK" 2>/dev/null; then
+    if { printf '%s\n' "" "-- Load settings written by the Settings app (hexciri-settings:managed)." 'require("hypr.hexciri-settings")' >> "$_HYPR_MAIN"; } 2>/dev/null; then
+      info "  monitors: $_HYPR_MAIN now loads hypr.hexciri-settings (stored monitor config applies at boot; backup: $_HYPR_BAK)"
+    else
+      warn "  monitors: could not append the Settings require to $_HYPR_MAIN, stored monitor config may not apply at boot"
+    fi
+  else
+    warn "  monitors: could not back up $_HYPR_MAIN, leaving it alone (check the file by hand)"
+  fi
+  unset _HYPR_BAK
+fi
+unset _HYPR_MAIN
+
+# --- Monitor boot recovery: re-apply stored config once per session (patch 122, 2026-12-04) ---
+# The stored monitor config is correct and applies on a reload, but on
+# some machines Hyprland evaluates the rules at boot before the EDID is
+# fully read, so it falls back to 60Hz and a default position and never
+# re-evaluates (no hotplug fires afterwards). The fix is a small
+# once-per-session recovery script, v2/hexciri-hyprland-monitor-recover:
+# it compares the live monitor state against the stored Settings config
+# and reloads the Hyprland config only when an enabled monitor disagrees
+# with what is stored. This step (outside the REAPPLY guard, like the
+# Settings and dracut steps) heals fresh installs and updates alike:
+#   1. Install the recovery script to $HEXCIRI_PATH/bin/ from the
+#      repo (only when it differs, so a re-run is a no-op).
+#   2. Make sure the placed defaults autostart launches it once per
+#      session, right after the monitor-watch line (backed up first).
+#      A present launch line is left alone. Idempotent, never dies the
+#      install: failures warn and the rest still lands.
+_RECOVER_SRC="$HEXCIRI_REPO_ROOT/v2/hexciri-hyprland-monitor-recover"
+_RECOVER_BIN="$HEXCIRI_PATH/bin/hexciri-hyprland-monitor-recover"
+if [ -f "$_RECOVER_SRC" ]; then
+  if ! cmp -s "$_RECOVER_SRC" "$_RECOVER_BIN" 2>/dev/null; then
+    if sudo install -Dm755 "$_RECOVER_SRC" "$_RECOVER_BIN" 2>/dev/null; then
+      info "  monitors: installed $_RECOVER_BIN (boot-time recovery for wrong-mode monitors)"
+    else
+      warn "  monitors: could not install $_RECOVER_BIN, boot recovery will not run"
+    fi
+  fi
+else
+  warn "  monitors: $_RECOVER_SRC not in the installer tree, boot recovery will not run"
+fi
+unset _RECOVER_SRC _RECOVER_BIN
+_AUTO_DST="$HEXCIRI_PATH/default/hypr/autostart.lua"
+if [ -f "$_AUTO_DST" ] && ! grep -q 'hexciri-hyprland-monitor-recover' "$_AUTO_DST"; then
+  if grep -q 'hexciri-hyprland-monitor-watch' "$_AUTO_DST"; then
+    _AUTO_TMP="$(mktemp)"
+    if awk '{print} /hexciri-hyprland-monitor-watch/ && !done {print "  hl.exec_cmd(o.launch(\"hexciri-hyprland-monitor-recover\"))"; done=1}' "$_AUTO_DST" > "$_AUTO_TMP" 2>/dev/null; then
+      _AUTO_BAK="$_AUTO_DST.hexciri.bak"
+      if [ -e "$_AUTO_BAK" ]; then
+        _AUTO_BAK="$_AUTO_DST.hexciri.bak.$(date +%Y%m%d%H%M%S)"
+      fi
+      if sudo cp -a "$_AUTO_DST" "$_AUTO_BAK" 2>/dev/null && sudo tee "$_AUTO_DST" < "$_AUTO_TMP" >/dev/null 2>&1; then
+        info "  monitors: $_AUTO_DST now launches hexciri-hyprland-monitor-recover at boot (backup: $_AUTO_BAK)"
+      else
+        warn "  monitors: could not add the recovery launch to $_AUTO_DST, boot recovery will not run"
+      fi
+      unset _AUTO_BAK
+    else
+      warn "  monitors: could not stage the autostart edit for $_AUTO_DST, boot recovery will not run"
+    fi
+    rm -f "$_AUTO_TMP"
+    unset _AUTO_TMP
+  else
+    warn "  monitors: $_AUTO_DST has no monitor-watch line, leaving it alone (check the file by hand)"
+  fi
+fi
+unset _AUTO_DST
+
+# --- Settings file default: never let hyprland.lua require a file that does not exist (patch 138, 2026-12-04) ---
+# Kitten's PC, fresh install: Hyprland errors on every startup, module
+# 'hypr.hexciri-settings' not found, because hyprland.lua requires it
+# but ~/.config/hypr/hexciri-settings.lua does not exist. Patch 121's
+# healing step appends the require on every install and update, and the
+# Settings app's ensureRequired() does the same on save, but nothing
+# creates the file: only the Settings app writes it, on save. On a fresh
+# install where Settings was never opened, the file is absent while the
+# require is present. Same class as the lpmd fresh-install gap (patch
+# 130). This step (outside the REAPPLY guard, like the Settings and
+# dracut steps) heals fresh installs and updates alike:
+#   1. If the generated file is missing or empty, write the default the
+#      Settings renderer produces for an empty state (header comments
+#      only, valid Lua, applies nothing). An existing file is never
+#      touched: Settings owns it and rewrites it on save.
+#   2. Make the require pcall-safe in hyprland.lua: a bare require of a
+#      missing file errors the whole Hyprland config, while pcall lets
+#      it fail silently. The pcall form keeps the exact substring
+#      require("hypr.hexciri-settings") so patch 121's grep and the
+#      Settings app's ensureRequired() still recognise the require as
+#      present and never append a second one. A bare require line is
+#      rewritten to the pcall form (backed up first); a missing require
+#      is appended in pcall form; a pcall form already present is left
+#      alone. A bare require in another form is left alone: the default
+#      file above makes it resolve. Idempotent, never dies the install:
+#      failures warn and the rest still lands.
+_GEN="$HOME/.config/hypr/hexciri-settings.lua"
+if [ ! -s "$_GEN" ]; then
+  if mkdir -p "$HOME/.config/hypr" 2>/dev/null; then
+    if { printf '%s\n' '-- Generated by Settings (hexciri-settings:managed). Do not edit by hand.' '-- Every value here was set from the Settings app; change it there, or' '-- delete a line to hand that setting back to your own config.' > "$_GEN"; } 2>/dev/null; then
+      info "  monitors: wrote default $_GEN (no saved Settings state yet; Settings rewrites it on save)"
+    else
+      warn "  monitors: could not write default $_GEN, Hyprland may error on the missing Settings file (check the file by hand)"
+    fi
+  else
+    warn "  monitors: could not create $HOME/.config/hypr, Hyprland may error on the missing Settings file"
+  fi
+fi
+unset _GEN
+_HYPR_MAIN="$HOME/.config/hypr/hyprland.lua"
+if [ -f "$_HYPR_MAIN" ]; then
+  if grep -q 'pcall(function() require("hypr.hexciri-settings") end)' "$_HYPR_MAIN" 2>/dev/null; then
+    : # already pcall-safe, nothing to do
+  elif grep -qx 'require("hypr.hexciri-settings")' "$_HYPR_MAIN" 2>/dev/null; then
+    _HYPR_BAK="$_HYPR_MAIN.hexciri.bak"
+    if [ -e "$_HYPR_BAK" ]; then
+      _HYPR_BAK="$_HYPR_MAIN.hexciri.bak.$(date +%Y%m%d%H%M%S)"
+    fi
+    if cp -a "$_HYPR_MAIN" "$_HYPR_BAK" 2>/dev/null; then
+      if sed -i 's|^require("hypr.hexciri-settings")$|pcall(function() require("hypr.hexciri-settings") end)|' "$_HYPR_MAIN" 2>/dev/null && grep -q 'pcall(function() require("hypr.hexciri-settings") end)' "$_HYPR_MAIN" 2>/dev/null; then
+        info "  monitors: $_HYPR_MAIN now loads hypr.hexciri-settings via pcall (missing file cannot error Hyprland; backup: $_HYPR_BAK)"
+      else
+        warn "  monitors: could not rewrite the Settings require in $_HYPR_MAIN to pcall, leaving it alone (check the file by hand)"
+      fi
+    else
+      warn "  monitors: could not back up $_HYPR_MAIN, leaving it alone (check the file by hand)"
+    fi
+    unset _HYPR_BAK
+  elif grep -q 'require("hypr.hexciri-settings")' "$_HYPR_MAIN" 2>/dev/null; then
+    : # bare require present in another form; the default file above makes it resolve, leave it
+  else
+    _HYPR_BAK="$_HYPR_MAIN.hexciri.bak"
+    if [ -e "$_HYPR_BAK" ]; then
+      _HYPR_BAK="$_HYPR_MAIN.hexciri.bak.$(date +%Y%m%d%H%M%S)"
+    fi
+    if cp -a "$_HYPR_MAIN" "$_HYPR_BAK" 2>/dev/null; then
+      if { printf '%s\n' "" "-- Load settings written by the Settings app (hexciri-settings:managed)." 'pcall(function() require("hypr.hexciri-settings") end)' >> "$_HYPR_MAIN"; } 2>/dev/null; then
+        info "  monitors: $_HYPR_MAIN now loads hypr.hexciri-settings via pcall (backup: $_HYPR_BAK)"
+      else
+        warn "  monitors: could not append the Settings require to $_HYPR_MAIN, stored monitor config may not apply at boot"
+      fi
+    else
+      warn "  monitors: could not back up $_HYPR_MAIN, leaving it alone (check the file by hand)"
+    fi
+    unset _HYPR_BAK
+  fi
+fi
+unset _HYPR_MAIN
 
 # --- Nyxiri plugins, nyx branch (2026-11-24, Devi) ---
 # Nyxiri is Devi's live Omarchy bar/menu/workspaces suite, forked to
@@ -5419,6 +5828,20 @@ for _hook in "hexciri-theme-hook-gtk.sh:10-hexciri-gtk" "hexciri-theme-hook-adap
   fi
 done
 unset _hook _hook_src _hook_dst
+# Phase 2 units: hooks shipped by units (v2/units/*/hooks/
+# <nn>-<slug>), deployed under their own filename, sorted.
+# Pilot 134 ships 23-hexciri-heroic here; the hard-coded
+# list above keeps the six base hooks, and the legacy tail
+# (patch 179) still adds 92-splash at runtime. Order: base
+# list, then unit hooks, then splash, same as before.
+for _uh in "$INSTALLER_DIR"/units/*/hooks/*; do
+  [ -f "$_uh" ] || continue
+  _uh_dst="$(basename "$_uh")"
+  cp -a "$_uh" "$HOME/.config/hexciri/hooks/theme-set.d/$_uh_dst"
+  chmod +x "$HOME/.config/hexciri/hooks/theme-set.d/$_uh_dst"
+  info "  theme hook: theme-set.d/$_uh_dst installed (unit hook)"
+done
+unset _uh _uh_dst
 # Bridge + sync once now, not only on the next theme switch: the
 # template-dir bridge has to exist before the renderer runs (it runs
 # before the hooks on a switch), so a switch right after this update
@@ -5465,6 +5888,17 @@ if command -v thpm >/dev/null 2>&1 && command -v steam >/dev/null 2>&1 && [ -d "
   thpm enable steam >/tmp/hexciri-thpm-steam.log 2>&1 && info "  THPM steam integration enabled (Steam + steam-adwaita present)" || warn "  thpm enable steam failed (see /tmp/hexciri-thpm-steam.log), Steam theming stays off until: thpm doctor steam"
 elif command -v thpm >/dev/null 2>&1; then
   info "  THPM steam integration left disabled (enable with: thpm enable steam, once Steam is installed)"
+fi
+# Enable THPM heroic here, not in the THPM step: the theme is applied
+# by now, so THPM can render the Heroic stylesheet from the staged
+# colors.toml (patch 134). Only when Heroic is installed; otherwise it
+# stays disabled for `thpm enable heroic`. The 23-hexciri-heroic hook
+# symlinks the rendered stylesheet into Heroic's themes folder on
+# every switch after this.
+if command -v thpm >/dev/null 2>&1 && command -v heroic >/dev/null 2>&1; then
+  thpm enable heroic >/tmp/hexciri-thpm-heroic.log 2>&1 && info "  THPM heroic integration enabled (Heroic present)" || warn "  thpm enable heroic failed (see /tmp/hexciri-thpm-heroic.log), Heroic theming stays off until: thpm enable heroic"
+elif command -v thpm >/dev/null 2>&1; then
+  info "  THPM heroic integration left disabled (enable with: thpm enable heroic, once Heroic is installed)"
 fi
 
 # --- theme-link (Phase 2, 2026-11-24, Devi: Omarchy blocked Lua from themes) ---

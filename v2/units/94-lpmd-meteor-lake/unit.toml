@@ -1,0 +1,8 @@
+id = "94-lpmd-meteor-lake"
+kind = "fork"
+group = "hardware"
+after = ["93-battery-persistent-warnings.sh"]
+provides = ["lpmd:meteor-lake-wlt"]
+needs = []
+merges = []
+anchor_edit = true

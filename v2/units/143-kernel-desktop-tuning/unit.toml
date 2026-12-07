@@ -1,0 +1,8 @@
+id = "143-kernel-desktop-tuning"
+kind = "fork"
+group = "hardware"
+after = ["140-theme-set-restart-shell.sh"]
+provides = ["sysctl:99-hexciri-desktop"]
+needs = []
+merges = []
+anchor_edit = true

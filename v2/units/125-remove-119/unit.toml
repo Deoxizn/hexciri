@@ -1,0 +1,8 @@
+id = "125-remove-119"
+kind = "fork"
+group = "shell"
+after = ["124-titlebars.sh"]
+provides = ["monitors:neutral-template"]
+needs = []
+merges = []
+anchor_edit = false

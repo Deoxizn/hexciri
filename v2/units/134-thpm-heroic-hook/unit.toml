@@ -1,8 +1,8 @@
 id = "134-thpm-heroic-hook"
-kind = "fork+provision"
+kind = "provision"
 group = "theme"
-after = []
-provides = ["theme-hook:23-hexciri-heroic", "thpm-heroic-enable"]
-needs = ["thpm"]
+after = ["133-theme-install-strip-prefixes.sh"]
+provides = ["theme-hook:23-hexciri-heroic"]
+needs = []
 merges = []
-anchor_edit = true
+anchor_edit = false
