@@ -1,0 +1,10 @@
+# Wave 12 unit (Phase 3): legacy patch 96-clock-resync.sh converted verbatim (new units ship as files/etc/ payloads).
+# Own-vs-upstream: Upstream omarchy PR #20255 port: the stock clock gains resync() (anchor edits on upstream-owned shell/plugins/panels/clock/BarWidget.qml + Panel.qml + WallClock.qml, validated in memory before any write) and two new user units ship as files/etc/systemd/user/ payloads (62 precedent: hexciri-clock-resync.service + .timer, 644). The placement step is committed install.sh text now, so this patch no longer touches install.sh at all (header, 2026-12-03 consolidation). No install.sh edit.
+id = "96-clock-resync"
+kind = "fork"
+group = "shell"
+after = ["90-lpmd-arrow-wildcat.sh"]
+provides = ["shell:clock-resync"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,0 +1,10 @@
+# Wave 12 unit (Phase 3): legacy patch 01-binds.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original (moved verbatim from v2/install.sh, 2026-11-24): anchor edits on upstream-owned default/hypr bindings (applications.lua Spotify bind, utilities.lua btop->btm + Share move, regions/global.lua + cn.lua Super+Shift+S/C reclaim, input.lua touchpad) and the fork bin hexciri-capture-screenshot (rewritten to grim + slurp, omasnap substitute). The regions hunks warn, never die, when neither the old bind nor the new comment is present (unit 175 rewrote the S comments later). No files/ payload.
+id = "01-binds"
+kind = "fork"
+group = "shell"
+after = ["00-compat-alias.sh"]
+provides = ["shell:binds"]
+needs = []
+merges = []
+anchor_edit = true

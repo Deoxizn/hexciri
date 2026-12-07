@@ -1,0 +1,10 @@
+# Wave 12 unit (Phase 3): legacy patch 67-terminal-fastpath.sh converted verbatim.
+# Own-vs-upstream: Hexciri-original fast path: anchor edits on the fork bins hexciri-launch-terminal + hexciri-launch-tui (single-pass --pid=/--dir=/--app-id=/-e parsing with can_fast_path=1, anything else falls back to xdg-terminal-exec). MARKER-guarded, already-present short-circuit. No files/ payload.
+id = "67-terminal-fastpath"
+kind = "fork"
+group = "other"
+after = ["61-bar-tooltips.sh"]
+provides = ["other:terminal-fastpath"]
+needs = []
+merges = []
+anchor_edit = true

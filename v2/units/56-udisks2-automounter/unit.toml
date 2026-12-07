@@ -1,0 +1,10 @@
+# Wave 12 unit (Phase 3): legacy patch 56-udisks2-automounter.sh converted verbatim (new bins ship as files/bin/ payloads).
+# Own-vs-upstream: Upstream omarchy PR #20412 port: the bash UDisks2 automounter replacing udiskie. The two new bins (hexciri-drive-automount, hexciri-drive-unlock, transcribed from the merged upstream files with only the omarchy->hexciri renames) ship as files/bin/ payloads (165/149 precedent); the autostart.lua udiskie->automount swap is an anchor edit. The install.sh-allowlist guard only reads install.sh (drive-* is present; the udiskie warn branch does not fire). No install.sh edit.
+id = "56-udisks2-automounter"
+kind = "fork"
+group = "hardware"
+after = ["54-firmware-exit2.sh"]
+provides = ["hardware:udisks2-automounter"]
+needs = []
+merges = []
+anchor_edit = true

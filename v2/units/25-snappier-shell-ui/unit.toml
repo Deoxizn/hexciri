@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 12: was 23-lock-pam-hardening.sh; 23 converted to a unit in Wave 12, so the nearest preceding LEGACY entry (22, the same anchor 23 itself uses) is the new anchor. 23 precedes 25 in units/MANIFEST, so 25 still runs after 23.
 # Wave 8 unit (Phase 3): legacy patch 25-snappier-shell-ui.sh converted verbatim.
 # Own-vs-upstream: Upstream omarchy #20126 (commit 8807715c7) port: anchor edits across 9 shell files (Background, Microphone, Tray, Workspaces, menu BarWidget, audio/power panels, media Service). The Dock.qml hunk is NOT re-applied: patch 20 already delivered it (with #20344/#19970 deltas on top), so the block only verifies the noAnim helper is present and falls back to applying the hunk when patch 20 never ran; any other Dock.qml state dies loud. Test-file edits skipped, same as legacy (test/ is not in FORK_OUT).
 id = "25-snappier-shell-ui"
 kind = "fork"
 group = "shell"
-after = ["23-lock-pam-hardening.sh"]
+after = ["22-keyboard-layout-scale.sh"]
 provides = ["shell:snappier-shell-ui"]
 needs = []
 merges = []

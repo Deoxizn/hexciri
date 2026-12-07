@@ -1,0 +1,10 @@
+# Wave 12 unit (Phase 3): legacy patch 89-luks-drive-unlock-card.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy PR #20099 port: anchor edits on upstream-owned shell/plugins/polkit/PolkitAgent.qml (drive queue + unlockDrive IPC + drive card) and default/i18n/en/shell.json (unlockDrive key). Patch 56 ships the hexciri-drive-unlock bin this wave (56 < 89 in merged order), so the unlock card finally has its shell side. No files/ payload.
+id = "89-luks-drive-unlock-card"
+kind = "fork"
+group = "other"
+after = ["87-wifi-scanner-defer.sh"]
+provides = ["other:luks-drive-unlock-card"]
+needs = []
+merges = []
+anchor_edit = true

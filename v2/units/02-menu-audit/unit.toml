@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 12: was 01-binds.sh; 01 converted to a unit in Wave 12, so the nearest preceding LEGACY entry (00, the same anchor 01 itself uses) is the new anchor. 01 precedes 02 in units/MANIFEST, so 02 still runs after 01.
 # Wave 1 unit (Phase 3): legacy patch 02-menu-audit.sh converted verbatim.
 # Own-vs-upstream: Hexciri-original audit logic on upstream-owned files (menu.jsonc, Menu.qml, shell.qml, bins) via anchor edits only; no whole-file ship.
 id = "02-menu-audit"
 kind = "fork"
 group = "shell"
-after = ["01-binds.sh"]
+after = ["00-compat-alias.sh"]
 provides = ["menu:audit"]
 needs = []
 merges = []

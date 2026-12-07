@@ -1,0 +1,10 @@
+# Wave 12 unit (Phase 3): legacy patch 14-menu-typo-search.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy PR #19938 port: typo-tolerant menu search (queryTypoScore second pass, 45 doubled-letter / 70 one-edit / 80 two-edit tiers) is anchor edits on upstream-owned shell/plugins/menu/MenuModel.js + Menu.qml. No files/ payload.
+id = "14-menu-typo-search"
+kind = "fork"
+group = "shell"
+after = ["13-pkg-aur.sh"]
+provides = ["shell:menu-typo-search"]
+needs = []
+merges = []
+anchor_edit = true

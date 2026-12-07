@@ -1,0 +1,10 @@
+# Wave 12 unit (Phase 3): legacy patch 15-dock-typo-search.sh converted verbatim.
+# Own-vs-upstream: Upstream omarchy PR #19938 port: typo-tolerant dock search (same queryTypoScore engine as 14, second pass over the dock AppGrid) is anchor edits on upstream-owned shell/services/AppSearch.js. No other unit touches AppSearch.js. No files/ payload.
+id = "15-dock-typo-search"
+kind = "fork"
+group = "shell"
+after = ["13-pkg-aur.sh"]
+provides = ["shell:dock-typo-search"]
+needs = []
+merges = []
+anchor_edit = true

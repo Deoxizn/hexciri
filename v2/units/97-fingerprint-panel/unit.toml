@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 12: was 96-clock-resync.sh; 96 converted to a unit in Wave 12, so the nearest preceding LEGACY entry (90, the same anchor 96 itself uses) is the new anchor. 96 precedes 97 in units/MANIFEST, so 97 still runs after 96.
 # Wave 3 unit (Phase 3): legacy patch 97-fingerprint-panel.sh converted with a Wave 3 adaptation to block00 (setup summon): its anchor was 'set -e\n\n\nsetup_sddm_config() {'; after adapted 40 the setup script reads 'set -e\n\n\n\n# A property of fprintd's default reader', so the anchor + the NEW tail are re-pointed at that comment. The preamble body itself is byte-identical.
 # Own-vs-upstream: Anchor edits on upstream-owned setup bin, menu.jsonc, shell.json, plugins README; the panel plugin files + enroll bin are Hexciri-new (upstream PR #20337 panel slice) shipped whole under files/. 98 anchor-edits 97's panel files (it does not re-ship them); 97 precedes 98 in units/MANIFEST, so 98 runs after 97.
 id = "97-fingerprint-panel"
 kind = "fork"
 group = "hardware"
-after = ["96-clock-resync.sh"]
+after = ["90-lpmd-arrow-wildcat.sh"]
 provides = ["fingerprint:panel"]
 needs = []
 merges = []

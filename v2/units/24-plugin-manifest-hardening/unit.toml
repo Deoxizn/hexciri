@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 3 Wave 12: was 23-lock-pam-hardening.sh; 23 converted to a unit in Wave 12, so the nearest preceding LEGACY entry (22, the same anchor 23 itself uses) is the new anchor. 23 precedes 24 in units/MANIFEST, so 24 still runs after 23.
 # Wave 2 unit (Phase 3): legacy patch 24-plugin-manifest-hardening.sh converted verbatim.
 # Own-vs-upstream: Upstream #19961 ported via anchor edits on upstream-owned PluginRegistry.qml + shell.qml; no whole-file ship, so future upstream changes to those files still apply.
 id = "24-plugin-manifest-hardening"
 kind = "fork"
 group = "shell"
-after = ["23-lock-pam-hardening.sh"]
+after = ["22-keyboard-layout-scale.sh"]
 provides = ["shell:plugin-manifest-hardening"]
 needs = []
 merges = []
