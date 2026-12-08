@@ -178,11 +178,13 @@ git_sync() {
     OLD_COMMIT="$(git -C "$CHECKOUT" rev-parse --short HEAD 2>/dev/null || echo none)"
     say_detail "Syncing Hexciri nyx with git: $CHECKOUT"
     git_retry git -C "$CHECKOUT" fetch --quiet origin "$BRANCH" || { detail "git fetch failed"; return 1; }
-    # Phase 4: no patch-time artifacts to restore. The legacy patch
-    # system is gone (patch 126's restore block deleted); nothing
-    # rewrites the checkout at install time anymore, so a dirty tree
-    # here means real local changes. The pull may then fail and the
-    # tarball fallback handles it, the update never dies here.
+    # Phase 4 fix: the install itself dirties the checkout (runtime
+    # edits to install.sh, hexciri-tools.toml, etc. from the live run).
+    # Patch 126's restore list is gone, but the dirt is still real, so
+    # restore the tree before pulling or --ff-only fails every time
+    # after an install has run. This discards install-time dirt only;
+    # real local changes in the checkout are not a supported workflow.
+    git -C "$CHECKOUT" restore . 2>>"$DETAIL_LOG" || { detail "git restore failed"; return 1; }
     git -C "$CHECKOUT" checkout --quiet "$BRANCH" 2>>"$DETAIL_LOG" || { detail "git checkout $BRANCH failed"; return 1; }
     git_retry git -C "$CHECKOUT" pull --ff-only --quiet origin "$BRANCH" || { detail "git pull --ff-only failed"; return 1; }
   else
