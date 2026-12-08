@@ -1,0 +1,17 @@
+# New unit (2026-12-07, GIF background fix): the shell's background
+# renderer uses a plain Image, which decodes one static frame and stops,
+# so a GIF wallpaper sat on its first frame forever. BackgroundMedia.qml
+# now renders GIF paths with AnimatedImage (QMovie-backed, same API as
+# Image) and keeps plain Image for stills. Runs after 184 in MANIFEST
+# order; the anchor is independent of every other shell edit (different
+# file), so order against other shell units does not matter.
+# Own-vs-upstream: Anchor edit on upstream-owned shell/Ui/BackgroundMedia.qml
+# (Loader/component section only); the still Image block is untouched.
+id = "185-background-gif-animated"
+kind = "fork"
+group = "shell"
+after = ["184-theme-set-applied-state"]
+provides = ["shell:background-gif"]
+needs = []
+merges = []
+anchor_edit = true
