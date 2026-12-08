@@ -1,0 +1,17 @@
+# New unit (2026-12-07, theme re-apply fix): theme-set records the applied
+# theme state after every apply, so the installer's theme step can skip
+# theme-set when nothing changed instead of re-applying (and restarting
+# the shell) on every update. Runs after 183 in MANIFEST order; the
+# anchor is independent of every other theme-set edit (different line),
+# so order against 109/140/174 does not matter.
+# Own-vs-upstream: Anchor edit on upstream-owned bin/hexciri-theme-set
+# (state-write block after the theme.name write, post-swap); the block
+# takes the theme-set path directly as argv[1], as in legacy patches.
+id = "184-theme-set-applied-state"
+kind = "fork"
+group = "theme"
+after = ["183-boot-splash-plymouth-shutdown"]
+provides = ["theme:applied-state"]
+needs = []
+merges = []
+anchor_edit = true

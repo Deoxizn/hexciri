@@ -133,3 +133,4 @@
 181-boot-splash-dracut
 182-stale-kernel-boot-entries
 183-boot-splash-plymouth-shutdown
+184-theme-set-applied-state

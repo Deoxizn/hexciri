@@ -1,0 +1,161 @@
+#!/usr/bin/env bash
+# hexciri-theme-applied-state: record + check what theme the staged theme
+# was applied from, so `hexciri update` can skip theme-set when nothing
+# changed instead of re-applying (and restarting the shell) every update.
+#
+# State file: ~/.local/state/hexciri/current/theme.applied-state
+#   hexciri-theme-applied-state-v1
+#   theme <name>
+#   source <sha256>
+#   templates <sha256>
+#
+# source = hash of the theme's source files as theme-set stages them: the
+# user theme dir (~/.config/hexciri/themes/<name>) overlaid on the shipped
+# theme dir ($HEXCIRI_PATH/themes/<name>), user files winning, .git
+# excluded. templates = hash of $HEXCIRI_PATH/default/themed (the files
+# theme-set-templates renders into the staged theme).
+#
+# Why a state file instead of comparing staged-vs-source (the old
+# colors.toml cmp, patch 166): the staged tree legitimately differs from
+# source, so a staged comparison can never match in general — for a
+# git-installed theme theme-set drops denied files (alacritty.toml, *.lua,
+# kitty.conf, vscode.json), generates colors.toml from alacritty.toml when
+# the theme ships none, and renders templates into it. Comparing
+# source-then (recorded at apply time) vs source-now is the only
+# comparison that is true exactly when the theme changed: it catches
+# every file change (backgrounds, unlock art, icons.theme — not just the
+# palette), and it never fires on a hand-tweaked staged file or a theme
+# with no source colors.toml. A missing state file means "apply once to
+# establish the baseline", never "skip".
+#
+# Usage: hexciri-theme-applied-state check <theme-name>  (exit 0 iff unchanged)
+#        hexciri-theme-applied-state write <theme-name>  (record current state)
+#        hexciri-theme-applied-state hash <theme-name>   (print source/templates lines)
+set -euo pipefail
+export LC_ALL=C
+
+STATE_FILE="$HOME/.local/state/hexciri/current/theme.applied-state"
+STATE_VERSION="hexciri-theme-applied-state-v1"
+HEXCIRI_PATH="${HEXCIRI_PATH:-/usr/share/hexciri}"
+SHIPPED_DIR="$HEXCIRI_PATH/themes"
+USER_DIR="$HOME/.config/hexciri/themes"
+TEMPLATES_DIR="$HEXCIRI_PATH/default/themed"
+
+# _list_files <dir> — sorted relative paths of the files theme-set stages
+# from a theme dir (.git excluded; theme-set never stages it either).
+# Symlinked files are listed too: theme-set's plain `cp -r` stages their
+# content for hand-made themes, so a change to the target must count.
+_list_files() {
+  local dir="$1"
+  [ -d "$dir" ] || return 0
+  ( cd "$dir" && find . \( -type f -o -type l \) ! -path './.git/*' ! -name '.git' -printf '%P\n' 2>/dev/null | LC_ALL=C sort )
+}
+
+# _hash_lines <dir> — "<sha256>  <relpath>" lines for a dir's staged files.
+_hash_lines() {
+  local dir="$1" f
+  _list_files "$dir" | while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    printf '%s  %s\n' "$(sha256sum "$dir/$f" | cut -d' ' -f1)" "$f"
+  done
+}
+
+# theme_source_hash <name> — sha256 of the merged source view (user wins
+# over shipped on same-path files). Prints "missing theme <name>" and
+# returns 0 with no hash when the theme exists in neither dir; callers
+# treat that as "cannot prove unchanged".
+theme_source_hash() {
+  local name="$1" shipped="$SHIPPED_DIR/$name" user="$USER_DIR/$name" tmp
+  if [ ! -d "$shipped" ] && [ ! -d "$user" ]; then
+    printf 'missing theme %s\n' "$name"
+    return 0
+  fi
+  tmp="$(mktemp -d)"
+  _list_files "$shipped" > "$tmp/shipped"
+  _list_files "$user" > "$tmp/user"
+  {
+    # Shipped files not shadowed by a user file at the same path...
+    comm -23 "$tmp/shipped" "$tmp/user" | while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      printf '%s  %s\n' "$(sha256sum "$shipped/$f" | cut -d' ' -f1)" "$f"
+    done
+    # ...plus every user file (the overlay wins).
+    while IFS= read -r f; do
+      [ -n "$f" ] || continue
+      printf '%s  %s\n' "$(sha256sum "$user/$f" | cut -d' ' -f1)" "$f"
+    done < "$tmp/user"
+  } | LC_ALL=C sort | sha256sum | cut -d' ' -f1
+  rm -rf "$tmp"
+}
+
+templates_hash() {
+  if [ ! -d "$TEMPLATES_DIR" ]; then
+    printf 'missing %s\n' "$TEMPLATES_DIR" | sha256sum | cut -d' ' -f1
+    return 0
+  fi
+  _hash_lines "$TEMPLATES_DIR" | sha256sum | cut -d' ' -f1
+}
+
+# _current <name> — prints "source <sha>" + "templates <sha>"; exit 1 when
+# the theme is in neither dir.
+_current() {
+  local name="$1" src
+  src="$(theme_source_hash "$name")"
+  case "$src" in
+    missing*) return 1 ;;
+  esac
+  printf 'source %s\n' "$src"
+  printf 'templates %s\n' "$(templates_hash)"
+}
+
+cmd_hash() {
+  local name="${1:-}"
+  [ -n "$name" ] || { echo "Usage: $0 hash <theme-name>" >&2; exit 1; }
+  _current "$name" || { echo "theme '$name' not found in $SHIPPED_DIR or $USER_DIR" >&2; exit 1; }
+}
+
+cmd_write() {
+  local name="${1:-}" src tpl tmp
+  [ -n "$name" ] || { echo "Usage: $0 write <theme-name>" >&2; exit 1; }
+  src="$(theme_source_hash "$name")"
+  case "$src" in
+    missing*) echo "theme '$name' not found in $SHIPPED_DIR or $USER_DIR" >&2; exit 1 ;;
+  esac
+  tpl="$(templates_hash)"
+  mkdir -p "$(dirname "$STATE_FILE")"
+  tmp="$STATE_FILE.tmp.$$"
+  {
+    printf '%s\n' "$STATE_VERSION"
+    printf 'theme %s\n' "$name"
+    printf 'source %s\n' "$src"
+    printf 'templates %s\n' "$tpl"
+  } > "$tmp" && mv "$tmp" "$STATE_FILE"
+}
+
+cmd_check() {
+  local name="${1:-}" src tpl
+  [ -n "$name" ] || exit 1
+  # The staged theme must actually exist: a wiped /usr/share + a kept
+  # HOME (or a first boot) must re-apply even if the state file survived.
+  [ -f "$HOME/.local/state/hexciri/current/theme.name" ] || exit 1
+  [ -d "$HOME/.local/state/hexciri/current/theme" ] || exit 1
+  [ "$(cat "$HOME/.local/state/hexciri/current/theme.name" 2>/dev/null | tr -d '[:space:]')" = "$name" ] || exit 1
+  [ -f "$STATE_FILE" ] || exit 1
+  [ "$(sed -n '1p' "$STATE_FILE" 2>/dev/null)" = "$STATE_VERSION" ] || exit 1
+  [ "$(sed -n '2p' "$STATE_FILE" 2>/dev/null)" = "theme $name" ] || exit 1
+  src="$(theme_source_hash "$name")"
+  case "$src" in
+    missing*) exit 1 ;;
+  esac
+  tpl="$(templates_hash)"
+  [ "$(sed -n '3p' "$STATE_FILE" 2>/dev/null)" = "source $src" ] || exit 1
+  [ "$(sed -n '4p' "$STATE_FILE" 2>/dev/null)" = "templates $tpl" ] || exit 1
+  exit 0
+}
+
+case "${1:-}" in
+  hash) shift; cmd_hash "$@" ;;
+  write) shift; cmd_write "$@" ;;
+  check) shift; cmd_check "$@" ;;
+  *) echo "Usage: $0 {hash|write|check} <theme-name>" >&2; exit 1 ;;
+esac

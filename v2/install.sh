@@ -781,7 +781,7 @@ current_theme_name() {
 # no fork, no theme re-apply, no settings touched at all.
 if [ "${LIGHT_SYNC:-0}" = "1" ]; then
   _ls_sha="$(installer_tree_sha)"
-  for _ls_f in hexciri-update-hexciri hexciri-theme-ansi hexciri-theme-color hexciri-theme-link hexciri-web-search hexciri-settings-tabs hexciri-launch-settings hexciri-font-maple-cn-present hexciri-hyprland-monitor-recover; do
+  for _ls_f in hexciri-update-hexciri hexciri-theme-ansi hexciri-theme-color hexciri-theme-applied-state hexciri-theme-link hexciri-web-search hexciri-settings-tabs hexciri-launch-settings hexciri-font-maple-cn-present hexciri-hyprland-monitor-recover; do
     if [ -f "$HEXCIRI_REPO_ROOT/v2/$_ls_f" ] && [ -d /usr/share/hexciri/bin ]; then
       if ! cmp -s "$HEXCIRI_REPO_ROOT/v2/$_ls_f" "/usr/share/hexciri/bin/$_ls_f" 2>/dev/null; then
         sudo install -Dm755 "$HEXCIRI_REPO_ROOT/v2/$_ls_f" "/usr/share/hexciri/bin/$_ls_f" && info "Light sync: updated /usr/share/hexciri/bin/$_ls_f"
@@ -2864,7 +2864,7 @@ sudo chmod +x "$HEXCIRI_PATH"/bin/* 2>/dev/null || true
 # git sync kept failing on the dirty checkout. Copy the repo bins
 # atomically (temp file in the bin dir + rename) so a running wrapper
 # keeps reading the old inode. Only copies when the content differs.
-for _rb in hexciri-update-hexciri hexciri-theme-ansi hexciri-theme-color hexciri-theme-link hexciri-web-search hexciri-settings-tabs hexciri-launch-settings hexciri-font-maple-cn-present; do
+for _rb in hexciri-update-hexciri hexciri-theme-ansi hexciri-theme-color hexciri-theme-applied-state hexciri-theme-link hexciri-web-search hexciri-settings-tabs hexciri-launch-settings hexciri-font-maple-cn-present; do
   if [ -f "$HEXCIRI_REPO_ROOT/v2/$_rb" ] && [ -d /usr/share/hexciri/bin ]; then
     if ! cmp -s "$HEXCIRI_REPO_ROOT/v2/$_rb" "/usr/share/hexciri/bin/$_rb" 2>/dev/null; then
       _rb_tmp="$(sudo mktemp /usr/share/hexciri/bin/.${_rb}.XXXXXX 2>/dev/null || echo "")"
@@ -4894,12 +4894,12 @@ unset _boot_esp _boot_cands _boot_found _boot_loader _cand _boot_efi_before _boo
 # theme regenerates the staged files from the same theme (safe, and
 # needed after the /usr/share tree was replaced), without changing it.
 # Fresh install: no current theme yet, pick the first dir as before.
-# The skip is evaluated BEFORE the step header (patch 166, 2026-12-04):
-# when the staged theme already matches, the step does not run at all --
-# no progress-bar entry, no theme-set, no shell restart. The step used
-# to print "Applying theme" on every update even when it skipped
-# internally, which read as a re-apply every update. APPLY_THEME is
-# still set in both paths: the SDDM step below reads it.
+# The skip is evaluated BEFORE the step header (patch 166, 2026-12-04,
+# reworked 2026-12-07): when the theme has not changed, the step does
+# not run at all -- no progress-bar entry, no theme-set, no shell
+# restart. The step used to print "Applying theme" on every update even
+# when it skipped internally, which read as a re-apply every update.
+# APPLY_THEME is still set in both paths: the SDDM step below reads it.
 DEFAULT_THEME=""
 THEME_DIRS=("$HEXCIRI_PATH"/themes/*/)
 if [ "${#THEME_DIRS[@]}" -ge 1 ] && [ -d "${THEME_DIRS[0]}" ]; then
@@ -4919,23 +4919,43 @@ fi
 unset _cur
 # APPLY_THEME is deliberately NOT unset: the SDDM step below reads it as
 # the applied (current on re-run, default on fresh) theme for its background.
-# Skip the re-apply when the staged theme already matches: theme-set
-# regenerates staged files, and running it on every re-run is how a
-# hand-tweaked staged file (or a theme switch made after install) got
-# stomped. Only re-apply when the theme changed or the staged files
-# are missing/different.
+# Skip the re-apply when the theme has not actually changed. Patch 166
+# compared only colors.toml, staged-vs-source, and that comparison can
+# never be true in general: the staged tree legitimately differs from
+# source (for a git-installed theme theme-set drops denied files, can
+# generate colors.toml from alacritty.toml when the theme ships none, and
+# renders templates into it), so a theme with no source colors.toml
+# re-applied on every update; and a change to any other theme file
+# (backgrounds, unlock art, icons.theme) never re-applied at all. The
+# applied-state file (v2/hexciri-theme-applied-state, written by
+# theme-set itself on every apply via unit 184, and here after an
+# installer apply) records the theme name + a hash of the theme's source
+# files + a hash of the render templates at apply time. The check is
+# source-then vs source-now: an unchanged theme skips theme-set entirely
+# (no shell restart), a changed theme applies once, and a missing state
+# file (first update after this lands, or a wiped staged theme) applies
+# once to establish the baseline.
 _theme_skip=0
-if [ "${IS_RERUN:-0}" = "1" ] && [ -n "$APPLY_THEME" ] && [ -f "$HOME/.local/state/hexciri/current/theme.name" ] && [ "$(cat "$HOME/.local/state/hexciri/current/theme.name" 2>/dev/null | tr -d '[:space:]')" = "$APPLY_THEME" ] && { cmp -s "$HEXCIRI_PATH/themes/$APPLY_THEME/colors.toml" "$HOME/.local/state/hexciri/current/theme/colors.toml" 2>/dev/null || cmp -s "$HOME/.config/hexciri/themes/$APPLY_THEME/colors.toml" "$HOME/.local/state/hexciri/current/theme/colors.toml" 2>/dev/null; }; then
+_theme_state_helper=""
+if [ -x "$HEXCIRI_REPO_ROOT/v2/hexciri-theme-applied-state" ]; then
+  _theme_state_helper="$HEXCIRI_REPO_ROOT/v2/hexciri-theme-applied-state"
+elif [ -x "$HEXCIRI_PATH/bin/hexciri-theme-applied-state" ]; then
+  _theme_state_helper="$HEXCIRI_PATH/bin/hexciri-theme-applied-state"
+fi
+if [ -n "$APPLY_THEME" ] && [ -n "$_theme_state_helper" ] && "$_theme_state_helper" check "$APPLY_THEME" 2>/dev/null; then
   _theme_skip=1
 fi
 if [ "$_theme_skip" = "1" ]; then
-  info "Theme already applied: $APPLY_THEME (staged files match, skipping re-apply)"
+  info "Theme already applied: $APPLY_THEME (unchanged since last apply, skipping re-apply)"
 else
   step "Applying theme"
   if [ -n "$APPLY_THEME" ]; then
     if [ -x "$HEXCIRI_PATH/bin/hexciri-theme-set" ]; then
       if "$HEXCIRI_PATH/bin/hexciri-theme-set" "$APPLY_THEME"; then
         info "Theme applied: $APPLY_THEME"
+        if [ -n "$_theme_state_helper" ]; then
+          "$_theme_state_helper" write "$APPLY_THEME" 2>/dev/null || warn "could not record applied theme state, next update will re-apply the theme once"
+        fi
       else
         warn "hexciri-theme-set $APPLY_THEME failed, not fatal. Set a theme after reboot: hexciri-theme-set <theme>"
       fi
@@ -4946,7 +4966,7 @@ else
     warn "No themes found to apply, skipping theme apply."
   fi
 fi
-unset _theme_skip
+unset _theme_skip _theme_state_helper
 
 # Patch 178: repair icons clobbered by app updates. The icons sync runs
 # on theme-set, but on a re-run with an unchanged theme theme-set is
