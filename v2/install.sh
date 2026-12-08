@@ -282,9 +282,11 @@ hc_summary() {
     _HC_STEP_N="$_HC_STEP_TOTAL"
     _hc_show "Done"
   fi
-  _ptotal=0; _papplied=0; _pskipped=0
+  _ptotal=0; _papplied=0; _pskipped=0; _pcount_read=0
   if [ -f "${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}" ]; then
-    read -r _ptotal _papplied _pskipped < "${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}" 2>/dev/null || true
+    if read -r _ptotal _papplied _pskipped < "${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}" 2>/dev/null; then
+      _pcount_read=1
+    fi
   fi
   if [ "$_ptotal" -eq 0 ]; then
     _ptotal=0
@@ -308,8 +310,15 @@ hc_summary() {
   {
     printf '%s\n' ""
     printf '%s\n' "$_title"
-    if [ "$_papplied" -gt 0 ] || [ "$_pskipped" -gt 0 ]; then
-      printf '  Units: %s total (%s applied, %s already current)\n' "$_ptotal" "$_papplied" "$_pskipped"
+    # Display: only units that actually applied are shown. When nothing
+    # applied the tree is up to date; the skipped count is not shown.
+    # No count file (non-compact mode) falls back to the total.
+    if [ "$_pcount_read" = "1" ]; then
+      if [ "$_papplied" -gt 0 ]; then
+        printf '  Units: %s applied\n' "$_papplied"
+      else
+        printf '  Units: up to date\n'
+      fi
     else
       printf '  Units: %s total\n' "$_ptotal"
     fi

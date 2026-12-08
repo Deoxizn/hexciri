@@ -294,7 +294,9 @@ for _id in "${UNIT_IDS[@]}"; do
   _AP_N=$((_AP_N + 1))
   _ap_show "$_id"
   if [ "$_MODE" = "incremental" ] && [ -n "${_skip[$_id]:-}" ]; then
-    printf 'unit %s: state-skipped (unchanged)\n' "$_id" >>"$_patch_log"
+    # Display: unchanged units are not listed. Only units that actually
+    # applied get a log line; the counters still feed the summary and
+    # the count file.
     _U_SKIPPED=$((_U_SKIPPED + 1))
     _AP_SKIPPED=$((_AP_SKIPPED + 1))
     continue
@@ -314,8 +316,15 @@ mkdir -p "$STATE_DIR"
     printf '%s  %s\n' "$(python3 "$UNIT_META" sha "$UNITS_DIR/$_u")" "$_u"
   done
 } > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
-printf 'units: mode %s, %s applied, %s state-skipped\n' "$_MODE" "$_U_APPLIED" "$_U_SKIPPED" >>"$_patch_log"
-printf 'units: %s total (%s applied, %s skipped)\n' "$_AP_TOTAL" "$_AP_APPLIED" "$_AP_SKIPPED" >>"$_patch_log"
+# Display: only applied units are listed (above, one line each). When
+# nothing applied the tree is up to date; the skipped count is not shown.
+if [ "$_U_APPLIED" -gt 0 ]; then
+  printf 'units: mode %s, %s applied (of %s total)\n' "$_MODE" "$_U_APPLIED" "$_AP_TOTAL" >>"$_patch_log"
+  printf 'units: %s applied (of %s total)\n' "$_AP_APPLIED" "$_AP_TOTAL" >>"$_patch_log"
+else
+  printf 'units: mode %s, up to date (%s total)\n' "$_MODE" "$_AP_TOTAL" >>"$_patch_log"
+  printf 'units: up to date (%s total)\n' "$_AP_TOTAL" >>"$_patch_log"
+fi
 
 # Compact count file for install.sh's summary (total applied skipped).
 if [ "$_AP_COMPACT" = "1" ] && [ -n "${HEXCIRI_PATCH_COUNT_FILE:-}" ]; then
