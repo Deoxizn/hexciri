@@ -3719,7 +3719,7 @@ info "PASS: placement verified"
 # every absolute system destination (DESTDIR-style, used by the patch
 # sim's fake root), HEXCIRI_PROC_SYS overrides /proc/sys for the
 # watchdog read. Both are unset in normal use.
-step "Placing staged system configs (patches 38/39/48/55/62/63/64/65)"
+step "Placing staged system configs (patches 39/48/55/62/63/64/65)"
 sudo -v 2>/dev/null || warn "sudo timestamp refresh failed, staged system-config installs may be refused (re-run hexciri update)"
 _SYSROOT="${HEXCIRI_SYSROOT:-}"
 _PROC_SYS="${HEXCIRI_PROC_SYS:-/proc/sys}"
@@ -3774,8 +3774,6 @@ place_staged_user_file() {
   fi
 }
 
-# Patch 38: SDDM waits for the real GPU driver before starting.
-place_staged_system_file "etc/systemd/system/sddm.service.d/10-hexciri-wait-drm.conf" "$_SYSROOT/etc/systemd/system/sddm.service.d/10-hexciri-wait-drm.conf" 644 _SYSTEMD_CHANGED
 # Patch 179: Omarchy 4.6 login screen (greetd). PAM files need no
 # daemon-reload; the systemd drop-ins do.
 place_staged_system_file "etc/pam.d/greetd-greeter" "$_SYSROOT/etc/pam.d/greetd-greeter" 644
