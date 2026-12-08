@@ -24,8 +24,7 @@ if (global.shutting_down) {
   Window.SetBackgroundTopColor(0, 0, 0);
   Window.SetBackgroundBottomColor(0, 0, 0);
   logo.sprite.SetOpacity(0);
-  shutdown.sprite = Sprite();
-  shutdown.sprite.SetZ(-10);
+  shutdown.sprites = [];
 }
 
 # Use these to adjust the progress bar timing
@@ -44,12 +43,24 @@ global.max_progress = 0.0;  # Track the maximum progress reached to prevent back
 # Window size the sprites were last laid out for
 global.layout_width = 0;
 global.layout_height = 0;
+global.layout_displays = 0;
+
+# How many displays Plymouth reports, via the indexed Window size
+# (out of range returns 0, which ends the count). The Darkscratch theme
+# uses the same loop.
+fun display_count() {
+  count = 0;
+  while (Window.GetWidth(count)) count++;
+  return count;
+}
 
 fun refresh_callback() {
   # Displays can show up after this script ran, e.g. a Thunderbolt monitor
   # whose DisplayPort tunnel comes up after plymouthd started. The window
   # grows to the largest display, so re-center everything when it changes.
-  if (Window.GetWidth() != global.layout_width || Window.GetHeight() != global.layout_height) {
+  # A display appearing or going away without changing the largest size
+  # still changes the per-display layout, so count it too.
+  if (Window.GetWidth() != global.layout_width || Window.GetHeight() != global.layout_height || display_count() != global.layout_displays) {
     layout();
   }
 
@@ -239,26 +250,51 @@ Plymouth.SetQuitFunction(quit_callback);
 
 #----------------------------------------- Layout --------------------------------
 
+# Center the shutdown image on display `index` at native size so pixel art
+# stays crisp; only a display larger than a 4K reference canvas scales the
+# icon up, by the smallest whole factor that covers it. Using the same
+# 3840x2160 reference for both the 456x72 themed icon and the 3840x2160
+# fallback keeps sizing and alignment identical in either case.
+fun layout_shutdown_sprite(index) {
+  if (!shutdown.sprites[index]) {
+    shutdown.sprites[index] = Sprite();
+    shutdown.sprites[index].SetZ(-10);
+  }
+  width = Window.GetWidth(index);
+  height = Window.GetHeight(index);
+  scale = Math.Max(width / 3840, height / 2160);
+  if (scale <= 1) scale = 1;
+  else if (scale > Math.Int(scale)) scale = Math.Int(scale) + 1;
+  swidth = shutdown.image.GetWidth() * scale;
+  sheight = shutdown.image.GetHeight() * scale;
+  if (scale == 1) shutdown.sprites[index].SetImage(shutdown.image);
+  else shutdown.sprites[index].SetImage(shutdown.image.Scale(swidth, sheight));
+  shutdown.sprites[index].SetX(Window.GetX(index) + width / 2 - swidth / 2);
+  shutdown.sprites[index].SetY(Window.GetY(index) + height / 2 - sheight / 2);
+  shutdown.sprites[index].SetOpacity(1);
+}
+
 # Center the logo, dialogue and progress bar for the current window size
 fun layout() {
   global.layout_width = Window.GetWidth();
   global.layout_height = Window.GetHeight();
+  global.layout_displays = display_count();
 
   if (global.shutting_down) {
-    # Center at native size so pixel art stays crisp; only a window larger than
-    # a 4K reference canvas scales the icon up, by the smallest whole factor
-    # that covers it. Using the same 3840x2160 reference for both the 456x72
-    # themed icon and the 3840x2160 fallback keeps sizing and alignment
-    # identical in either case.
-    scale = Math.Max(global.layout_width / 3840, global.layout_height / 2160);
-    if (scale <= 1) scale = 1;
-    else if (scale > Math.Int(scale)) scale = Math.Int(scale) + 1;
-    shutdown.width = shutdown.image.GetWidth() * scale;
-    shutdown.height = shutdown.image.GetHeight() * scale;
-    if (scale == 1) shutdown.sprite.SetImage(shutdown.image);
-    else shutdown.sprite.SetImage(shutdown.image.Scale(shutdown.width, shutdown.height));
-    shutdown.sprite.SetX(global.layout_width / 2 - shutdown.width / 2);
-    shutdown.sprite.SetY(global.layout_height / 2 - shutdown.height / 2);
+    # One centered copy per display, not one copy centered in the max
+    # canvas: Plymouth renders a single virtual canvas (the largest
+    # display's size) and each display shows its window into it, so a
+    # single centered sprite only lands on displays whose window covers
+    # the canvas center. Per-display sprites guarantee the shutdown image
+    # on every head Plymouth creates, at any size or arrangement.
+    count = display_count();
+    for (index = 0; index < count; index++) {
+      layout_shutdown_sprite(index);
+    }
+    # Hide sprites for displays that went away since the last layout.
+    for (index = count; shutdown.sprites[index]; index++) {
+      shutdown.sprites[index].SetOpacity(0);
+    }
   }
 
   logo.sprite.SetX(global.layout_width / 2 - logo.image.GetWidth() / 2);

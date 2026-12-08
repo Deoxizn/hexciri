@@ -13,6 +13,12 @@
 #   - hexciri-shutdown-splash.service runs `shutdown-handoff wait` in ExecStop,
 #     holding graphical sessions and the display manager open until Plymouth
 #     has finished showing the splash and answered `--ping`.
+#   - After the VT switch the GPU retrains its links; a DisplayPort link can
+#     still be down when plymouthd enumerates heads a moment later, and a head
+#     Plymouth never creates stays black for the whole shutdown. The handoff
+#     therefore re-probes every connector and waits briefly for the ones that
+#     were lit before the switch to report connected again, before plymouthd
+#     starts. General: it iterates sysfs, no monitor is named.
 
 set -uo pipefail
 
@@ -20,7 +26,8 @@ dri=/dev/dri
 drm_sysfs=/sys/class/drm
 handoff_tty=/dev/tty63
 handoff_vt=63
-wait_timeout=4
+wait_timeout=1
+reprobe_timeout=2
 wait_interval=0.02
 
 # Returns /dev/dri/cardN paths that have a connected output in sysfs, or all
@@ -51,6 +58,43 @@ connected_cards() {
   fi
 }
 
+# Connectors reporting connected in sysfs, one status path per line.
+connected_connectors() {
+  local status
+  for status in "$drm_sysfs"/card*-*/status; do
+    [[ -r $status ]] || continue
+    [[ $(<"$status") == "connected" ]] || continue
+    printf '%s\n' "$status"
+  done
+}
+
+# Forces the driver to re-evaluate every connector's link state (sysfs
+# `detect`): a link that dropped during the VT switch and has not been
+# re-noticed yet reports connected again once it is really up.
+reprobe_connectors() {
+  local status
+  for status in "$drm_sysfs"/card*-*/status; do
+    [[ -w $status ]] || continue
+    echo detect >"$status" 2>/dev/null || true
+  done
+}
+
+# Waits until every connector path in "$@" reports connected again, for
+# $reprobe_timeout seconds at most. Connectors that vanished from sysfs
+# are skipped; an empty list returns at once. Bounded: never block shutdown.
+wait_for_connectors() {
+  local deadline=$((SECONDS + reprobe_timeout)) status ok
+  while :; do
+    ok=1
+    for status in "$@"; do
+      [[ -r $status ]] || continue
+      [[ $(<"$status") == "connected" ]] || { ok=0; break; }
+    done
+    (( ok == 1 || SECONDS >= deadline )) && return 0
+    sleep 0.05
+  done
+}
+
 # Switches to a KD_GRAPHICS VT so logind revokes the active compositor's DRM
 # master without disabling its CRTCs or letting fbcon paint over the screen.
 # logind watches tty0/active asynchronously rather than holding VT_PROCESS, so
@@ -59,6 +103,11 @@ connected_cards() {
 handoff_displays() {
   local -a cards=()
   mapfile -t cards < <(connected_cards)
+
+  # Connectors lit before the VT switch: the wait below knows which ones
+  # have to come back before Plymouth enumerates heads.
+  local -a wanted=()
+  mapfile -t wanted < <(connected_connectors)
 
   python3 -I - "$handoff_tty" "$handoff_vt" "${cards[@]}" <<'EOF'
 import errno
@@ -125,6 +174,14 @@ for card in cards:
             pass
         os.close(fd)
 EOF
+
+  # The VT switch retrains the GPU's links; a DisplayPort link can still be
+  # down when plymouthd enumerates heads a moment later, and a head Plymouth
+  # never creates stays black for the whole shutdown. Re-probe every
+  # connector, then wait briefly for the ones that were lit before the
+  # switch to report connected again. Bounded: never block shutdown.
+  reprobe_connectors
+  wait_for_connectors "${wanted[@]}"
 }
 
 # Waits until any active or queued plymouth shutdown unit finishes starting
@@ -132,6 +189,10 @@ EOF
 # Plymouth shutdown unit is starting (e.g. manual stop, soft-reboot, or
 # plymouth.enable=0). Bounded polling is used because systemctl has no CLI
 # primitive to block on an already-queued start job from another unit's ExecStop.
+# Post-conversion: bounded to 1s (was 4s) — the shutdown wait goes 3s -> 1s.
+# If Plymouth is slower than that, sessions exit first and the splash may flash
+# in late instead of holding the shutdown; the unit's TimeoutStopSec=1s is the
+# backstop, so the wait is cut off rather than left running either way.
 wait_for_plymouth() {
   local -a units=(
     plymouth-reboot.service

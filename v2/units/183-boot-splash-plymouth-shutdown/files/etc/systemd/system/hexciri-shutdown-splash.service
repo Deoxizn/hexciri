@@ -11,6 +11,12 @@
 # any Before=/After= between a stopping unit and a starting unit forces the stop
 # to finish first, which would invert the handoff. Instead, ExecStop waits for
 # any active plymouth-*.service start job to complete.
+#
+# Post-conversion: the stop wait is bounded to 1s (was 5s) — the shutdown wait
+# goes 3s -> 1s. No 3s value exists anywhere in the tree; the wait Devi sees is
+# this ExecStop polling while Plymouth starts, capped by this timeout. If
+# Plymouth needs longer than 1s to take over, sessions exit first and the
+# splash may flash in late rather than hold the shutdown.
 [Unit]
 Description=Keep graphical sessions alive until Plymouth takes over on shutdown
 
@@ -18,5 +24,5 @@ Description=Keep graphical sessions alive until Plymouth takes over on shutdown
 Type=oneshot
 RemainAfterExit=yes
 ExecStop=/usr/share/hexciri/default/splash/shutdown-handoff wait
-TimeoutStopSec=5s
+TimeoutStopSec=1s
 SyslogIdentifier=hexciri-shutdown-splash
