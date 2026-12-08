@@ -1,0 +1,11 @@
+# Phase 4 unit: legacy patch 73-screensaver.sh converted verbatim (the menu-restore python block is edits/block00.py; the source-rename + zstandard python heredocs stay inline in run.sh, they edit the extracted source tree, not FORK_OUT; the never-called fork_detail helper is dropped).
+# Own-vs-upstream: Forward-port of upstream omarchy-screensaver 1.3.1 + ttfx 0.5.1: cargo build with omarchy->hexciri source renames, ttfx from the Omarchy rc package first (cargo fallback), binaries to /usr/lib/hexciri-screensaver + /usr/local/bin/ttfx, stamp .hexciri-built; already-current gate skips the build. FORK_OUT half: asserts the rename map produced the hexciri launcher/lock paths, restores the System > Screensaver menu row (edits/block00.py) that patch 02 deleted. The install.sh _dead companion edit is folded into committed install.sh (no system.screensaver reference remains). No files/ payload.
+# Anchor: after 110-screensaver-prebuilt.sh (pipeline order: 110 installs the prebuilt binaries + stamps, 73 then no-ops its build; metadata under the Phase 4 runner, MANIFEST placement preserves the order).
+id = "73-screensaver"
+kind = "fork"
+group = "screensaver"
+after = ["110-screensaver-prebuilt.sh"]
+provides = ["screensaver:screensaver"]
+needs = []
+merges = []
+anchor_edit = true

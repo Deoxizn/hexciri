@@ -1,0 +1,31 @@
+#!/bin/bash
+# hexciri:summary=Skip fingerprint at the greetd login screen when no reader or prints
+# hexciri:hidden=true
+#
+# pam_exec gate for /etc/pam.d/hexciri-login (patch 180): PAM runs this as
+# root, so fprintd-list can list the login user's prints. Exit 0 skips
+# pam_fprintd, exit 1 attempts it. Any failure degrades to password-only,
+# never to a login failure. HEXCIRI_LID_CLOSED_BIN overrides the lid
+# helper path (tests); default is the fork's renamed upstream helper.
+set -euo pipefail
+
+LID_CLOSED_BIN="${HEXCIRI_LID_CLOSED_BIN:-/usr/share/hexciri/bin/hexciri-hw-laptop-closed}"
+
+# Lid shut: the reader is unreachable (same gate as sudo/polkit).
+if [ -x "$LID_CLOSED_BIN" ] && "$LID_CLOSED_BIN" 2>/dev/null; then
+  exit 0
+fi
+
+# No fprintd tooling, or no login user named: no attempt.
+command -v fprintd-list >/dev/null 2>&1 || exit 0
+[ -n "${PAM_USER:-}" ] || exit 0
+
+# Enrolled prints for the login user? fprintd-list prints one
+# " - #N: <finger>" line per enrolled print (same shape install.sh's
+# hexciri_finger_enrolled greps for). Anything else (no device, no
+# prints, a wedged daemon) means password-only. Bounded: a stalled
+# fprintd must not hold up the login screen.
+if timeout 5 fprintd-list "$PAM_USER" 2>/dev/null | grep -qE '^[[:space:]]*-[[:space:]]*#[0-9]+:'; then
+  exit 1
+fi
+exit 0

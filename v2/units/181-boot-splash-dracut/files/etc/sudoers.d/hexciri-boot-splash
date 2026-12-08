@@ -1,0 +1,8 @@
+# The boot splash bakes the theme colors into the initramfs, so a theme
+# change rebuilds the image in the background: the theme hook runs
+# hexciri-boot-sync-dracut with sudo -n, and there is no terminal to carry
+# a password prompt there. The grant covers the sync helper and nothing
+# else; it takes no arguments from the hook, and --record from the
+# installer. The helper only rebuilds initramfs images (or prints and
+# records its input hash), and it no-ops when nothing changed.
+%wheel ALL=(root) NOPASSWD: /usr/share/hexciri/bin/hexciri-boot-sync-dracut "", /usr/share/hexciri/bin/hexciri-boot-sync-dracut --record

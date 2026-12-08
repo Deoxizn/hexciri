@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 4 (screensaver): was 110-screensaver-prebuilt.sh; 110-screensaver-prebuilt converted to a unit in Phase 4 (screensaver), so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 110-screensaver-prebuilt itself uses) is the new anchor. Under the Phase 4 runner after is historical metadata only; 110-screensaver-prebuilt precedes 42-screenrecord-faststart in units/MANIFEST, so 42-screenrecord-faststart still runs after 110-screensaver-prebuilt.
 # Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Wave 15 unit (Phase 3): legacy patch 42-screenrecord-faststart.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #20105 faststart half (idea-port only): finalize adds -movflags +faststart in bin/hexciri-capture-screenrecording (anchor edit; the 4K-cap half does not port — the fork rewrite already caps, no region machinery). No files/ payload.
 id = "42-screenrecord-faststart"
 kind = "fork"
 group = "shell"
-after = ["110-screensaver-prebuilt.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["shell:screenrecord-faststart"]
 needs = []
 merges = []

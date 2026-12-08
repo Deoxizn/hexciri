@@ -1,3 +1,4 @@
+110-screensaver-prebuilt
 00-compat-alias
 01-binds
 06-sddm-about
@@ -59,7 +60,9 @@
 67-terminal-fastpath
 68-browser-handoff-flags
 71-bluetooth-rfkill-hci
+73-screensaver
 74-windows-key
+77-screensaver-per-monitor
 81-hwp-dynamic-boost
 82-hardware-menu-labels
 83-qml-defer-unplaced
@@ -78,6 +81,7 @@
 97-fingerprint-panel
 98-fingerprint-management
 99-once-bin-aur
+101-plain-repack
 102-superwhisper-bin-repack
 103-icons-sync-strata-hp
 106-plugin-add-branch
@@ -124,4 +128,8 @@
 174-retroarch-theme
 175-instant-answers-bangs
 177-shell-restart-no-theme-cover
+179-greetd-login-screen
+180-greetd-fingerprint-login
+181-boot-splash-dracut
 182-stale-kernel-boot-entries
+183-boot-splash-plymouth-shutdown

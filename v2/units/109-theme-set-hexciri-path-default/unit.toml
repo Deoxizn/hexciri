@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 4: was 101-plain-repack.sh; 101 converted to a unit in Phase 4, so the nearest preceding LEGACY entry (77-screensaver-per-monitor.sh, the same anchor 101 itself uses) is the new anchor. 101-plain-repack precedes 109-theme-set-hexciri-path-default in units/MANIFEST, so 109-theme-set-hexciri-path-default still runs after 101-plain-repack.
 # Anchor re-pointed in Phase 3 Wave 13: was 102-superwhisper-bin-repack.sh; 102 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (101, the same anchor 102 itself uses) is the new anchor. 102 precedes 109 in units/MANIFEST, so 109 still runs after 102.
 # Anchor re-pointed in Phase 3 Wave 11: was 106-plugin-add-branch.sh; 106 converted to a unit in Wave 11, so the nearest preceding LEGACY entry (102, the same anchor 106 itself uses) is the new anchor. 106 precedes 109 in units/MANIFEST, so 109 still runs after 106.
 # Wave 6 unit (Phase 3): legacy patch 109-theme-set-hexciri-path-default.sh converted verbatim.
@@ -5,7 +6,7 @@
 id = "109-theme-set-hexciri-path-default"
 kind = "fork"
 group = "theme"
-after = ["101-plain-repack.sh"]
+after = ["77-screensaver-per-monitor.sh"]
 provides = ["theme:hexciri-path-default"]
 needs = []
 merges = []

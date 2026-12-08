@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 4: was 101-plain-repack.sh; 101 converted to a unit in Phase 4, so the nearest preceding LEGACY entry (77-screensaver-per-monitor.sh, the same anchor 101 itself uses) is the new anchor. 101-plain-repack precedes 111-restart-quiet in units/MANIFEST, so 111-restart-quiet still runs after 101-plain-repack.
 # Wave 15 unit (Phase 3): legacy patch 111-restart-quiet.sh converted verbatim.
 # Own-vs-upstream: Hexciri-original (Devi 2026-12-03): the two shell-restart success echoes in bin/hexciri-update-restart (patch 08 sections 8d/8f) are gated on HEXCIRI_VERBOSE (anchor edits; the strings stay so install.sh placement verification passes; the failure line stays unconditional). No files/ payload.
 id = "111-restart-quiet"
 kind = "fork"
 group = "other"
-after = ["101-plain-repack.sh"]
+after = ["77-screensaver-per-monitor.sh"]
 provides = ["other:restart-quiet"]
 needs = []
 merges = []

@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 4 (screensaver): was 110-screensaver-prebuilt.sh; 110-screensaver-prebuilt converted to a unit in Phase 4 (screensaver), so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 110-screensaver-prebuilt itself uses) is the new anchor. Under the Phase 4 runner after is historical metadata only; 110-screensaver-prebuilt precedes 35-notification-toast-skip in units/MANIFEST, so 35-notification-toast-skip still runs after 110-screensaver-prebuilt.
 # Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Wave 15 unit (Phase 3): legacy patch 35-notification-toast-skip.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #20145 port: IPC invokeAction acts on service.newestLive() instead of toasts.get(0) in shell/plugins/notifications/Service.qml (anchor edit). No files/ payload.
 id = "35-notification-toast-skip"
 kind = "fork"
 group = "shell"
-after = ["110-screensaver-prebuilt.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["shell:notification-toast-skip"]
 needs = []
 merges = []

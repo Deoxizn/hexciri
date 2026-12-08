@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 4 (screensaver): was 110-screensaver-prebuilt.sh; 110-screensaver-prebuilt converted to a unit in Phase 4 (screensaver), so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 110-screensaver-prebuilt itself uses) is the new anchor. Under the Phase 4 runner after is historical metadata only; 110-screensaver-prebuilt precedes 54-firmware-exit2 in units/MANIFEST, so 54-firmware-exit2 still runs after 110-screensaver-prebuilt.
 # Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Wave 15 unit (Phase 3): legacy patch 54-firmware-exit2.sh converted verbatim.
 # Own-vs-upstream: Hexciri-original (Devi 2026-11-27): fwupdmgr exit 2 is 'no updates', not a failure, in bin/hexciri-update-firmware (anchor edit; exit code captured, 2 prints and exits 0, other non-zero still fails). No files/ payload.
 id = "54-firmware-exit2"
 kind = "fork"
 group = "other"
-after = ["110-screensaver-prebuilt.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["other:firmware-exit2"]
 needs = []
 merges = []

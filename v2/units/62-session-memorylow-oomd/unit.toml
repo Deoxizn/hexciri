@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 4 (screensaver): was 110-screensaver-prebuilt.sh; 110-screensaver-prebuilt converted to a unit in Phase 4 (screensaver), so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 110-screensaver-prebuilt itself uses) is the new anchor. Under the Phase 4 runner after is historical metadata only; 110-screensaver-prebuilt precedes 62-session-memorylow-oomd in units/MANIFEST, so 62-session-memorylow-oomd still runs after 110-screensaver-prebuilt.
 # Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Anchor re-pointed in Phase 3 Wave 15: was 54-firmware-exit2.sh; 54-firmware-exit2 converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 54-firmware-exit2 itself uses) is the new anchor. 54-firmware-exit2 precedes 62-session-memorylow-oomd in units/MANIFEST, so 62-session-memorylow-oomd still runs after 54-firmware-exit2.
 # Anchor re-pointed in Phase 3 Wave 14: was 61-bar-tooltips.sh; 61-bar-tooltips converted to a unit in Wave 14, so the nearest preceding LEGACY entry (54-firmware-exit2.sh, the same anchor 61-bar-tooltips itself uses) is the new anchor. 61-bar-tooltips precedes 62-session-memorylow-oomd in units/MANIFEST, so 62-session-memorylow-oomd still runs after 61-bar-tooltips.
@@ -6,7 +7,7 @@
 id = "62-session-memorylow-oomd"
 kind = "fork"
 group = "power"
-after = ["110-screensaver-prebuilt.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["power:session-memorylow-oomd"]
 needs = []
 merges = []

@@ -1,0 +1,10 @@
+# Phase 4 unit: legacy patch 183-boot-splash-plymouth-shutdown.sh converted verbatim (two python blocks verbatim: staged-file edits + install.sh edits, NOT folded at 8c84a279, so block01 applies them at runtime; runs after 181 by MANIFEST order).
+# Own-vs-upstream: Hexciri-original port of upstream Omarchy 4.6.0 Plymouth shutdown splash: theme + handoff + hold service + plymouth overrides + drop-ins + icon renderer staged whole under files/ (13 files + 7 PNGs). The two python blocks are verbatim: block00 edits 179's writer/caller + 181's dracut start hook (shutdown-icon publish, caller check, plymouth-start boot mask); block01 edits install.sh (CORE_PKGS plymouth, unban, placements -- including the four dracut-module files 181 staged but never installed -- provision step). The install.sh edits are NOT folded at 8c84a279 (markers absent), so block01 applies them at runtime; re-run skips. Runs after 181 by MANIFEST order (both anchor on 180; the combined runner cannot express unit-after-unit).
+id = "183-boot-splash-plymouth-shutdown"
+kind = "fork"
+group = "splash"
+after = ["180-greetd-fingerprint-login.sh"]
+provides = ["splash:plymouth-shutdown"]
+needs = []
+merges = []
+anchor_edit = true

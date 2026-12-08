@@ -12,8 +12,8 @@
 #      binds can be tested: Brave Origin, zathura, imv, zed, Obsidian, mpv)
 #   2. Download omacom/omarchy at the pinned commit as a tarball (no git, no auth),
 #      verify SHA from the tarball top dir, then fork and rename the shell
-#      (fork patches live in v2/patches-legacy/, one file per patch,
-#      applied in order by the combined runner v2/units/apply.sh).
+#      (fork edits live in v2/units/, one unit per patch,
+#      applied in MANIFEST order by the units runner v2/units/apply.sh).
 #      On a re-run the fork is CACHED (2026-11-24, Devi: every update re-forked
 #      Omarchy from scratch): if the fork fingerprint (fork code + pinned
 #      commit + repo files copied into the fork) is unchanged, the download
@@ -288,7 +288,7 @@ hc_summary() {
   fi
   if [ "$_ptotal" -eq 0 ]; then
     _ptotal=0
-    for _mf in "$INSTALLER_DIR/units/MANIFEST" "$INSTALLER_DIR/patches-legacy/MANIFEST"; do
+    for _mf in "$INSTALLER_DIR/units/MANIFEST"; do
       [ -f "$_mf" ] && _ptotal=$((_ptotal + $(grep -cve '^[[:space:]]*#' -e '^[[:space:]]*$' "$_mf" 2>/dev/null || true)))
     done
     unset _mf
@@ -309,9 +309,9 @@ hc_summary() {
     printf '%s\n' ""
     printf '%s\n' "$_title"
     if [ "$_papplied" -gt 0 ] || [ "$_pskipped" -gt 0 ]; then
-      printf '  Patches: %s total (%s applied, %s already current)\n' "$_ptotal" "$_papplied" "$_pskipped"
+      printf '  Units: %s total (%s applied, %s already current)\n' "$_ptotal" "$_papplied" "$_pskipped"
     else
-      printf '  Patches: %s total\n' "$_ptotal"
+      printf '  Units: %s total\n' "$_ptotal"
     fi
     printf '  Themes installed: %s\n' "$_themes"
     printf '  Warnings: %s\n' "${_HC_WARN_COUNT:-0}"
@@ -351,17 +351,17 @@ FORK_FP=""
 #   upstream_fingerprint(): fork+rename+rewrite core only (fork marker
 #     -> patches marker) + pinned commit. Changes only when the
 #     upstream fork itself changes.
-#   patch_fingerprint(): v2/units/* + v2/patches-legacy/* (MANIFEST
-#     listed) + v2/repacks/*/* + v2/lib/* + repo files copied into
-#     the fork (theme hooks, theme tooling, custom Lua), all as
-#     "<sha>  <relative-path>" lines, sorted. Changes when a unit,
-#     a legacy patch, a repack, or a repo file changes. A patch
+#   patch_fingerprint(): v2/units/* + v2/repacks/*/* + v2/lib/* +
+#     repo files copied into the fork (theme hooks, theme tooling,
+#     custom Lua), all as "<sha>  <relative-path>" lines, sorted.
+#     Changes when a unit, a repack, or a repo file changes. A unit
 #     change moves ONLY this fingerprint now, never upstream/system,
 #     so the updater re-applies the fork instead of re-running the
 #     whole installer. (Phase 2 cutover, 2026-12-07: the old Settings
-#     sed range is gone; provision's widened range covers that step.)
+#     sed range is gone; provision's widened range covers that step.
+#     Phase 4: the legacy patch list is gone.)
 #   installer_tree_sha(): install.sh + v2/units/* +
-#     v2/patches-legacy/* + v2/repacks/*/* + v2/lib/* +
+#     v2/repacks/*/* + v2/lib/* +
 #     v2/hexciri-update-hexciri + v2/hexciri-tools.toml, same
 #     sorted-relative-path scheme, output "hexciri-tree-v2:<sha>".
 #     What hexciri-update-hexciri compares against
@@ -423,19 +423,6 @@ _hash_tree_rel() {
     printf 'missing dir %s\n' "$_dir"
   fi
 }
-_hash_legacy_list() {
-  # patches-legacy: MANIFEST + apply.sh + the MANIFEST-listed files
-  # only, so a dead reference file in the dir cannot move the hash.
-  local _m="$HEXCIRI_REPO_ROOT/v2/patches-legacy/MANIFEST" _e
-  _hash_rel_file v2/patches-legacy/MANIFEST
-  _hash_rel_file v2/patches-legacy/apply.sh
-  if [ -f "$_m" ]; then
-    while IFS= read -r _e; do
-      case "$_e" in ''|'#'*) continue ;; esac
-      _hash_rel_file "v2/patches-legacy/$_e"
-    done < "$_m"
-  fi
-}
 installer_tree_sha() {
   {
     # Patch 114: the marker must reflect the SYNCED tree (what the
@@ -457,10 +444,8 @@ installer_tree_sha() {
       _hash_rel_file v2/install.sh
     fi
     _hash_tree_rel v2/units
-    _hash_legacy_list
-    # Repacks (patch 101): the glob below is 101's marker, verbatim:
-    # its runtime edit to the wrapper skips when this exact line is
-    # present, so keep the glob text byte-identical.
+    # Repacks (unit 101-plain-repack): the glob below hashes the vendored
+    # repack files; keep the glob text byte-identical to the wrapper's copy.
     for _ts in "$HEXCIRI_REPO_ROOT"/v2/repacks/*/*; do
       [ -f "$_ts" ] && printf '%s  %s\n' "$(sha256sum "$_ts" | cut -d' ' -f1)" "v2/repacks/${_ts##*/v2/repacks/}"
     done
@@ -472,9 +457,8 @@ installer_tree_sha() {
 patch_fingerprint() {
   {
     _hash_tree_rel v2/units
-    _hash_legacy_list
-    # Repacks (patch 101): PKGBUILDs vendored at v2/repacks/<pkg>/
-    # are copied into the fork by their patches, so a repack-only
+    # Repacks (unit 101-plain-repack): PKGBUILDs vendored at v2/repacks/<pkg>/
+    # are copied into the fork by their units, so a repack-only
     # change must move this fingerprint too, or the updater would
     # reuse the cached fork and never land it.
     for _rf in "$HEXCIRI_REPO_ROOT"/v2/repacks/*/*; do
@@ -2589,21 +2573,12 @@ fi
 # an already-patched tree, so whole-file rewrites stay idempotent.
 if [ "${SKIP_PATCHES:-0}" = "0" ]; then
 
-# --- Apply fork patches (v2/patches/) ---
-# Phase 2 cutover (2026-12-07): the patch phase is now ONE combined
-# runner, v2/units/apply.sh, which merges v2/units/MANIFEST and
-# v2/patches-legacy/MANIFEST (each unit anchored after a legacy
-# entry, see apply.sh) and dispatches each entry in the original
-# MANIFEST order (units in place of the patch they replace).
-# The legacy tail still runs here — the 105 fork-only
-# anchor patches, the 28 no-anchor patches, 179/180/181/182/183,
-# 101 and 126 — until Phase 3 converts them. The old v2/patches/
-# directory is gone; its remaining contents moved to
-# v2/patches-legacy/ (same files, same MANIFEST order, minus the
-# 26 converted entries). PATCHES_DIR override is for sims/tests only.
-# The runner dies naming the failing entry, so the installer never
-# continues onto a half-patched fork.
-PATCHES_DIR="${HEXCIRI_PATCHES_DIR:-$INSTALLER_DIR/patches-legacy}"
+# --- Apply fork units (v2/units/) ---
+# Phase 4 (2026-12-07): the patch phase is now the units runner,
+# v2/units/apply.sh, which runs v2/units/MANIFEST in order. The
+# legacy patch system is gone (v2/patches-legacy/ deleted); every
+# fork edit lives in a unit. The runner dies naming the failing
+# entry, so the installer never continues onto a half-patched fork.
 # Patch 105: snapshot install.sh before the patch phase, so the re-exec
 # below only fires when a patch actually changed this file.
 # Patch 114: export it and only set it when unset, so the patch-105
@@ -2635,7 +2610,7 @@ rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/hexciri/patch-state" 2>/dev/null ||
 if [ -f "$INSTALLER_DIR/units/apply.sh" ]; then
   HEXCIRI_PATCH_COUNT_FILE="${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}"
   rm -f "$HEXCIRI_PATCH_COUNT_FILE" 2>/dev/null || true
-  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" PATCHES_DIR="$PATCHES_DIR" HEXCIRI_UNITS_TREE=fresh bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || die "combined patch run failed (v2/units/apply.sh names the failing entry above)"
+  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" HEXCIRI_UNITS_TREE=fresh bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || die "units run failed (v2/units/apply.sh names the failing entry above)"
 else
   die "v2/units/apply.sh missing from the installer tree ($INSTALLER_DIR/units), cannot apply fork patches"
 fi
@@ -2906,8 +2881,8 @@ done
 unset _rb
 # Installer tree sha marker for hexciri-update-hexciri: it re-runs this
 # installer only when the installer tree (install.sh + v2/units/ +
-# v2/patches-legacy/ + v2/lib/ + v2/repacks/ + wrapper + tools.toml)
-# changed. installer_tree_sha() covers both, so a patch-only change
+# v2/lib/ + v2/repacks/ + wrapper + tools.toml)
+# changed. installer_tree_sha() covers both, so a unit-only change
 # is not missed.
 installer_tree_sha | sudo tee "$HEXCIRI_PATH/.installer-sha" >/dev/null && info "Wrote installer sha marker /usr/share/hexciri/.installer-sha (hexciri update re-runs the installer only when this changes)" || warn "could not write installer sha marker, hexciri update will re-run the installer every time"
 [ -n "${FORK_FP:-}" ] && printf '%s\n' "$FORK_FP" | sudo tee "$HEXCIRI_PATH/.fork-fingerprint" >/dev/null || true

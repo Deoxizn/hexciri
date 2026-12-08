@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 4: was 101-plain-repack.sh; 101 converted to a unit in Phase 4, so the nearest preceding LEGACY entry (77-screensaver-per-monitor.sh, the same anchor 101 itself uses) is the new anchor. 101-plain-repack precedes 116-hyprland-defaults in units/MANIFEST, so 116-hyprland-defaults still runs after 101-plain-repack.
 # Anchor re-pointed in Phase 3 Wave 15: was 111-restart-quiet.sh; 111-restart-quiet converted to a unit in Wave 15, so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 111-restart-quiet itself uses) is the new anchor. 111-restart-quiet precedes 116-hyprland-defaults in units/MANIFEST, so 116-hyprland-defaults still runs after 111-restart-quiet.
 # Wave 13 unit (Phase 3): legacy patch 116-hyprland-defaults.sh converted verbatim.
 # Own-vs-upstream: Upstream #20932/#21178/#21211 port: allow_tearing comment, explicit vrr = 0, direct_scanout removal in default/hypr/looknfeel.lua (anchor edits; the monitors.lua half was removed 2026-12-05 because patch 125 overwrites that file). The fork pin predates #20584, so the patch mostly pins already-off defaults. No files/ payload.
 id = "116-hyprland-defaults"
 kind = "fork"
 group = "shell"
-after = ["101-plain-repack.sh"]
+after = ["77-screensaver-per-monitor.sh"]
 provides = ["shell:hyprland-defaults"]
 needs = []
 merges = []

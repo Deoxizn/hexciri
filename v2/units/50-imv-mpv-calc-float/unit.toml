@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 4 (screensaver): was 110-screensaver-prebuilt.sh; 110-screensaver-prebuilt converted to a unit in Phase 4 (screensaver), so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 110-screensaver-prebuilt itself uses) is the new anchor. Under the Phase 4 runner after is historical metadata only; 110-screensaver-prebuilt precedes 50-imv-mpv-calc-float in units/MANIFEST, so 50-imv-mpv-calc-float still runs after 110-screensaver-prebuilt.
 # Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Anchor re-pointed in Phase 3 Wave 15: was 44-gruvbox-keyboard-amber.sh; 44-gruvbox-keyboard-amber converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 44-gruvbox-keyboard-amber itself uses) is the new anchor. 44-gruvbox-keyboard-amber precedes 50-imv-mpv-calc-float in units/MANIFEST, so 50-imv-mpv-calc-float still runs after 44-gruvbox-keyboard-amber.
 # Wave 14 unit (Phase 3): legacy patch 50-imv-mpv-calc-float.sh converted verbatim (mime-defaults ships as a files/bin/ payload from the repo file; the Lua rule is a verbatim block).
@@ -5,7 +6,7 @@
 id = "50-imv-mpv-calc-float"
 kind = "fork"
 group = "other"
-after = ["110-screensaver-prebuilt.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["other:imv-mpv-calc-float"]
 needs = []
 merges = []

@@ -1,0 +1,10 @@
+# Phase 4 unit: legacy patch 101-plain-repack.sh converted (helper + repack ship as files/ payloads; section 4 fingerprints already folded, section 2/3 subsumed by the mirror; validation minus wrapper check + summary).
+# Own-vs-upstream: Plain vendored repack (first repack pattern): call-site switch to hexciri-pkg-repack-add (anchor edit on bin/hexciri-default-editor, Hexciri-original: plain lives in neither the Arch repos nor the AUR), the repack helper (byte-identical to 102's files/bin/ payload, verified in the builder; ships as a files/bin/ payload, the mirror is authoritative per install_file) + the 2 repack files from v2/repacks/plain/ (ships as files/install/repacks/plain/ payloads; PKGBUILD renames only the pkgdesc Omarchy -> Hexciri, build/source/hashes verbatim upstream omacom/omarchy-pkgs). No installer edit (section 4 already folded into the committed installer + wrapper, both hash v2/repacks/*/*).
+id = "101-plain-repack"
+kind = "fork"
+group = "other"
+after = ["77-screensaver-per-monitor.sh"]
+provides = ["other:plain-repack"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,0 +1,144 @@
+#!/bin/bash
+# hexciri:summary=Rebuild boot images when Hexciri boot-splash inputs changed
+# hexciri:args=[--pacman-hook|--record|--print-hash]
+# hexciri:hidden=true
+# hexciri:requires-sudo=true
+#
+# The boot splash bakes its files and the theme colors into the initramfs
+# (dracut module 50hexciri-splash), so the image is stale when any of them
+# changes. This helper hashes those inputs and rebuilds (dracut-rebuild)
+# only when the content actually changed, so a theme change or a splash
+# file update does not rebuild on every run. Called by the pacman hook
+# after sway/seatd/quickshell upgrades, by the theme hook after the
+# colors change, and by the installer's boot-splash step.
+
+set -euo pipefail
+
+ROOT=${HEXCIRI_INITRAMFS_ROOT:-/}
+ROOT=${ROOT%/}
+MODULES=${HEXCIRI_BOOT_MODULES:-$ROOT/usr/lib/modules}
+STATE=${HEXCIRI_INITRAMFS_STATE:-$ROOT/var/lib/hexciri/initramfs.sha256}
+LOCK=${HEXCIRI_BOOT_REBUILD_LOCK:-/run/hexciri-boot-rebuild.lock}
+REBUILD_CMD=${HEXCIRI_BOOT_REBUILD_CMD:-dracut-rebuild}
+
+# Hash the sorted set of boot-splash inputs (ignoring .pacnew/.pacsave/
+# .pacorig backups). Each entry records its relative path and file content
+# digest (and link target for symlinks, plus the resolved target's bytes
+# when present) so renames, additions, removals, link changes, and edits
+# through symlinks all change the resulting digest.
+compute_hash() {
+  local -a paths=()
+  local pattern path rel digest content_digest
+  local shopt_nullglob
+  shopt_nullglob=$(shopt -p nullglob || true)
+  shopt -s nullglob
+
+  for pattern in \
+    "$ROOT/usr/lib/dracut/modules.d/50hexciri-splash/"* \
+    "$ROOT/usr/share/hexciri/default/splash/"* \
+    "$ROOT/usr/share/hexciri/default/splash/ui/"* \
+    "$ROOT/etc/dracut.conf.d/hexciri-splash.conf" \
+    "$ROOT/var/lib/hexciri/login/colors"; do
+    [[ -f $pattern || -L $pattern ]] || continue
+    case $pattern in
+    *.pacnew | *.pacsave | *.pacorig) continue ;;
+    esac
+    paths+=("$pattern")
+  done
+
+  eval "$shopt_nullglob"
+
+  {
+    if ((${#paths[@]})); then
+      while IFS= read -r -d '' path; do
+        rel=${path#"$ROOT/"}
+        if [[ -L $path ]]; then
+          if [[ -f $path ]]; then
+            content_digest=$(sha256sum <"$path")
+            content_digest=${content_digest%% *}
+          else
+            content_digest="dangling"
+          fi
+          digest=$(printf 'link\0%s\0%s' "$(readlink "$path")" "$content_digest" | sha256sum)
+        else
+          digest=$(sha256sum <"$path")
+        fi
+        printf '%s  %s\n' "${digest%% *}" "$rel"
+      done < <(printf '%s\0' "${paths[@]}" | LC_ALL=C sort -z)
+    fi
+  } | sha256sum | awk '{print $1}'
+}
+
+has_splash_module() {
+  [[ -d $ROOT/usr/lib/dracut/modules.d/50hexciri-splash ]]
+}
+
+has_installed_kernels() {
+  local pkgbase
+  for pkgbase in "$MODULES"/*/pkgbase; do
+    [[ -f $pkgbase ]] && return 0
+  done
+  return 1
+}
+
+write_state() {
+  local hash=$1 dir tmp
+  dir=$(dirname "$STATE")
+  install -d -m 0755 "$dir"
+  tmp=$(mktemp "$dir/.initramfs.sha256.XXXXXX")
+  printf '%s\n' "$hash" >"$tmp"
+  chmod 0644 "$tmp"
+  mv -f "$tmp" "$STATE"
+}
+
+rebuild() {
+  local lockdir
+  lockdir=$(dirname "$LOCK")
+  mkdir -p "$lockdir" 2>/dev/null || true
+  (
+    if ! exec 9>"$LOCK" 2>/dev/null; then
+      echo "hexciri-boot-sync-dracut: cannot open lock $LOCK" >&2
+      exit 1
+    fi
+    flock -w 300 9 || { echo "hexciri-boot-sync-dracut: another boot image rebuild is still running" >&2; exit 1; }
+    echo "Hexciri boot-splash inputs changed; rebuilding boot images..."
+    if ! "$REBUILD_CMD"; then
+      echo "hexciri-boot-sync-dracut: $REBUILD_CMD failed" >&2
+      exit 1
+    fi
+  )
+}
+
+case ${1:-} in
+--print-hash)
+  compute_hash
+  ;;
+--record)
+  if ! has_splash_module || ! has_installed_kernels; then
+    exit 0
+  fi
+  write_state "$(compute_hash)"
+  ;;
+--pacman-hook | "")
+  if ! has_splash_module || ! has_installed_kernels; then
+    exit 0
+  fi
+
+  current_hash=$(compute_hash)
+  previous_hash=""
+  if [[ -f $STATE ]]; then
+    previous_hash=$(tr -d '[:space:]' <"$STATE" 2>/dev/null || true)
+  fi
+
+  if [[ $previous_hash == "$current_hash" ]]; then
+    exit 0
+  fi
+
+  rebuild
+  write_state "$current_hash"
+  ;;
+*)
+  echo "Usage: hexciri-boot-sync-dracut [--pacman-hook|--record|--print-hash]" >&2
+  exit 2
+  ;;
+esac

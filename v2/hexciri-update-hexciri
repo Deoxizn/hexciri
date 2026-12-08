@@ -178,35 +178,11 @@ git_sync() {
     OLD_COMMIT="$(git -C "$CHECKOUT" rev-parse --short HEAD 2>/dev/null || echo none)"
     say_detail "Syncing Hexciri nyx with git: $CHECKOUT"
     git_retry git -C "$CHECKOUT" fetch --quiet origin "$BRANCH" || { detail "git fetch failed"; return 1; }
-    # Patch 126: restore patch-time artifacts before pull. Patches
-    # rewrite v2/install.sh and v2/hexciri-tools.toml in the checkout at
-    # install time, so the next update's `git pull --ff-only` refuses on
-    # the dirty tree and falls back to the 43 MB tarball every time.
-    # These three files carry no user data; restore them to HEAD when
-    # dirty, before the branch checkout and pull. The restore is atomic
-    # (git show to a temp file + rename) so a running bash keeps reading
-    # the old inode if the file being restored is this wrapper itself.
-    # A restore failure only logs; the pull may then fail and the
-    # tarball fallback handles it, the update never dies here. Does NOT
-    # cover the separate pizza.dirty.settings plugin checkout.
-    for _rs in v2/install.sh v2/hexciri-update-hexciri v2/hexciri-tools.toml; do
-      if git -C "$CHECKOUT" status --porcelain -- "$_rs" 2>>"$DETAIL_LOG" | grep -q .; then
-        _rs_tmp="$(mktemp "$CHECKOUT/$_rs.XXXXXX" 2>/dev/null || echo "")"
-        if [ -n "$_rs_tmp" ] && git -C "$CHECKOUT" show "HEAD:$_rs" > "$_rs_tmp" 2>>"$DETAIL_LOG"; then
-          if mv "$_rs_tmp" "$CHECKOUT/$_rs" 2>>"$DETAIL_LOG"; then
-            detail "git sync: restored dirty patch-time artifact $_rs"
-          else
-            rm -f "$_rs_tmp"
-            detail "git sync: could not restore $_rs (mv failed), leaving it dirty"
-          fi
-        else
-          [ -n "$_rs_tmp" ] && rm -f "$_rs_tmp"
-          detail "git sync: could not restore $_rs (git show failed), leaving it dirty"
-        fi
-        unset _rs_tmp
-      fi
-    done
-    unset _rs
+    # Phase 4: no patch-time artifacts to restore. The legacy patch
+    # system is gone (patch 126's restore block deleted); nothing
+    # rewrites the checkout at install time anymore, so a dirty tree
+    # here means real local changes. The pull may then fail and the
+    # tarball fallback handles it, the update never dies here.
     git -C "$CHECKOUT" checkout --quiet "$BRANCH" 2>>"$DETAIL_LOG" || { detail "git checkout $BRANCH failed"; return 1; }
     git_retry git -C "$CHECKOUT" pull --ff-only --quiet origin "$BRANCH" || { detail "git pull --ff-only failed"; return 1; }
   else
@@ -303,28 +279,14 @@ _hash_tree_rel() {
     printf 'missing dir %s\n' "$_dir"
   fi
 }
-_hash_legacy_list() {
-  local _m="$_root/v2/patches-legacy/MANIFEST" _e
-  _hash_rel_file v2/patches-legacy/MANIFEST
-  _hash_rel_file v2/patches-legacy/apply.sh
-  if [ -f "$_m" ]; then
-    while IFS= read -r _e; do
-      case "$_e" in ''|'#'*) continue ;; esac
-      _hash_rel_file "v2/patches-legacy/$_e"
-    done < "$_m"
-  fi
-}
 installer_tree_sha() {
   local _root="$1" _ts
   {
     _hash_rel_file v2/install.sh
     _hash_tree_rel v2/units
-    _hash_legacy_list
-    # Repacks (patch 101): install.sh's installer_tree_sha() hashes
-    # v2/repacks/*/* too. This copy must match it exactly. The glob
-    # below is also 101's marker, verbatim: its runtime edit to this
-    # file skips when this exact line is present, so keep the glob
-    # text byte-identical.
+    # Repacks (unit 101-plain-repack): install.sh's installer_tree_sha()
+    # hashes v2/repacks/*/* too. This copy must match it exactly, so
+    # keep the glob text byte-identical to install.sh's copy.
     if [ -d "$_root/v2/repacks" ]; then
       for _ts in "$_root"/v2/repacks/*/*; do
         [ -f "$_ts" ] && printf '%s  %s\n' "$(sha256sum "$_ts" | cut -d' ' -f1)" "v2/repacks/${_ts##*/v2/repacks/}"
@@ -344,7 +306,7 @@ OLD_SHA="$(cat "$MARKER" 2>/dev/null || true)"
 # without printing 64-char hashes on screen. If they match, the skip is
 # correct and the installer already landed (e.g. via a bootstrap just
 # before this update). If they differ, re-install below. These are
-# installer TREE shas (install.sh + units + patches-legacy + lib +
+# installer TREE shas (install.sh + units + lib +
 # repacks + wrapper + tools.toml), not install.sh alone.
 detail "installed installer tree sha: ${OLD_SHA:-none}"
 detail "nyx installer tree sha: $NEW_SHA"

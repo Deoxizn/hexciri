@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 4: was 101-plain-repack.sh; 101 converted to a unit in Phase 4, so the nearest preceding LEGACY entry (77-screensaver-per-monitor.sh, the same anchor 101 itself uses) is the new anchor. 101-plain-repack precedes 124-titlebars in units/MANIFEST, so 124-titlebars still runs after 101-plain-repack.
 # Anchor re-pointed in Phase 3 Wave 15: was 111-restart-quiet.sh; 111-restart-quiet converted to a unit in Wave 15, so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 111-restart-quiet itself uses) is the new anchor. 111-restart-quiet precedes 124-titlebars in units/MANIFEST, so 124-titlebars still runs after 111-restart-quiet.
 # Anchor re-pointed in Phase 3 Wave 13: was 116-hyprland-defaults.sh; 116 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (111, the same anchor 116 itself uses) is the new anchor. 116 precedes 124 in units/MANIFEST, so 124 still runs after 116.
 # Anchor re-pointed in Phase 3 Wave 10: was 118-floating-window-rules.sh; 118 converted to a unit in Wave 10, so the nearest preceding LEGACY entry (116, the same anchor 118 itself uses) is the new anchor. 118 precedes 124 in units/MANIFEST, so 124 still runs after 118.
@@ -6,7 +7,7 @@
 id = "124-titlebars"
 kind = "fork"
 group = "shell"
-after = ["101-plain-repack.sh"]
+after = ["77-screensaver-per-monitor.sh"]
 provides = ["shell:titlebars"]
 needs = []
 merges = []

@@ -1,0 +1,10 @@
+# Phase 4 unit: legacy patch 180-greetd-fingerprint-login.sh converted verbatim (files/ payloads + greeter.qml G1-G5 anchor block; the install.sh flag step is folded, run.sh verifies its marker; validation tail verbatim minus the done printf).
+# Own-vs-upstream: Hexciri-original (2026-12-06): fingerprint login at the greetd greeter. The skip bin + PAM stack ship as files/ payloads (the PAM file overwrites 179's via the mirror); the greeter.qml G1-G5 fingerprint edits are anchor edits on 179's greeter.qml (anchor_edit = true). The install.sh flag step is folded into the committed install.sh (commit 0e6c96d); run.sh only verifies its marker.
+id = "180-greetd-fingerprint-login"
+kind = "fork"
+group = "login"
+after = ["179-greetd-login-screen.sh"]
+provides = ["login:greetd-fingerprint-login"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 4 (screensaver): was 77-screensaver-per-monitor.sh; 77-screensaver-per-monitor converted to a unit in Phase 4 (screensaver), so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 77-screensaver-per-monitor itself uses) is the new anchor. Under the Phase 4 runner after is historical metadata only; 77-screensaver-per-monitor precedes 99-once-bin-aur in units/MANIFEST, so 99-once-bin-aur still runs after 77-screensaver-per-monitor.
 # Wave 15 unit (Phase 3): legacy patch 99-once-bin-aur.sh converted verbatim.
 # Own-vs-upstream: Hexciri-original (patch 13 correction, 2026-11-28): once-bin IS in the AUR (0.3.4-1), switch bin/hexciri-install-service-once to hexciri-pkg-aur-add (anchor edit). No files/ payload.
 id = "99-once-bin-aur"
 kind = "fork"
 group = "other"
-after = ["77-screensaver-per-monitor.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["other:once-bin-aur"]
 needs = []
 merges = []

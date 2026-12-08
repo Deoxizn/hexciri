@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 4: was 101-plain-repack.sh; 101 converted to a unit in Phase 4, so the nearest preceding LEGACY entry (77-screensaver-per-monitor.sh, the same anchor 101 itself uses) is the new anchor. 101-plain-repack precedes 103-icons-sync-strata-hp in units/MANIFEST, so 103-icons-sync-strata-hp still runs after 101-plain-repack.
 # Anchor re-pointed in Phase 3 Wave 13: was 102-superwhisper-bin-repack.sh; 102 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (101, the same anchor 102 itself uses) is the new anchor. 102 precedes 103 in units/MANIFEST, so 103 still runs after 102.
 # Wave 5 unit (Phase 3): legacy patch 103-icons-sync-strata-hp.sh converted verbatim.
 # Own-vs-upstream: Anchor edits on bin/hexciri-icons-sync (Hexciri-original, patches 103 + 104 folded), guarded in the block by the icons-abspath.tsv fingerprint on the post-49 version; 49 precedes 103 in units/MANIFEST, so 103 runs after 49. No files/ payload.
 id = "103-icons-sync-strata-hp"
 kind = "fork"
 group = "icons"
-after = ["101-plain-repack.sh"]
+after = ["77-screensaver-per-monitor.sh"]
 provides = ["icons:sync-strata-hp"]
 needs = []
 merges = []

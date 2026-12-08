@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 4 (screensaver): was 77-screensaver-per-monitor.sh; 77-screensaver-per-monitor converted to a unit in Phase 4 (screensaver), so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 77-screensaver-per-monitor itself uses) is the new anchor. Under the Phase 4 runner after is historical metadata only; 77-screensaver-per-monitor precedes 82-hardware-menu-labels in units/MANIFEST, so 82-hardware-menu-labels still runs after 77-screensaver-per-monitor.
 # Wave 1 unit (Phase 3): legacy patch 82-hardware-menu-labels.sh converted verbatim.
 # Wave 6 re-point: after was ["81-hwp-dynamic-boost.sh"], now ["77-screensaver-per-monitor.sh"] (nearest preceding legacy entry; the converted unit precedes this one in units/MANIFEST, so this unit still runs after it).
 # Own-vs-upstream: Upstream PR #20425 ported via anchor edits on upstream-owned menu.jsonc + menu i18n; no whole-file ship.
 id = "82-hardware-menu-labels"
 kind = "fork"
 group = "hardware"
-after = ["77-screensaver-per-monitor.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["menu:hardware-labels"]
 needs = []
 merges = []

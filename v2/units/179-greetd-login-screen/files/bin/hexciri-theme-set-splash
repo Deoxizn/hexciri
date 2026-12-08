@@ -1,0 +1,69 @@
+#!/bin/bash
+
+# hexciri:summary=Apply the current theme colors to the login screen
+# hexciri:hidden=true
+
+# The login screen reads its colors from /var/lib/hexciri/login/colors;
+# they are root's to write, which hexciri-theme-set-splash-colors does.
+SYSTEM_COPY=${HEXCIRI_SPLASH_COLORS_PATH:-/var/lib/hexciri/login/colors}
+
+# These are the machine's, and the passwordless grant to write them
+# (etc/sudoers.d/hexciri-theme-splash) is wheel's. Anyone else would be asked to
+# authenticate on every theme change; their theme stays their own.
+if (( EUID != 0 )) && [[ " $(id -Gn) " != *" wheel "* ]]; then
+  exit 0
+fi
+
+# The resolver and the writer live beside this script (same bin dir) or on
+# PATH; Hexciri bins live in /usr/share/hexciri/bin, not /usr/bin.
+BIN_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")" 2>/dev/null || dirname "${BASH_SOURCE[0]}")" && pwd)"
+resolve_bin() {
+  if [[ -x $BIN_DIR/$1 ]]; then
+    printf '%s' "$BIN_DIR/$1"
+  elif command -v "$1" >/dev/null 2>&1; then
+    printf '%s' "$1"
+  else
+    return 1
+  fi
+}
+THEME_COLOR="$(resolve_bin hexciri-theme-color)" || exit 0
+
+declare -A palette=()
+while IFS=$'\t' read -r key value; do
+  palette[$key]=$value
+done < <("$THEME_COLOR" --all)
+
+# Six lowercase hex digits, without the "#": the form the writer and its
+# sudoers rule take. Tries each palette key in order, falling back to the final
+# argument.
+hex() {
+  local key value
+  for key in "${@:1:$#-1}"; do
+    value=${palette[$key]:-}
+    value=${value#\#}
+    value=${value,,}
+    if [[ $value =~ ^[0-9a-f]{6}$ ]]; then
+      echo "$value"
+      return
+    fi
+  done
+  echo "${@: -1}"
+}
+
+# SplashColors.qml's defaults, for any color a theme leaves out, repeated here
+# because the writer takes all four. A theme can override any of them with a
+# splash_* key while keeping its desktop palette intact.
+background=$(hex splash_background background 1a1b26)
+foreground=$(hex splash_foreground foreground c0caf5)
+accent=$(hex splash_accent accent a8cd76)
+error=$(hex splash_error red f7768e)
+
+# Skip the privileged write when the colors are already in place: this must
+# match what the writer writes, or every theme change writes again.
+expected="background=#$background"$'\n'"foreground=#$foreground"$'\n'"accent=#$accent"$'\n'"error=#$error"
+if [[ -f $SYSTEM_COPY && $(<"$SYSTEM_COPY") == "$expected" ]]; then
+  exit 0
+fi
+
+WRITER="$(resolve_bin hexciri-theme-set-splash-colors)" || exit 0
+exec "$WRITER" "$background" "$foreground" "$accent" "$error"

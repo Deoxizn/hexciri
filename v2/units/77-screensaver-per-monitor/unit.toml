@@ -1,0 +1,11 @@
+# Phase 4 unit: legacy patch 77-screensaver-per-monitor.sh converted verbatim.
+# Own-vs-upstream: Per-monitor screensaver animations: applies the embedded source diff (one Animation per OutputSurface) to the 73 source tree in ~/.cache/hexciri/screensaver-src and rebuilds; own stamp .hexciri-per-monitor (sha256 of the installed binary). No source yet -> warns, exits 0 (the next update runs 73 first). Touches no fork files (FORK_OUT unused). No files/ payload.
+# Anchor: after 73-screensaver.sh (pipeline order: 77 patches the source tree 73 extracted; metadata under the Phase 4 runner, MANIFEST placement preserves the order).
+id = "77-screensaver-per-monitor"
+kind = "fork"
+group = "screensaver"
+after = ["73-screensaver.sh"]
+provides = ["screensaver:screensaver-per-monitor"]
+needs = []
+merges = []
+anchor_edit = true

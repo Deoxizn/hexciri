@@ -1,0 +1,35 @@
+#%PAM-1.0
+# The sessions greetd starts, from the login screen and as autologin
+# (hexciri-system-login names this service): greetd's own stack, after the
+# session type and desktop, which pam_systemd records with logind. greetd sets
+# neither, and pam_systemd would otherwise take the VT's type, tty.
+# pam_gnome_keyring unlocks an existing login.keyring on password logins (guarded
+# so passwordless Default_keyring installs never create one) and socket-activates
+# gnome-keyring-daemon during session open (after pam_systemd) before apps start.
+# ignore=ignore on the guard: autologin calls pam_setcred with no pam_authenticate, and
+# pam_exec's PAM_IGNORE there, taken by default=1, would become the stack's result.
+#
+# Fingerprint (patch 180), same order as the old SDDM login (2026-11-24):
+# pam_unix first, so a correct password logs in at once and never waits on
+# the reader; only an empty or wrong password falls through to the reader.
+# The greeter submits an empty password when the user presses Enter on an
+# empty field, which is the fingerprint attempt: touch the reader within
+# 10 seconds (timeout=10, max-tries=1). faillock preauth runs before the
+# first pam_unix because the success=3 jump skips system-auth (and its
+# preauth) on a correct password; without it a locked-out account could
+# still log in with the right password. The skip gate exits 0 when there
+# is no reader, no enrolled prints for $PAM_USER, or the lid is shut, so
+# machines without fingerprint hardware never wait on the reader. A
+# fingerprint login carries no password, so the login keyring stays locked
+# that session (same limit the SDDM keyring step documents).
+auth      requisite                   pam_faillock.so preauth silent
+auth      [success=3 new_authtok_reqd=3 default=ignore] pam_unix.so try_first_pass likeauth nullok
+auth      [success=1 default=ignore]  pam_exec.so quiet /usr/share/hexciri/bin/hexciri-greeter-fingerprint-skip
+auth      sufficient                  pam_fprintd.so timeout=10 max-tries=1
+auth      include                     greetd
+auth      [success=ignore ignore=ignore default=1]  pam_exec.so quiet quiet_log /bin/sh -c [PATH=/usr/bin; test -n "$PAM_USER" && home=$(getent passwd "$PAM_USER" | cut -d: -f6) && test -n "$home" && test -f "$home/.local/share/keyrings/login.keyring"]
+-auth     optional                    pam_gnome_keyring.so
+account   include                     greetd
+session   required                    pam_env.so conffile=/usr/share/hexciri/default/splash/login-session.env readenv=0
+session   include                     greetd
+-session  optional                    pam_gnome_keyring.so auto_start

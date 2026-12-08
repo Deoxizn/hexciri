@@ -1,3 +1,4 @@
+# Anchor re-pointed in Phase 4 (screensaver): was 110-screensaver-prebuilt.sh; 110-screensaver-prebuilt converted to a unit in Phase 4 (screensaver), so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 110-screensaver-prebuilt itself uses) is the new anchor. Under the Phase 4 runner after is historical metadata only; 110-screensaver-prebuilt precedes 01-binds in units/MANIFEST, so 01-binds still runs after 110-screensaver-prebuilt.
 # Anchor re-pointed in Phase 3 Cleanup 1: was 38-sddm-wait-drm.sh; 38 deleted (SDDM dead, replaced by greetd in 179; its drop-in was never placed and its helper bin is referenced nowhere else), so the nearest remaining LEGACY entry (110-screensaver-prebuilt.sh) is the new anchor. This unit still runs before 73/77, as before; only 110 (which touches no fork files) now runs before it.
 # Anchor re-pointed in Phase 3 Wave 15: was 03-dock.sh; 03-dock converted to a unit in Wave 15, so the nearest preceding LEGACY entry (38-sddm-wait-drm.sh, the same anchor 03-dock itself uses) is the new anchor. 03-dock follows 01-binds in units/MANIFEST, so 01 now runs before 03 in the merged run; the files are disjoint (03 edits config/shell.json only; 01 edits bin/hexciri-capture-screenshot and default/hypr/*), so the placed tree is unchanged
 # Anchor re-pointed in Phase 3 Wave 13: was 00-compat-alias.sh; 00 converted to a unit in Wave 13, and 00 is the first legacy entry, so there is no preceding legacy entry; 03 is the first remaining legacy entry (its file, config/shell.json, is disjoint from 01's bindings + capture-screenshot). 00 precedes 01 in units/MANIFEST, so 01 still runs after 00.
@@ -6,7 +7,7 @@
 id = "01-binds"
 kind = "fork"
 group = "shell"
-after = ["110-screensaver-prebuilt.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["shell:binds"]
 needs = []
 merges = []

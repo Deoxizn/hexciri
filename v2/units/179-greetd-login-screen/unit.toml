@@ -1,0 +1,10 @@
+# Phase 4 unit: legacy patch 179-greetd-login-screen.sh converted verbatim (files/ payloads; the 13 install.sh edits are folded, run.sh verifies their markers; validation tail verbatim minus the numeric summary printf, info adapted; anchor_edit true: run.sh names install.sh, lint rule + 56 precedent).
+# Own-vs-upstream: Hexciri-original (Omarchy 4.6 port, 2026-12-06): greetd + Quickshell login screen staged as files/ payloads (27 files: default/splash/*, bin/hexciri-system-*, etc/pam.d/*, systemd drop-ins, sudoers). The 13 install.sh provision edits are folded into the committed install.sh (commit 0e6c96d); run.sh only verifies their markers are present, it never edits install.sh. No anchor edits.
+id = "179-greetd-login-screen"
+kind = "fork"
+group = "login"
+after = ["126-git-sync-restore.sh"]
+provides = ["login:greetd-login-screen"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,10 +1,11 @@
+# Anchor re-pointed in Phase 4 (screensaver): was 77-screensaver-per-monitor.sh; 77-screensaver-per-monitor converted to a unit in Phase 4 (screensaver), so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 77-screensaver-per-monitor itself uses) is the new anchor. Under the Phase 4 runner after is historical metadata only; 77-screensaver-per-monitor precedes 90-lpmd-arrow-wildcat in units/MANIFEST, so 90-lpmd-arrow-wildcat still runs after 77-screensaver-per-monitor.
 # Anchor re-pointed in Phase 3 Wave 14: was 87-wifi-scanner-defer.sh; 87-wifi-scanner-defer converted to a unit in Wave 14, so the nearest preceding LEGACY entry (77-screensaver-per-monitor.sh, the same anchor 87-wifi-scanner-defer itself uses) is the new anchor. 87-wifi-scanner-defer precedes 90-lpmd-arrow-wildcat in units/MANIFEST, so 90-lpmd-arrow-wildcat still runs after 87-wifi-scanner-defer.
 # Wave 13 unit (Phase 3): legacy patch 90-lpmd-arrow-wildcat.sh converted verbatim (lpmd.sh ships as a files/ payload; the migration convergence step is kept verbatim in run.sh).
 # Own-vs-upstream: Upstream PR #20397 port: stages install/hardware/intel/lpmd.sh with Arrow Lake-U (181) + Wildcat Lake (213) in the allowlist (ships as a files/ payload; the edit-in-place branch for a future copy_subsets-landed file is subsumed by the mirror) and runs the migration convergence step verbatim in run.sh (patch 72's pattern: Intel + battery + model 181/213 only, no-op elsewhere; AMD machines, including Devi's, skip). The migration's numeric summary printf is dropped (the runner's mirror already logged the create, 120 precedent).
 id = "90-lpmd-arrow-wildcat"
 kind = "fork"
 group = "hardware"
-after = ["77-screensaver-per-monitor.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["hardware:lpmd-arrow-wildcat"]
 needs = []
 merges = []

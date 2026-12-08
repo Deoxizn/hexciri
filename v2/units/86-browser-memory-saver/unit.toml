@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 4 (screensaver): was 77-screensaver-per-monitor.sh; 77-screensaver-per-monitor converted to a unit in Phase 4 (screensaver), so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 77-screensaver-per-monitor itself uses) is the new anchor. Under the Phase 4 runner after is historical metadata only; 77-screensaver-per-monitor precedes 86-browser-memory-saver in units/MANIFEST, so 86-browser-memory-saver still runs after 77-screensaver-per-monitor.
 # Wave 13 unit (Phase 3): legacy patch 86-browser-memory-saver.sh converted verbatim.
 # Own-vs-upstream: Upstream PR #20421 port: Memory Saver policy JSON (written by the python block itself, validated as JSON in the block) + low-memory probe + install_defaults branch in install/helpers/browser-policy.sh. The v2/install.sh edit this patch used to make was folded into the committed install.sh (2026-12-03 consolidation); this patch no longer touches install.sh. No files/ payload.
 id = "86-browser-memory-saver"
 kind = "fork"
 group = "browser"
-after = ["77-screensaver-per-monitor.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["browser:browser-memory-saver"]
 needs = []
 merges = []

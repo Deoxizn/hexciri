@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 4: was 101-plain-repack.sh; 101 converted to a unit in Phase 4, so the nearest preceding LEGACY entry (77-screensaver-per-monitor.sh, the same anchor 101 itself uses) is the new anchor. 101-plain-repack precedes 102-superwhisper-bin-repack in units/MANIFEST, so 102-superwhisper-bin-repack still runs after 101-plain-repack.
 # Wave 13 unit (Phase 3): legacy patch 102-superwhisper-bin-repack.sh converted verbatim (helper + repack ship as files/ payloads).
 # Own-vs-upstream: Superwhisper-bin vendored repack (patch 101's pattern): call-site switch to hexciri-pkg-repack-add (anchor edit), the repack helper (byte-identical to 101's helper, verified in the builder; ships as a files/bin/ payload, the mirror is authoritative per install_file) + the 7 repack files from v2/repacks/superwhisper-bin/ (ships as files/install/repacks/superwhisper-bin/ payloads). LICENSE NOTE: proprietary + MIT; the binary is downloaded at build time, not redistributed. No install.sh edit (101 already hashes v2/repacks/* into the fingerprint).
 id = "102-superwhisper-bin-repack"
 kind = "fork"
 group = "other"
-after = ["101-plain-repack.sh"]
+after = ["77-screensaver-per-monitor.sh"]
 provides = ["other:superwhisper-bin-repack"]
 needs = []
 merges = []

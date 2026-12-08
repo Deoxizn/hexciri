@@ -1,9 +1,10 @@
+# Anchor re-pointed in Phase 4 (screensaver): was 110-screensaver-prebuilt.sh; 110-screensaver-prebuilt converted to a unit in Phase 4 (screensaver), so the nearest preceding LEGACY entry (101-plain-repack.sh, the same anchor 110-screensaver-prebuilt itself uses) is the new anchor. Under the Phase 4 runner after is historical metadata only; 110-screensaver-prebuilt precedes 07-31-theme-set-gnome in units/MANIFEST, so 07-31-theme-set-gnome still runs after 110-screensaver-prebuilt.
 # Merges 1 unit (Phase 3): legacy patches 07-theme-set-gnome + 31-theme-helper-reduction merged (one logical change: 31 replaces 07's _set_gtk with the dconf-dump version). 31's NEW_GNOME_SET_GTK is spliced into 07's whole-file rewrite in place of the _set_gtk span, so the merged unit writes the final file in one step and the pair is bare-probe idempotent. Slot is 31's: 31's GLASS replacement anchors on 30's seds, and 30 runs after 07, so the merged unit cannot sit at 07's slot.
 # Own-vs-upstream: Hexciri-original (07: theme-set-gnome whole-file rewrite, GTK settings.ini + dconf) + upstream omarchy PR #20131 theme slice (31: theme-color awk-free, glass scans once, gnome sets only on change). Anchor edits on the fork-shipped theme helper bins. No files/ payload.
 id = "07-31-theme-set-gnome"
 kind = "fork"
 group = "theme"
-after = ["110-screensaver-prebuilt.sh"]
+after = ["101-plain-repack.sh"]
 provides = ["theme:theme-set-gnome", "theme:theme-helper-reduction"]
 needs = []
 merges = ["07-theme-set-gnome", "31-theme-helper-reduction"]

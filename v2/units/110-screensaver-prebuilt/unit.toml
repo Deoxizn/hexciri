@@ -1,0 +1,11 @@
+# Phase 4 unit: legacy patch 110-screensaver-prebuilt.sh converted verbatim.
+# Own-vs-upstream: Prebuilt Hexciri screensaver 1.3.1 + ttfx 0.5.1 from the Deoxizn/hexciri screensaver-v1.3.1 release (SHA-verified, --help/headless/--version checks); writes both stamps (.hexciri-built '1.3.1 0.5.1', .hexciri-per-monitor) so 73/77 no-op their builds. Any failure warns, installs nothing, exits 0 (the source build in 73/77 runs). Touches no fork files (FORK_OUT unused). No files/ payload.
+# Anchor: 110 is the first legacy entry, so there is no preceding legacy entry (Wave 13's 00 precedent); anchors after the first remaining legacy entry (101-plain-repack.sh). 110 touches no fork files, so the merged position is irrelevant to the placed tree. Under the Phase 4 runner after is historical metadata only; MANIFEST placement (110 first) preserves the pipeline order.
+id = "110-screensaver-prebuilt"
+kind = "fork"
+group = "screensaver"
+after = ["101-plain-repack.sh"]
+provides = ["screensaver:screensaver-prebuilt"]
+needs = []
+merges = []
+anchor_edit = true

@@ -1,0 +1,7 @@
+#%PAM-1.0
+# greetd's login screen, which greetd runs under this service when it exists:
+# greetd's own stack.
+auth      include   greetd
+account   include   greetd
+session   include   greetd
+session   optional  pam_exec.so quiet /usr/bin/rm -f /run/hexciri-splash-progress /run/hexciri-splash-scale
