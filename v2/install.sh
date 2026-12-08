@@ -1535,6 +1535,11 @@ export UP_FP PATCH_FP FORK_FP PROV_FP SYS_FP
 SKIP_FORK=0
 SKIP_UPSTREAM=0
 SKIP_PATCHES=0
+# UNITS_TREE_MODE: fresh (default) | cached. Set to cached by the fork-cache
+# check below when the incremental path is available (upstream unchanged,
+# cached patched tree present, unit state bound to it); the patch phase
+# passes it to v2/units/apply.sh. A cached decide that needs a full replay
+# exits 3 and the call site falls back to the upstream tree + fresh.
 if [ "${REFORK:-0}" = "1" ]; then
   rm -rf "$FORK_CACHE_DIR"
   info "Re-fork requested (--refork), fork cache cleared"
@@ -1593,6 +1598,24 @@ if [ "${SKIP_UPSTREAM:-0}" = "1" ] && [ -f "$FORK_CACHE_DIR/patch-fingerprint" ]
       SKIP_UPSTREAM=0
     fi
   fi
+elif [ "${SKIP_UPSTREAM:-0}" = "1" ] \
+  && [ -f "$FORK_CACHE_DIR/patch-fingerprint" ] \
+  && [ -f "$FORK_CACHE_DIR/fork-out/bin/hexciri" ] \
+  && bootstrap_ok "$FORK_CACHE_DIR/fork-out/default/hypr/bootstrap.lua" \
+  && hyprlua_ok "$FORK_CACHE_DIR/fork-out/default/hypr/hexciri.lua" \
+  && [ "$(sed -n '3p' "${XDG_STATE_HOME:-$HOME/.local/state}/hexciri/unit-state" 2>/dev/null)" = "cache $(cat "$FORK_CACHE_DIR/patch-fingerprint" 2>/dev/null)" ]; then
+  # Incremental path (unit-state v2, design §2.7): upstream unchanged, the
+  # fork changed, and the saved unit state describes exactly this cached
+  # patched tree (its cache line == the saved patch fingerprint, so a state
+  # written for a newer tree can never be mistaken for this one). Restore
+  # the cached PATCHED tree and let the runner state-skip unchanged units.
+  # A changed anchor-edit unit, a new unit before an unchanged one, or a
+  # state mismatch makes the runner exit 3, and the call site below falls
+  # back to the cached upstream tree + fresh mode.
+  UNITS_TREE_MODE="cached"
+  rm -rf "$FORK_OUT"
+  cp -a "$FORK_CACHE_DIR/fork-out" "$FORK_OUT"
+  info "Fork cache hit (patched): fork changed, re-applying only changed units onto the cached patched tree (unchanged units state-skipped)"
 elif [ "${SKIP_UPSTREAM:-0}" = "1" ]; then
   info "Fork cache hit (upstream only): patches changed, re-applying fork patches to the cached upstream tree (no download)"
 fi
@@ -2601,16 +2624,33 @@ fi
 # skip reader post-cutover; the first run after cutover is a full
 # replay by construction (new marker format + new fork cache).
 rm -f "${XDG_STATE_HOME:-$HOME/.local/state}/hexciri/patch-state" 2>/dev/null || true
-# The combined runner. HEXCIRI_UNITS_TREE=fresh: FORK_OUT is always a
-# fresh upstream tree in Phase 2, so units run in full mode (the
-# decide logic would state-skip units whose work is missing from a
-# fresh tree). State is still written after success. The runner is
-# invoked via bash, never exec'd (github push-files lands repo files
-# mode 644).
+# The combined runner. HEXCIRI_UNITS_TREE=fresh (default): FORK_OUT is a
+# fresh upstream tree, so units run in full mode (the decide logic would
+# state-skip units whose work is missing from a fresh tree). On the
+# incremental path the fork-cache check set UNITS_TREE_MODE=cached and
+# FORK_OUT is the cached patched tree, so unchanged units state-skip; a
+# cached decide that needs a full replay exits 3 and the call below falls
+# back to the upstream tree + fresh mode. State is still written after
+# success. The runner is invoked via bash, never exec'd (github push-files
+# lands repo files mode 644).
 if [ -f "$INSTALLER_DIR/units/apply.sh" ]; then
   HEXCIRI_PATCH_COUNT_FILE="${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}"
   rm -f "$HEXCIRI_PATCH_COUNT_FILE" 2>/dev/null || true
-  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" HEXCIRI_UNITS_TREE=fresh bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || die "units run failed (v2/units/apply.sh names the failing entry above)"
+  # A cached decide that needs a full replay exits 3: restore the cached
+  # upstream tree and re-run fresh (a full replay onto the patched tree
+  # is unsafe). Any other non-zero exit is a unit failure: die as before.
+  _units_rc=0
+  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" HEXCIRI_UNITS_TREE="${UNITS_TREE_MODE:-fresh}" HEXCIRI_PATCH_FP="${PATCH_FP:-}" bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || _units_rc=$?
+  if [ "$_units_rc" -ne 0 ]; then
+    if [ "$_units_rc" = "3" ] && [ "${UNITS_TREE_MODE:-fresh}" = "cached" ]; then
+      info "Units need a full replay, re-applying to the cached upstream tree"
+      rm -rf "$FORK_OUT"
+      cp -a "$FORK_CACHE_DIR/upstream-out" "$FORK_OUT" || die "units fallback: could not restore the cached upstream tree ($FORK_CACHE_DIR/upstream-out)"
+      FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" HEXCIRI_UNITS_TREE=fresh HEXCIRI_PATCH_FP="${PATCH_FP:-}" bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || die "units run failed (v2/units/apply.sh names the failing entry above)"
+    else
+      die "units run failed (v2/units/apply.sh names the failing entry above)"
+    fi
+  fi
 else
   die "v2/units/apply.sh missing from the installer tree ($INSTALLER_DIR/units), cannot apply fork patches"
 fi
@@ -2659,6 +2699,22 @@ if [ "${SKIP_PATCHES:-0}" = "0" ] && [ -n "${PATCH_FP:-}" ] && [ -n "${FORK_CACH
   fi
 fi
 
+else
+  # Patch phase skipped: the cached patched fork is current, so every unit
+  # is already current. Write an honest count file instead of leaving the
+  # previous run's counts in /tmp for the summary to re-print (that is how
+  # a no-change update used to report "135 applied, 0 already current").
+  # Exception: a patch-105 re-exec pass (HEXCIRI_INSTALL_REEXECED=1) means
+  # pass 1 ran the units phase and wrote the real counts; keep those.
+  if [ -z "${HEXCIRI_INSTALL_REEXECED:-}" ]; then
+    _hc_total=0
+    for _mf in "$INSTALLER_DIR/units/MANIFEST"; do
+      [ -f "$_mf" ] && _hc_total=$((_hc_total + $(grep -cve '^[[:space:]]*#' -e '^[[:space:]]*$' "$_mf" 2>/dev/null || true)))
+    done
+    unset _mf
+    HEXCIRI_PATCH_COUNT_FILE="${HEXCIRI_PATCH_COUNT_FILE:-/tmp/hexciri-patch-count}"
+    printf '%s %s %s\n' "$_hc_total" 0 "$_hc_total" > "$HEXCIRI_PATCH_COUNT_FILE" 2>/dev/null || true
+  fi
 fi # end patch guard: compat wiring + all fork patches
 
 # --- mise + Hexciri tools config (Phase 2, 2026-11-24) ---

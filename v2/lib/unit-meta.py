@@ -8,6 +8,12 @@ Usage:
                                  anchor_edit, after/merges/provides as
                                  comma-joined lists)
   unit-meta.py lint <unit-dir>   validate the unit; exit 0/1 with a message
+  unit-meta.py writes <unit-dir> print the unit's fork write-set, one
+                                 relative path per line (see _write_set)
+  unit-meta.py overlaps <unit-dir> <units-dir> <later-unit-id>...
+                                 print the ids of the later units whose
+                                 write-set intersects this unit's write-set
+                                 (one per line; empty output = no overlap)
 
 unit.toml is a flat subset of TOML: `key = "string"`, `key = true/false`,
 `key = ["a", "b"]`, comments (#) and blank lines. No nested tables.
@@ -15,6 +21,28 @@ unit.toml is a flat subset of TOML: `key = "string"`, `key = true/false`,
 Unit sha (design §2.7): sha256 over every regular file in the unit dir,
 sorted by relative path, as relpath + NUL + file-sha + NUL. No list to
 forget: any file added to the unit changes its sha.
+
+Write-set (unit-state incremental fix, 2026-12-07): the fork paths a
+unit may write. Two units writing the same fork path are order-dependent
+(the later one's output wins in a fresh run), so a changed unit whose
+write-set intersects a LATER unit's write-set cannot re-run
+incrementally: its re-run would clobber the later unit's work, and the
+later unit is skipped as unchanged, so the work would never come back.
+The concrete case is 62-session-memorylow-oomd (mirrors
+etc/systemd/system/user@.service.d/20-hexciri-memory.conf) vs
+146-high-memory-cap (edit.py adds a [Unit] block to that same file):
+re-running 62 alone silently drops 146's edit. apply.sh's decide loop
+calls `overlaps` for each changed non-anchor unit and forces a full
+replay (exit 3) on any hit. The set is conservative: a fork path that
+is the whole quoted string in run.sh / edits/*.py (optionally after a
+$FORK_OUT/ prefix) counts as a potential write (reads and writes are not
+distinguished), except validation greps (`grep -q`) and install.sh
+placement lines (`place_staged_system_file` / `$_SYSROOT`), which never
+write the fork tree. A path merely mentioned inside a longer string (a
+comment, a log line, an install.sh splice) is prose, not a write, and
+does not count. A path a unit builds dynamically (no literal) is
+invisible to this check; that is a known limitation, and no unit in the
+current tree does it for a fork path another unit writes.
 """
 import hashlib
 import os
@@ -150,7 +178,104 @@ def cmd_lint(args):
     print(f"lint ok: {unit_id}")
 
 
-CMDS = {"sha": cmd_sha, "get": cmd_get, "lint": cmd_lint}
+# Fork top-level dirs, for the write-set path scan below. A literal
+# fork-relative path in a unit's run.sh / edits/*.py starts with one of
+# these (as `etc/...`, `"$FORK_OUT/etc/..."`, or
+# `os.path.join(root, "etc/...")`).
+_FORK_TOP = ("etc/", "default/", "bin/", "config/", "usr/", "themes/", "shell/", "docs/")
+# A fork path counts only when it IS the whole quoted string (optionally
+# after a $FORK_OUT/ prefix), or an unquoted $FORK_OUT/<path>. A path
+# merely mentioned inside a longer string (a comment, a log line, an
+# install.sh splice) is prose, not a write: e.g. 182's run.sh comment
+# "deployment chmods bin/* +x anyway" and 181's splice comment naming
+# etc/sudoers.d must not land in the write-set.
+_QUOTED_RE = re.compile(r"""["']([^"']*)["']""")
+_FORK_PATH_RE = re.compile(r"^(?:\$FORK_OUT/)?((?:etc|default|bin|config|usr|themes|shell|docs)/.+)$")
+_UNQUOTED_FORK_RE = re.compile(r"\$FORK_OUT/((?:etc|default|bin|config|usr|themes|shell|docs)/[^\s\"']*)")
+
+
+def _clean_path(p):
+    # A match can carry a trailing literal \n (splice text) or a closing
+    # paren/comma; neither is part of the fork path.
+    p = re.sub(r"\\n$", "", p)
+    p = p.rstrip("),;:.")
+    p = p.rstrip("/")
+    return p
+
+
+def _write_set(unit_dir):
+    """Fork paths this unit may write: its files/ payload plus literal
+    fork-relative paths named in run.sh and edits/*.py. Conservative: a
+    literal reference counts as a potential write (reads and writes are
+    not distinguished), except validation greps (`grep -q`) and install.sh
+    placement lines (`place_staged_system_file` / `$_SYSROOT`), which
+    never write the fork tree."""
+    paths = set()
+    files_dir = os.path.join(unit_dir, "files")
+    if os.path.isdir(files_dir):
+        for root, _dirs, names in os.walk(files_dir):
+            for name in names:
+                paths.add(os.path.relpath(os.path.join(root, name), files_dir))
+    run_sh = os.path.join(unit_dir, "run.sh")
+    if os.path.isfile(run_sh):
+        with open(run_sh, encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if "grep -q" in line:
+                    continue
+                for content in _QUOTED_RE.findall(line):
+                    m = _FORK_PATH_RE.match(content)
+                    if m:
+                        paths.add(_clean_path(m.group(1)))
+                paths.update(_clean_path(p) for p in _UNQUOTED_FORK_RE.findall(line))
+    edits = os.path.join(unit_dir, "edits")
+    if os.path.isdir(edits):
+        for name in sorted(os.listdir(edits)):
+            full = os.path.join(edits, name)
+            if not os.path.isfile(full):
+                continue
+            with open(full, encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    if "place_staged_system_file" in line or "_SYSROOT" in line:
+                        continue
+                    for content in _QUOTED_RE.findall(line):
+                        m = _FORK_PATH_RE.match(content)
+                        if m:
+                            paths.add(_clean_path(m.group(1)))
+                    paths.update(_clean_path(p) for p in _UNQUOTED_FORK_RE.findall(line))
+    return {p for p in paths if p}
+
+
+def _intersects(a, b):
+    # Two paths intersect when they are the same path, or one is a
+    # directory prefix of the other (a directory reference covers its
+    # contents).
+    for p in a:
+        for q in b:
+            if p == q or p.startswith(q + "/") or q.startswith(p + "/"):
+                return True
+    return False
+
+
+def cmd_writes(args):
+    for p in sorted(_write_set(args[0])):
+        print(p)
+
+
+def cmd_overlaps(args):
+    # overlaps <unit-dir> <units-dir> <later-unit-id>...
+    if len(args) < 2:
+        die("overlaps: need <unit-dir> <units-dir> [<later-unit-id>...]")
+    unit_dir, units_dir = args[0], args[1]
+    mine = _write_set(unit_dir)
+    for uid in args[2:]:
+        other_dir = os.path.join(units_dir, uid)
+        if not os.path.isdir(other_dir):
+            die(f"overlaps: no such unit directory: {other_dir}")
+        if _intersects(mine, _write_set(other_dir)):
+            print(uid)
+
+
+CMDS = {"sha": cmd_sha, "get": cmd_get, "lint": cmd_lint, "writes": cmd_writes, "overlaps": cmd_overlaps}
 if __name__ == "__main__":
     if len(sys.argv) < 3 or sys.argv[1] not in CMDS:
         print(__doc__, file=sys.stderr)

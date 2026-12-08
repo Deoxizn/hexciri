@@ -26,7 +26,19 @@
 #             work is missing from the fresh tree. Full mode: every
 #             unit runs, state is still written after success.
 #     cached: the Phase 1 decide logic (state-skip unchanged units).
-#             For the harness cached-replay probe only.
+#             Live: the installer chooses this only when FORK_OUT is
+#             the cached PATCHED tree and the state file's cache line
+#             matches the saved patch fingerprint (install.sh fork-cache
+#             check). A full replay onto the patched tree is unsafe
+#             (bare probe: 24 units are not idempotent on replay), so
+#             when the decide logic lands on full mode in cached mode
+#             this script exits 3 WITHOUT running any unit, and the
+#             caller restores the cached upstream tree and re-runs fresh.
+#             The harness cached-replay probe also uses this mode.
+#   HEXCIRI_PATCH_FP: the current patch fingerprint (install.sh). Written
+#             into the state file as the `cache` line, so the state is
+#             bound to the exact cached tree it describes. Unset (harness /
+#             standalone runs) writes `cache unknown`.
 #
 # Per unit, in MANIFEST order (Phase 1 decide/run, design §2.7):
 #   1. Compute the unit sha (unit-meta.py: every file in the unit dir).
@@ -36,13 +48,23 @@
 #      to 755/644 by executability, never copied from the checkout),
 #      validate steps/ (steps run in the provision phase, not here),
 #      run run.sh if present (fork work). A changed unit with
-#      anchor_edit = true forces a full replay.
+#      anchor_edit = true forces a full replay, and so does a changed
+#      unit whose fork write-set intersects a LATER unit's write-set
+#      (unit-meta.py overlaps): the later unit's work would be
+#      clobbered by the re-run and never restored, since the later
+#      unit is skipped as unchanged (62 vs 146, 63 vs 143).
 #   4. After ALL units succeed, write the unit state (it describes
 #      the saved tree, never an unsaved one — same rule as patch 127).
 #
 # State file (design §2.7): ${XDG_STATE_HOME:-$HOME/.local/state}/hexciri/unit-state
 #   hexciri-unit-state-v1
 #   pin <PINNED_SHA>
+#   cache <PATCH_FP>         # the patch fingerprint of the cached patched
+#                            # tree this state describes (install.sh passes
+#                            # it via HEXCIRI_PATCH_FP; `unknown` when unset).
+#                            # Absent in pre-fix state files: the reader
+#                            # treats a missing cache line as unknown and
+#                            # the installer refuses the incremental path.
 #   <sha256>  <unit-id>        # one line per unit, in MANIFEST order
 set -euo pipefail
 UNITS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
@@ -94,6 +116,10 @@ _TOTAL="${#UNIT_IDS[@]}"
 # Cached mode: the Phase 1 decide logic, unchanged.
 declare -A _skip=()
 _MODE="full"
+# Why full (for the cached-mode exit-3 message below): the default reason
+# is an invalid state file; the order check and the decide loop override
+# it when they are the reason.
+_FULL_REASON="no valid unit state (missing, corrupt, pin mismatch, or fork-out lacks bin/hexciri)"
 if [ "$UNITS_TREE" = "cached" ]; then
   declare -A _st_sha=()
   _st_ids=()
@@ -104,6 +130,11 @@ if [ "$UNITS_TREE" = "cached" ]; then
     && [ -f "$FORK_OUT/bin/hexciri" ]; then
     _st_ok=1
     while IFS= read -r _line || [ -n "$_line" ]; do
+      # The `cache <patch-fingerprint>` binding line (line 3 in post-fix
+      # state files) is not a unit line; pre-fix files have no such line.
+      case "$_line" in
+        'cache '*) continue ;;
+      esac
       _sha="${_line%%  *}"; _id="${_line##*  }"
       if [ -z "$_sha" ] || [ -z "$_id" ] || [ "$_sha" = "$_line" ]; then _st_ok=0; break; fi
       _st_sha["$_id"]="$_sha"
@@ -133,16 +164,50 @@ if [ "$UNITS_TREE" = "cached" ]; then
           _seen_new=1
         elif [ "${_st_sha[$_u]}" != "$_sha" ]; then
           _ae="$(python3 "$UNIT_META" get "$UNITS_DIR/$_u" anchor_edit)"
-          if [ "$_ae" = "true" ]; then _MODE="full"; break; fi
+          if [ "$_ae" = "true" ]; then _MODE="full"; _FULL_REASON="changed anchor_edit unit $_u"; break; fi
+          # Overlap guard (unit-state fix, 2026-12-07): a changed unit
+          # whose fork write-set intersects a LATER unit's write-set
+          # cannot re-run incrementally. Its re-run would clobber the
+          # later unit's work, and the later unit is skipped as
+          # unchanged, so the work would never come back: 62 mirrors
+          # etc/systemd/system/user@.service.d/20-hexciri-memory.conf
+          # and 146 edits that same file, so re-running 62 alone
+          # silently drops 146's edit. Force a full replay instead.
+          # A failed overlap check fails safe (full replay).
+          _later=()
+          _past=0
+          for _m in "${UNIT_IDS[@]}"; do
+            [ "$_past" = "1" ] && _later+=("$_m")
+            [ "$_m" = "$_u" ] && _past=1
+          done
+          if [ "${#_later[@]}" -gt 0 ]; then
+            if ! _collide="$(python3 "$UNIT_META" overlaps "$UNITS_DIR/$_u" "$UNITS_DIR" "${_later[@]}" 2>/dev/null)"; then
+              _MODE="full"; _FULL_REASON="overlap check failed for changed unit $_u"; break
+            fi
+            if [ -n "$_collide" ]; then
+              _MODE="full"; _FULL_REASON="changed unit $_u shares fork paths with later unit(s): $(printf '%s' "$_collide" | tr '\n' ' ' | sed 's/ *$//')"; break
+            fi
+          fi
         else
-          if [ "$_seen_new" = "1" ]; then _MODE="full"; break; fi
+          if [ "$_seen_new" = "1" ]; then _MODE="full"; _FULL_REASON="new unit before unchanged unit $_u"; break; fi
           _skip["$_u"]=1
         fi
       done
+    else
+      _FULL_REASON="unit order in state differs from MANIFEST"
     fi
   fi
 fi
 printf 'units: mode %s (units-tree %s, %s unit(s))\n' "$_MODE" "$UNITS_TREE" "${#UNIT_IDS[@]}" >>"$_patch_log"
+# Cached mode, full replay needed: refuse. A full replay onto the
+# already-patched tree is unsafe (bare probe: 24 units are not
+# idempotent on replay), so run nothing and exit 3; the caller restores
+# the cached upstream tree and re-runs fresh. Exit 3 is distinct from
+# 1 (a unit failed): it means "needs a fresh tree", not "broken".
+if [ "$UNITS_TREE" = "cached" ] && [ "$_MODE" = "full" ]; then
+  printf 'units: cached decide needs a full replay (%s), refusing to replay onto the patched tree (exit 3: caller restores the upstream tree and re-runs fresh)\n' "$_FULL_REASON" >>"$_patch_log"
+  exit 3
+fi
 
 # --- compact progress (2026-12-03, from legacy apply.sh) ---
 _AP_COMPACT="${HEXCIRI_COMPACT:-0}"
@@ -244,6 +309,7 @@ mkdir -p "$STATE_DIR"
 {
   printf 'hexciri-unit-state-v1\n'
   printf 'pin %s\n' "$PINNED_SHA"
+  printf 'cache %s\n' "${HEXCIRI_PATCH_FP:-unknown}"
   for _u in "${UNIT_IDS[@]}"; do
     printf '%s  %s\n' "$(python3 "$UNIT_META" sha "$UNITS_DIR/$_u")" "$_u"
   done
