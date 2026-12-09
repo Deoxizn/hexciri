@@ -1,4 +1,4 @@
-#!/usr/bin/ash
+#!/bin/sh
 # Takes the splash down. In the initramfs (an emergency shell, or a passphrase
 # asked on the console), seatd hands the console back in text mode with its
 # keyboard on as sway goes. In the real root, whose hexciri-splash-stop.service

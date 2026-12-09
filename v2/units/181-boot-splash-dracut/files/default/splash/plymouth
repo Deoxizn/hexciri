@@ -1,4 +1,4 @@
-#!/usr/bin/ash
+#!/bin/sh
 # Stands in for Plymouth's client inside an initramfs built with the
 # hexciri-splash dracut module. dracut's crypt hook asks `plymouth --ping`
 # whether a splash is up and then hands the unlock to `plymouth

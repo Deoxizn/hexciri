@@ -1,4 +1,4 @@
-#!/usr/bin/ash
+#!/bin/sh
 # Sway's one client. When it ends (Escape, a crash, or sway going away), sway
 # ends with it, and so does the session (see session), so `plymouth
 # ask-for-password` moves the prompt to the console.

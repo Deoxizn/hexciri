@@ -1,4 +1,4 @@
-#!/usr/bin/ash
+#!/bin/sh
 # One unlock attempt from the splash, run the way Plymouth's client ran
 # --command: the password is on stdin, and the arguments after the request id
 # are the command, already split on spaces. The exit status goes back to the

@@ -1,4 +1,4 @@
-#!/usr/bin/ash
+#!/bin/sh
 # Starts the splash: sway on the displays, running the splash's Quickshell
 # config and nothing else. The hexciri-splash hook runs this in the background
 # and records its pid; it ends when sway does.
