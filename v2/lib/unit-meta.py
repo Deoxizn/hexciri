@@ -14,6 +14,10 @@ Usage:
                                  print the ids of the later units whose
                                  write-set intersects this unit's write-set
                                  (one per line; empty output = no overlap)
+  unit-meta.py touches <unit-dir> <changed-file-list>
+                                 exit 0 when the unit's fork write-set
+                                 intersects any path in the list (one
+                                 relative path per line), else exit 1
 
 unit.toml is a flat subset of TOML: `key = "string"`, `key = true/false`,
 `key = ["a", "b"]`, comments (#) and blank lines. No nested tables.
@@ -182,7 +186,7 @@ def cmd_lint(args):
 # fork-relative path in a unit's run.sh / edits/*.py starts with one of
 # these (as `etc/...`, `"$FORK_OUT/etc/..."`, or
 # `os.path.join(root, "etc/...")`).
-_FORK_TOP = ("etc/", "default/", "bin/", "config/", "usr/", "themes/", "shell/", "docs/")
+_FORK_TOP = ("etc/", "default/", "bin/", "config/", "usr/", "themes/", "shell/", "docs/", "applications/", "icons/", "install/")
 # A fork path counts only when it IS the whole quoted string (optionally
 # after a $FORK_OUT/ prefix), or an unquoted $FORK_OUT/<path>. A path
 # merely mentioned inside a longer string (a comment, a log line, an
@@ -190,7 +194,7 @@ _FORK_TOP = ("etc/", "default/", "bin/", "config/", "usr/", "themes/", "shell/",
 # "deployment chmods bin/* +x anyway" and 181's splice comment naming
 # etc/sudoers.d must not land in the write-set.
 _QUOTED_RE = re.compile(r"""["']([^"']*)["']""")
-_FORK_PATH_RE = re.compile(r"^(?:\$FORK_OUT/)?((?:etc|default|bin|config|usr|themes|shell|docs)/.+)$")
+_FORK_PATH_RE = re.compile(r"^(?:\$FORK_OUT/)?/?((?:etc|default|bin|config|usr|themes|shell|docs)/[^\s\"']+)$")
 _UNQUOTED_FORK_RE = re.compile(r"\$FORK_OUT/((?:etc|default|bin|config|usr|themes|shell|docs)/[^\s\"']*)")
 
 
@@ -275,7 +279,37 @@ def cmd_overlaps(args):
             print(uid)
 
 
-CMDS = {"sha": cmd_sha, "get": cmd_get, "lint": cmd_lint, "writes": cmd_writes, "overlaps": cmd_overlaps}
+def cmd_touches(args):
+    # touches <unit-dir> <changed-file-list>: exit 0 when the unit's
+    # fork write-set intersects any path in the list (one relative path
+    # per line), else exit 1. Used by the incremental rebase (Dec 2026):
+    # a unit whose write-set touches a file the upstream fork changed
+    # must re-run even when the unit itself did not change, because its
+    # output depends on the base content of that file.
+    if len(args) != 2:
+        die("touches: need <unit-dir> <changed-file-list>")
+    unit_dir, changed_file = args[0], args[1]
+    if not os.path.isfile(changed_file):
+        die(f"touches: no such changed-file list: {changed_file}")
+    mine = _write_set(unit_dir)
+    if not mine:
+        sys.exit(1)
+    changed = set()
+    with open(changed_file, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                changed.add(line)
+    if not changed:
+        sys.exit(1)
+    # _intersects takes two sets and returns True when any path in one
+    # equals or is a directory prefix of a path in the other.
+    if _intersects(mine, changed):
+        sys.exit(0)
+    sys.exit(1)
+
+
+CMDS = {"sha": cmd_sha, "get": cmd_get, "lint": cmd_lint, "writes": cmd_writes, "overlaps": cmd_overlaps, "touches": cmd_touches}
 if __name__ == "__main__":
     if len(sys.argv) < 3 or sys.argv[1] not in CMDS:
         print(__doc__, file=sys.stderr)

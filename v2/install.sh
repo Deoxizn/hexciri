@@ -2666,6 +2666,18 @@ fi # end upstream fork guard: download/copy/rename/rewrite only
 # Save the upstream (pre-patch) fork, so a patch-only change can
 # re-apply patches to this tree instead of re-forking Omarchy.
 if [ "${SKIP_UPSTREAM:-0}" = "0" ] && [ -n "${UP_FP:-}" ] && [ -n "${FORK_CACHE_DIR:-}" ]; then
+  # Incremental rebase (Dec 2026): before the old upstream tree is
+  # overwritten, diff it against the fresh fork. The units runner uses
+  # the list to re-run only the units that touch a changed file (plus
+  # units whose own content changed) and restore the rest from the
+  # cached patched tree. Without a previous upstream tree there is
+  # nothing to diff, and the runner falls back to a full replay.
+  HEXCIRI_FORK_CHANGED=""
+  if [ -d "$FORK_CACHE_DIR/upstream-out" ] && [ -d "$FORK_OUT" ] && [ -f "$INSTALLER_DIR/lib/fork-diff.py" ]; then
+    HEXCIRI_FORK_CHANGED="${TMP_WORK:-/tmp}/fork-changed.txt"
+    python3 "$INSTALLER_DIR/lib/fork-diff.py" "$FORK_CACHE_DIR/upstream-out" "$FORK_OUT" > "$HEXCIRI_FORK_CHANGED" 2>/dev/null || HEXCIRI_FORK_CHANGED=""
+  fi
+  export HEXCIRI_FORK_CHANGED
   rm -rf "$FORK_CACHE_DIR/upstream-out"
   mkdir -p "$FORK_CACHE_DIR"
   # Verify the copy before trusting it: a failed cp -a must not leave a
@@ -2739,7 +2751,7 @@ if [ -f "$INSTALLER_DIR/units/apply.sh" ]; then
   # upstream tree and re-run fresh (a full replay onto the patched tree
   # is unsafe). Any other non-zero exit is a unit failure: die as before.
   _units_rc=0
-  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PREV_LEN="$_HC_PREV_LEN" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" HEXCIRI_UNITS_TREE="${UNITS_TREE_MODE:-fresh}" HEXCIRI_PATCH_FP="${PATCH_FP:-}" bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || _units_rc=$?
+  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PREV_LEN="$_HC_PREV_LEN" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" HEXCIRI_UNITS_TREE="${UNITS_TREE_MODE:-fresh}" HEXCIRI_PATCH_FP="${PATCH_FP:-}" HEXCIRI_FORK_CHANGED="${HEXCIRI_FORK_CHANGED:-}" HEXCIRI_CACHED_FORK_OUT="$FORK_CACHE_DIR/fork-out" bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || _units_rc=$?
   if [ "$_units_rc" -ne 0 ]; then
     if [ "$_units_rc" = "3" ] && [ "${UNITS_TREE_MODE:-fresh}" = "cached" ]; then
       info "Units need a full replay, re-applying to the cached upstream tree"

@@ -209,6 +209,108 @@ if [ "$UNITS_TREE" = "cached" ] && [ "$_MODE" = "full" ]; then
   exit 3
 fi
 
+# --- rebase decide (incremental, upstream changed; Dec 2026) ---
+# When install.sh passes a fork-changed list (HEXCIRI_FORK_CHANGED) and
+# the cached patched tree (HEXCIRI_CACHED_FORK_OUT), and a valid unit
+# state exists, skip units that did not change and do not touch any
+# fork-changed file. Their output is restored from the cached patched
+# tree (see _restore_unit below). Only changed units and units touching
+# fork-changed files run. This is what makes an update apply only what
+# changed even when the upstream fork moved: the fork no longer
+# invalidates the whole cache. The state file's pin/cache lines are
+# ignored here (the fork moved, so they cannot match); only the
+# per-unit hashes are compared, and those are pin-independent.
+# Falls back to full replay when the rebase inputs are missing, the
+# state is invalid, or the overlap / anchor guard triggers. Cached mode
+# is untouched; this only applies to fresh mode.
+_REBASE=0
+declare -A _rebase_skip=()
+if [ "$UNITS_TREE" = "fresh" ] && [ -n "${HEXCIRI_FORK_CHANGED:-}" ] && [ -f "$HEXCIRI_FORK_CHANGED" ] && [ -n "${HEXCIRI_CACHED_FORK_OUT:-}" ] && [ -d "$HEXCIRI_CACHED_FORK_OUT" ] && [ -f "$HEXCIRI_CACHED_FORK_OUT/bin/hexciri" ] && [ -f "$STATE" ]; then
+  declare -A _rb_sha=()
+  _rb_ok=0
+  if [ "$(head -1 "$STATE" 2>/dev/null)" = "hexciri-unit-state-v1" ]; then
+    _rb_ok=1
+    while IFS= read -r _line || [ -n "$_line" ]; do
+      case "$_line" in
+        'hexciri-unit-state-v1'|'pin '*|'cache '*) continue ;;
+      esac
+      _sha="${_line%%  *}"; _id="${_line##*  }"
+      if [ -z "$_sha" ] || [ -z "$_id" ] || [ "$_sha" = "$_line" ]; then _rb_ok=0; break; fi
+      _rb_sha["$_id"]="$_sha"
+    done < "$STATE" 2>/dev/null
+  fi
+  if [ "$_rb_ok" = "1" ]; then
+    _REBASE=1
+    _rb_full=0
+    _rb_seen_new=0
+    declare -A _rb_run=()
+    # Pass 1: decide run/skip per unit. A unit runs when it is new, when
+    # its content changed, or when it touches a fork-changed file. A
+    # changed unit that is anchor_edit forces a full replay (same rule
+    # as cached mode); a new unit before an unchanged unit does too.
+    for _u in "${UNIT_IDS[@]}"; do
+      _sha="$(python3 "$UNIT_META" sha "$UNITS_DIR/$_u")"
+      if [ -z "${_rb_sha[$_u]:-}" ]; then
+        _rb_run["$_u"]=1
+        _rb_seen_new=1
+      elif [ "${_rb_sha[$_u]}" != "$_sha" ]; then
+        _rb_run["$_u"]=1
+        _ae="$(python3 "$UNIT_META" get "$UNITS_DIR/$_u" anchor_edit)"
+        if [ "$_ae" = "true" ]; then _rb_full=1; _FULL_REASON="changed anchor_edit unit $_u (rebase)"; break; fi
+      else
+        if python3 "$UNIT_META" touches "$UNITS_DIR/$_u" "$HEXCIRI_FORK_CHANGED" >/dev/null 2>&1; then
+          _rb_run["$_u"]=1
+        else
+          if [ "$_rb_seen_new" = "1" ]; then _rb_full=1; _FULL_REASON="new unit before unchanged unit $_u (rebase)"; break; fi
+          _rb_run["$_u"]=0
+          _rebase_skip["$_u"]=1
+        fi
+      fi
+    done
+    # Pass 2: overlap guard. A running unit whose write-set intersects
+    # a LATER unit that is skipped would have its new output overwritten
+    # by the skipped unit's cached output, so force a full replay. (A
+    # later unit that also runs is fine: it overwrites in MANIFEST
+    # order, same as a full replay.) Only running units are checked;
+    # skipped units cannot clobber anything.
+    if [ "$_rb_full" = "0" ]; then
+      for _u in "${UNIT_IDS[@]}"; do
+        [ "${_rb_run[$_u]:-0}" = "1" ] || continue
+        _later=()
+        _past=0
+        for _m in "${UNIT_IDS[@]}"; do
+          [ "$_past" = "1" ] && _later+=("$_m")
+          [ "$_m" = "$_u" ] && _past=1
+        done
+        [ "${#_later[@]}" -gt 0 ] || continue
+        if ! _collide="$(python3 "$UNIT_META" overlaps "$UNITS_DIR/$_u" "$UNITS_DIR" "${_later[@]}" 2>/dev/null)"; then
+          _rb_full=1; _FULL_REASON="overlap check failed for unit $_u (rebase)"; break
+        fi
+        if [ -n "$_collide" ]; then
+          while IFS= read -r _cid || [ -n "$_cid" ]; do
+            [ -n "$_cid" ] || continue
+            if [ "${_rb_run[$_cid]:-0}" = "0" ]; then
+              _rb_full=1
+              _FULL_REASON="unit $_u shares fork paths with skipped later unit $_cid (rebase)"
+              break 2
+            fi
+          done <<EOF
+$_collide
+EOF
+        fi
+      done
+    fi
+    if [ "$_rb_full" = "1" ]; then
+      _REBASE=0
+      # Clear the skip set: a full replay runs everything.
+      _rebase_skip=()
+      printf 'units: rebase not possible (%s), full replay\n' "$_FULL_REASON" >>"$_patch_log"
+    else
+      _MODE="rebase"
+    fi
+  fi
+fi
+
 # --- compact progress (2026-12-03, from legacy apply.sh) ---
 # Dec 9 correction (Devi): the progress shows ONLY units actually being
 # applied, with their names. Skipped/unchanged units never reach
@@ -315,12 +417,50 @@ _run_unit() {
   printf 'unit %s: applied\n' "$_id" >>"$_patch_log"
 }
 
+# --- restore skipped units' output from the cached patched tree ---
+# Rebase only. A single tree-diff pass (v2/lib/restore-tree.py) copies
+# every file whose content differs between the cached patched tree and
+# the fresh tree, except fork-changed files (the fresh base stands) and
+# files a running unit will rewrite (it re-applies its edit on the fresh
+# base). A tree diff is complete by construction: the per-unit write-set
+# is a static scan of literals and misses outputs a unit builds
+# dynamically (a generated file such as default/hypr/bindings/hexciri.lua
+# or icons/*/*.svg.tpl, an edit applied through a loop or a variable, a
+# path under a fork top dir the scan does not know). Anything that differs
+# and is neither fork-changed nor about to be rewritten is the output of
+# a skipped unit, and the cached copy is exactly what a full replay would
+# produce for it. Running units execute after this restore, so any file
+# they write is overwritten by their own fresh output anyway. The
+# per-unit "restored from cache" lines are still logged in the run loop
+# below for the skipped units.
+if [ "$_REBASE" = "1" ]; then
+  _rb_running_writes="$(mktemp)"
+  : > "$_rb_running_writes"
+  for _u in "${UNIT_IDS[@]}"; do
+    [ -n "${_rebase_skip[$_u]:-}" ] && continue
+    python3 "$UNIT_META" writes "$UNITS_DIR/$_u" 2>/dev/null >> "$_rb_running_writes" || true
+  done
+  _restored="$(python3 "$INSTALLER_DIR/lib/restore-tree.py" "$HEXCIRI_CACHED_FORK_OUT" "$FORK_OUT" "${HEXCIRI_FORK_CHANGED:-}" "$_rb_running_writes" "$_patch_log" 2>/dev/null || echo 0)"
+  printf 'units: rebase restored %s file(s) from the cached patched tree\n' "$_restored" >>"$_patch_log"
+  rm -f "$_rb_running_writes"
+fi
+
 # --- run units in MANIFEST order ---
 for _id in "${UNIT_IDS[@]}"; do
   if [ "$_MODE" = "incremental" ] && [ -n "${_skip[$_id]:-}" ]; then
     # Display: unchanged units are not listed. Only units that actually
     # applied get a log line; the counters still feed the summary and
     # the count file.
+    _U_SKIPPED=$((_U_SKIPPED + 1))
+    _AP_SKIPPED=$((_AP_SKIPPED + 1))
+    continue
+  fi
+  if [ "$_REBASE" = "1" ] && [ -n "${_rebase_skip[$_id]:-}" ]; then
+    # Rebase: this unit did not change and touches no fork-changed
+    # file, so its cached output is identical to a full replay's.
+    # Its output was already restored by the tree-diff pass above;
+    # count it as skipped.
+    printf 'unit %s: restored from cache\n' "$_id" >>"$_patch_log"
     _U_SKIPPED=$((_U_SKIPPED + 1))
     _AP_SKIPPED=$((_AP_SKIPPED + 1))
     continue
@@ -332,8 +472,10 @@ for _id in "${UNIT_IDS[@]}"; do
   # progress at all. The unit still runs either way; this only gates
   # the display. The current hash is computed only when a state file
   # exists; without one, everything is new and everything shows.
+  # In rebase mode every unit that reaches here runs (changed or
+  # fork-touched), so it shows; skipped units continued above.
   _show=1
-  if [ "$_disp_has_state" = "1" ]; then
+  if [ "$_REBASE" != "1" ] && [ "$_disp_has_state" = "1" ]; then
     _cur_sha="$(python3 "$UNIT_META" sha "$UNITS_DIR/$_id" 2>/dev/null || true)"
     if [ -n "$_cur_sha" ] && [ -n "${_disp_sha[$_id]:-}" ] && [ "${_disp_sha[$_id]}" = "$_cur_sha" ]; then
       _show=0
