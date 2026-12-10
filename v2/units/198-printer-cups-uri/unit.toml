@@ -1,0 +1,31 @@
+# Fix for the printer panel's CUPS URI (unit 197 regression, found live
+# by OpenCode on Devi's PC 2026-12-09 19:20 MST).
+#
+# Unit 197's status.py hardcodes CUPS_URI =
+# "ipp://%2Frun%2Fcups%2Fcups.sock/" (the percent-encoded CUPS Unix
+# socket). On CUPS v2.4.21 / ipptool v2.4.21, ipptool rejects that URI
+# with Bad URI, so status.py exits its status path with
+# {"ok":false,"error":"cups","printers":[],"jobs":[]} and the printer
+# panel service can never read printer state: the service crash-loops
+# (restarts every 5s) and the widget shows no data. CUPS itself is fine
+# (cups.service active, lpstat shows the printer idle/default,
+# /etc/printcap lists it); only status.py's URI is broken.
+#
+# OpenCode confirmed live that ipp://localhost/ipp/print returns valid
+# data (HP LaserJet MFP M234dw, ready, toner 49%).
+#
+# The fix edits the MIRRORED status.py in the fork-out
+# (shell/plugins/panels/printer/status.py, placed there by unit 197's
+# files/ payload). Unit 197's files/ payload is not touched; units are
+# immutable once pushed. Same pattern as unit 196 (revert of 195).
+#
+# Runs after 197 in MANIFEST order; no other unit touches status.py,
+# so there is no anchor conflict.
+id = "198-printer-cups-uri"
+kind = "fork"
+group = "hardware"
+after = ["197-printer-panel"]
+provides = ["bar:printer-cups-uri"]
+needs = []
+merges = []
+anchor_edit = true
