@@ -18,6 +18,11 @@
 # extends the proxy with the properties/methods the printer and power
 # panels read. Folded into 197 per Devi 2026-12-09 (no new units for
 # fixes); MANIFEST is unchanged.
+# block03.py fixes the CUPS URI in the mirrored status.py (found live by
+# OpenCode 2026-12-09): ipptool 2.4.21 rejects the percent-encoded
+# Unix-socket URI with Bad URI. Folded from unit 198-printer-cups-uri
+# per Devi 2026-12-09 (consolidate fix-units into the original unit);
+# unit 198 is deleted and the MANIFEST no longer lists it.
 #
 # The unit edits install.sh at runtime (181/183 precedent): the edits
 # are NOT folded into the committed install.sh.
@@ -172,11 +177,13 @@ python3 - "$FORK_OUT" <<'PYEOF' || die "unit 197 status.py checks failed"
 import sys
 text = open(sys.argv[1] + "/shell/plugins/panels/printer/status.py", encoding="utf-8").read()
 assert "omarchy" not in text.lower(), "status.py: leftover omarchy ref"
-# Either URI is fine here: unit 197 lands the socket URI, and unit 198
-# (which runs after 197) switches it to localhost. A direct re-run of
-# 197 on a tree where 198 already applied must still pass.
-assert ('CUPS_URI = "ipp://%2Frun%2Fcups%2Fcups.sock/"' in text
-        or 'CUPS_URI = "ipp://localhost/ipp/print"' in text), "status.py: CUPS URI missing"
+# block03 (folded from unit 198) switches the URI to TCP localhost, so
+# after all blocks the localhost URI must be present and the socket URI
+# gone. A direct re-run skips block03 (already present) and still passes.
+assert 'CUPS_URI = "ipp://localhost/ipp/print"' in text, "status.py: TCP localhost URI missing"
+assert "ipp://%2Frun%2Fcups%2Fcups.sock/" not in text, "status.py: old socket URI still present"
+assert "TCP localhost:631 cannot" not in text, "status.py: old comment still present"
+assert "ipptool 2.4.21 rejects the percent-encoded Unix-socket URI" in text, "status.py: new comment missing"
 assert 'prefix="hexciri-printer-"' in text, "status.py: tmp prefix not renamed"
 print("status.py: compiles, CUPS URI present, no omarchy refs")
 PYEOF

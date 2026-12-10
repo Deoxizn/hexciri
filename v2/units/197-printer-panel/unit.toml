@@ -51,7 +51,7 @@
 id = "197-printer-panel"
 kind = "fork"
 group = "hardware"
-after = ["196-revert-monitor-mirror-restore"]
+after = ["194-drop-in-icons"]
 provides = ["bar:printer-panel"]
 needs = []
 merges = []

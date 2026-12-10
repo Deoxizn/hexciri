@@ -4,6 +4,13 @@
 # Anchor re-pointed in Phase 3 Wave 13: was 47-5k2k-monitor-panel.sh; 47 converted to a unit in Wave 13, so the nearest preceding LEGACY entry (44, the same anchor 47 itself uses) is the new anchor. 47 precedes 48 in units/MANIFEST, so 48 still runs after 47.
 # Wave 5 unit (Phase 3): legacy patch 48-icons-sync.sh converted verbatim.
 # Own-vs-upstream: Anchor edits on upstream-owned bin/hexciri-theme-set + bin/hexciri-icons-set (hook calls); bin/hexciri-icons-sync + etc/systemd/user/hexciri-icons-sync.path/.service are Hexciri-new files shipped whole under files/. Placement gap NOT fixed by this conversion: the systemd units are staged in FORK_OUT and still need an install.sh placement step + daemon-reload + enable, same as legacy (patches 38/39).
+# Folded from unit 49-icons-sync-fixes (2026-12-09, Devi: consolidate
+# fix-units into the original unit): files/bin/hexciri-icons-sync is now
+# the patch-49 content (three fixes on top of patch 48: XML marker after
+# the declaration, absolute-path Icon= handling + icons-abspath.tsv, and
+# the omarchy/current/icons compat symlink). Unit 49 is deleted; the
+# MANIFEST no longer lists it. Unit 103's guard (icons-abspath.tsv in the
+# file) still passes because the shipped content is the patch-49 version.
 id = "48-icons-sync"
 kind = "fork"
 group = "icons"

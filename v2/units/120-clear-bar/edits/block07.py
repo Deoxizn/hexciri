@@ -116,6 +116,27 @@ NEW_1 = r"""        color: Commons.Color.background
       }
 """
 
+# hunk 3 (folded from unit 177-shell-restart-no-theme-cover, 2026-12-09,
+# Devi: consolidate fix-units into the original unit): the covers panel
+# Rectangle paints the solid theme color only on a fresh login
+# (startupPending) or a real theme change (themeToken), no flash on a
+# plain shell restart. Unit 177 is deleted; the MANIFEST no longer
+# lists it. The Rectangle sits above the Image hunk 2 wraps, so in the
+# bottom-to-top pairs list this pair goes between hunk 1 and hunk 2.
+OLD_2 = r"""      Rectangle {
+        anchors.fill: parent
+        visible: root.cover
+        color: Commons.Color.background
+      }
+"""
+
+NEW_2 = r"""      Rectangle {
+        anchors.fill: parent
+        visible: root.cover && (root.startupPending || root.themeToken !== "")
+        color: Commons.Color.background
+      }
+"""
+
 
 def _die(msg):
     print("ERROR: " + msg, file=sys.stderr)
@@ -145,7 +166,7 @@ try:
 except FileNotFoundError:
     _die("%s not found in fork output" % target)
 
-pairs = [(OLD_0, NEW_0), (OLD_1, NEW_1)]
+pairs = [(OLD_0, NEW_0), (OLD_2, NEW_2), (OLD_1, NEW_1)]
 applied = 0
 out = raw
 # Bottom-to-top: no replacement disturbs a later anchor.
@@ -165,6 +186,9 @@ if applied:
     if out.count(_m) != 1:
         _die(target + ": validation marker " + _m + " occurs %d times after edit, want exactly 1" % out.count(_m))
     _m = "      // The outgoing wallpaper as it stood: with the bar's mist over it where"
+    if out.count(_m) != 1:
+        _die(target + ": validation marker " + _m + " occurs %d times after edit, want exactly 1" % out.count(_m))
+    _m = 'visible: root.cover && (root.startupPending || root.themeToken !== "")'
     if out.count(_m) != 1:
         _die(target + ": validation marker " + _m + " occurs %d times after edit, want exactly 1" % out.count(_m))
     print("patched: BackgroundIntro.qml cover mist")

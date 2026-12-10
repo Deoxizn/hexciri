@@ -41,7 +41,6 @@
 44-gruvbox-keyboard-amber
 47-5k2k-monitor-panel
 48-icons-sync
-49-icons-sync-fixes
 50-imv-mpv-calc-float
 51-search-provider
 52-update-config-relocate
@@ -127,7 +126,6 @@
 173-aur-failure-finish
 174-retroarch-theme
 175-instant-answers-bangs
-177-shell-restart-no-theme-cover
 179-greetd-login-screen
 180-greetd-fingerprint-login
 181-boot-splash-dracut
@@ -144,7 +142,4 @@
 192-greetd-session-class
 193-emoji-picker-symbols
 194-drop-in-icons
-195-monitor-mirror-restore
-196-revert-monitor-mirror-restore
 197-printer-panel
-198-printer-cups-uri

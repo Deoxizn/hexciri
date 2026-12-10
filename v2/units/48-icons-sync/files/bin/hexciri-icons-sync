@@ -4,6 +4,33 @@
 # omarchy:args=[--dry-run] [--force]
 # omarchy:examples=hexciri icons sync | hexciri icons sync --dry-run
 
+# Patch 49 (three fixes on top of patch 48):
+# 1. The generated marker now goes AFTER the <?xml ...?> declaration. Patch
+#    48 prepended it, which is not well-formed XML ("XML or text
+#    declaration not at start of entity") and Qt's SVG loader rejected the
+#    file, so 7 apps showed as blank grid cells. The sync also self-heals
+#    existing patch-48 templates: a marker on line 1 forces regeneration.
+#    Generated output is validated as well-formed XML before it is written.
+#    A template with no marker at all (e.g. the sed recovery) is treated
+#    as hand-made and left alone.
+# 2. Absolute-path Icon= values are no longer skipped: the icon file at
+#    that path is the source (SVG -> template, raster -> magick recolor),
+#    keyed by basename-without-extension and deduped by source path, so
+#    two entries sharing one file (HP Device Manager + HP Scan share
+#    hp_logo.png) generate once. The themed file must actually be used,
+#    so entries are repointed at it: local entries are rewritten in place,
+#    system entries get a local override copy shadowing them (the system
+#    file is never edited), and every repoint is tracked in
+#    icons-abspath.tsv so theme changes, removals and restores stay exact.
+# 3. The Nyxiri workspaces bar reads themed icons from the old path
+#    ~/.local/state/omarchy/current/icons, so the sync ensures that icons
+#    dir is a symlink to ~/.local/state/hexciri/current/icons. ONLY the
+#    icons dir is linked: Strata's follow feature reads theme.name and
+#    theme/colors.toml under omarchy/current (verified against Strata's
+#    omarchy_state.rs: read-only, symlink-aware), and the whole current/
+#    dir is deliberately left exactly as the user set it up. A real
+#    directory at icons/ is replaced only when empty (rmdir is the guard).
+
 # Generated icons for apps the icon set has no template for.
 #
 # The set only ships templates for the apps its author drew (papercraft: 94).
@@ -48,10 +75,12 @@
 # directories for installs and removals. It is also directly runnable:
 # `hexciri icons sync`. --dry-run prints the plan and changes nothing.
 # --force regenerates every generated file even when it looks current.
+# Every run also ensures the omarchy/current/icons compat symlink (fix 3).
 #
 # The `original` set means no theming by design, so under it the sync only
-# removes its own raster PNGs (the per-set templates are inert there) and
-# exits. Writes are atomic (temp file + rename in the same directory), so a
+# removes its own raster PNGs and restores absolute-path repoints (the
+# per-set templates are inert there) and exits. Writes are atomic (temp file
+# + rename in the same directory), so a
 # concurrent icon draw always sees a complete file and no lock is needed.
 # A run that changes nothing prints nothing and touches no revision; a run
 # that adds or removes hicolor files bumps icons.revision the way
@@ -63,6 +92,12 @@ THEME_DIR="$CURRENT/theme"
 ICONS_DIR="$CURRENT/icons"
 LINKS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
 STATE_FILE="$CURRENT/icons-generated.tsv"
+ABS_STATE_FILE="$CURRENT/icons-abspath.tsv"
+# The Nyxiri workspaces bar reads themed icons from the old Omarchy state
+# path; only the icons dir is linked, never the whole current/ (see the
+# patch-49 note above: Strata's follow feature owns theme.name/colors.toml
+# under omarchy/current).
+OMARCHY_ICONS_LINK="$HOME/.local/state/omarchy/current/icons"
 HEXCIRI_PATH="${HEXCIRI_PATH:-/usr/share/hexciri}"
 
 DESKTOP_DIRS=("/usr/share/applications" "/usr/local/share/applications" "$HOME/.local/share/applications")
@@ -76,11 +111,21 @@ if [[ -n ${HEXCIRI_ICONS_SYNC_ICON_DIRS:-} ]]; then
 fi
 RASTER_EXTS=("png" "xpm" "jpg" "jpeg" "bmp" "gif" "webp" "ico")
 
+USER_APPS_DIR="$HOME/.local/share/applications"
+# Absolute-path bookkeeping (patch 49): structures the scan fills and the
+# claim phase consumes. Declared here so helpers can reference them.
+declare -A KEY_OWNER=()
+declare -A abs_entry_source=()
+declare -A abs_sources=()
+declare -A abs_desktop_for=()
+declare -A abs_installed=()
+
 DRY_RUN=0
 FORCE=0
 GENERATED=0
 RECOLORED=0
 REMOVED=0
+REPOINTED=0
 SKIPPED=0
 declare -a SKIP_LINES=()
 RENDER_NEEDED=0
@@ -170,15 +215,18 @@ load_roles() {
 
 # Rewrite an SVG's paint colors to the icon roles, flat: dark colors become
 # {{ icon_main }}, light ones {{ icon_paper }}. Writes the template to $2
-# with the generated marker prepended. Exit 0 wrote it, 2 nothing
-# recolorable (skip honestly), 1 parse error (skip honestly).
+# with the generated marker after the XML declaration (patch 49: a marker
+# before the declaration is not well-formed XML and Qt rejects the file).
+# The emitted bytes are validated as well-formed before they are written.
+# Exit 0 wrote it, 2 nothing recolorable (skip honestly), 1 parse error
+# (skip honestly).
 generate_svg_template() {
   local src="$1" dst="$2" name="$3" marker tmp_svg py_err rc
   GEN_FAIL_REASON=""
   marker="<!-- hexciri-generated: source=$src mtime=$(stat -c %Y "$src" 2>/dev/null || echo 0) kind=svg -->"
   tmp_svg=$(mktemp "${dst%/*}/.icons-sync.XXXXXX") || return 1
   py_err=$(mktemp) || { rm -f "$tmp_svg"; return 1; }
-  python3 - "$src" "$tmp_svg" 2>"$py_err" <<'PYEOF'
+  python3 - "$src" "$tmp_svg" "$marker" 2>"$py_err" <<'PYEOF'
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -241,7 +289,7 @@ def recolor_css(text, counter):
     return text
 
 
-src, dst = sys.argv[1], sys.argv[2]
+src, dst, marker = sys.argv[1], sys.argv[2], sys.argv[3]
 try:
     tree = ET.parse(src)
 except Exception as exc:
@@ -295,8 +343,19 @@ if rewrites[0] == 0:
 ET.register_namespace("", "http://www.w3.org/2000/svg")
 ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
 svg_bytes = ET.tostring(root, encoding="UTF-8", xml_declaration=True)
+# Patch 49: the marker goes AFTER the XML declaration. A comment before it
+# makes the document not well-formed ("XML or text declaration not at start
+# of entity") and Qt's SVG loader rejects the file, which blanked 7 apps.
+marker_bytes = marker.encode("UTF-8")
+decl_end = svg_bytes.find(b"?>")
+if decl_end != -1:
+    out = svg_bytes[:decl_end + 2] + b"\n" + marker_bytes + b"\n" + svg_bytes[decl_end + 2:].lstrip(b"\n")
+else:
+    out = marker_bytes + b"\n" + svg_bytes
+# Prove the emitted bytes are well-formed before they ever reach the disk.
+ET.fromstring(out)
 with open(dst, "wb") as fh:
-    fh.write(svg_bytes)
+    fh.write(out)
 PYEOF
   local rc=$?
   if (( rc != 0 )); then
@@ -305,9 +364,7 @@ PYEOF
     return "$rc"
   fi
   rm -f "$py_err"
-  { printf '%s\n' "$marker"; cat "$tmp_svg"; } > "${tmp_svg}.tpl"
-  rm -f "$tmp_svg"
-  mv "${tmp_svg}.tpl" "$dst"
+  mv "$tmp_svg" "$dst"
   return 0
 }
 
@@ -344,16 +401,28 @@ bump_icons_revision() {
   printf '%s\t%s\n' "$draw_rev" "$links_rev" >"$CURRENT/icons.revision"
 }
 
-# Is this user-overlay template one this sync generated? Sets MARKED_SOURCE
-# and MARKED_MTIME when it is.
+# Is this user-overlay template one this sync generated? Sets MARKED_SOURCE,
+# MARKED_MTIME and MARKED_LINE when it is: 1 means the marker sits before
+# the XML declaration (the patch-48 layout Qt rejects: not well-formed),
+# 2 means after it (the patch-49 layout). A template with no marker is
+# hand-made (or sed-recovered) and is left alone.
 is_generated_template() {
-  local file="$1" first
+  local file="$1" first second marker_re
   MARKED_SOURCE=""
   MARKED_MTIME=""
+  MARKED_LINE=0
   [[ -f $file ]] || return 1
-  IFS= read -r first <"$file" || return 1
-  [[ $first == "<!-- hexciri-generated: "* ]] || return 1
-  local marker_re='source=(.*) mtime=([0-9]+) kind=svg -->'
+  first=$(head -n 1 "$file")
+  second=$(sed -n '2p' "$file")
+  marker_re='source=(.*) mtime=([0-9]+) kind=svg -->'
+  if [[ $first == "<!-- hexciri-generated: "* ]]; then
+    MARKED_LINE=1
+  elif [[ $second == "<!-- hexciri-generated: "* ]]; then
+    MARKED_LINE=2
+    first="$second"
+  else
+    return 1
+  fi
   if [[ $first =~ $marker_re ]]; then
     MARKED_SOURCE="${BASH_REMATCH[1]}"
     MARKED_MTIME="${BASH_REMATCH[2]}"
@@ -361,7 +430,10 @@ is_generated_template() {
   return 0
 }
 
-# --- state file (raster PNGs only; SVG templates carry their own marker) ---
+# --- state files ---
+# icons-generated.tsv: raster PNGs only (name, kind, source, mtime, theme).
+# SVG templates carry their own marker. icons-abspath.tsv (patch 49) tracks
+# absolute-path repoints, one row per desktop entry (see below).
 
 declare -A STATE_SOURCE=()
 declare -A STATE_MTIME=()
@@ -397,6 +469,372 @@ record_raster() {
   STATE_MTIME["$name"]=$(stat -c %Y "$source" 2>/dev/null || echo 0)
   STATE_THEME["$name"]="$THEME_NAME"
   STATE_DIRTY=1
+}
+
+# --- absolute-path state (icons-abspath.tsv, patch 49) ---
+# One row per desktop entry the sync repointed, keyed by "<key>|<desktop>":
+# key <tab> kind <tab> source <tab> desktop <tab> override <tab> orig_icon
+# <tab> sys_desktop <tab> sys_mtime
+# kind is svg|raster; desktop is the file carrying the repoint (the local
+# entry for override=0, the sync-created override copy for override=1);
+# orig_icon is the Icon= value before the repoint, so an in-place repoint
+# can be restored; sys_desktop/sys_mtime track the system file an override
+# shadows, so a changed or removed system file refreshes or drops it.
+declare -A ABS_KIND=()
+declare -A ABS_SOURCE=()
+declare -A ABS_OVERRIDE=()
+declare -A ABS_ORIG=()
+declare -A ABS_SYS=()
+declare -A ABS_SYS_MTIME=()
+ABS_DIRTY=0
+ABS_FOUND_KEY=""
+ABS_FOUND_DESKTOP=""
+
+load_abs_state() {
+  local key kind source desktop override orig sys sys_mtime rk
+  [[ -f $ABS_STATE_FILE ]] || return 0
+  while IFS=$'\t' read -r key kind source desktop override orig sys sys_mtime; do
+    [[ -n $key && -n $desktop ]] || continue
+    rk="$key|$desktop"
+    ABS_KIND["$rk"]="$kind"
+    ABS_SOURCE["$rk"]="$source"
+    ABS_OVERRIDE["$rk"]="$override"
+    ABS_ORIG["$rk"]="$orig"
+    ABS_SYS["$rk"]="$sys"
+    ABS_SYS_MTIME["$rk"]="$sys_mtime"
+  done <"$ABS_STATE_FILE"
+}
+
+save_abs_state() {
+  local rk tmp
+  (( ABS_DIRTY == 1 )) || return 0
+  (( DRY_RUN == 0 )) || return 0
+  tmp=$(mktemp "${ABS_STATE_FILE%/*}/.icons-sync.XXXXXX") || return 1
+  : >"$tmp"
+  for rk in "${!ABS_KIND[@]}"; do
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "${rk%%|*}" "${ABS_KIND[$rk]}" "${ABS_SOURCE[$rk]}" "${rk#*|}" "${ABS_OVERRIDE[$rk]}" "${ABS_ORIG[$rk]}" "${ABS_SYS[$rk]}" "${ABS_SYS_MTIME[$rk]}" >>"$tmp"
+  done
+  LC_ALL=C sort -o "$tmp" "$tmp"
+  mv "$tmp" "$ABS_STATE_FILE"
+}
+
+# Record (or refresh) a repoint row; only marks the state dirty when a
+# field actually changed, so a no-op run rewrites nothing.
+record_abs_row() {
+  local key="$1" kind="$2" source="$3" desktop="$4" override="$5" orig="$6" sys="$7" sys_mtime="$8" rk
+  rk="$key|$desktop"
+  if [[ ${ABS_KIND[$rk]:-} == "$kind" && ${ABS_SOURCE[$rk]:-} == "$source" && ${ABS_OVERRIDE[$rk]:-} == "$override" && ${ABS_ORIG[$rk]:-} == "$orig" && ${ABS_SYS[$rk]:-} == "$sys" && ${ABS_SYS_MTIME[$rk]:-} == "$sys_mtime" ]]; then
+    return 0
+  fi
+  ABS_KIND["$rk"]="$kind"
+  ABS_SOURCE["$rk"]="$source"
+  ABS_OVERRIDE["$rk"]="$override"
+  ABS_ORIG["$rk"]="$orig"
+  ABS_SYS["$rk"]="$sys"
+  ABS_SYS_MTIME["$rk"]="$sys_mtime"
+  ABS_DIRTY=1
+}
+
+drop_abs_row() {
+  local rk="$1"
+  unset 'ABS_KIND[$rk]' 'ABS_SOURCE[$rk]' 'ABS_OVERRIDE[$rk]' 'ABS_ORIG[$rk]' 'ABS_SYS[$rk]' 'ABS_SYS_MTIME[$rk]'
+  ABS_DIRTY=1
+}
+
+# Find the row for a desktop file (sets ABS_FOUND_KEY). 0 found, 1 not.
+find_abs_row_by_desktop() {
+  local desktop="$1" rk
+  ABS_FOUND_KEY=""
+  for rk in "${!ABS_KIND[@]}"; do
+    if [[ ${rk#*|} == "$desktop" ]]; then
+      ABS_FOUND_KEY="${rk%%|*}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Find the row shadowing a system file (sets ABS_FOUND_KEY/DESKTOP).
+find_abs_row_by_sys() {
+  local sys="$1" rk
+  ABS_FOUND_KEY=""
+  ABS_FOUND_DESKTOP=""
+  for rk in "${!ABS_SYS[@]}"; do
+    if [[ ${ABS_SYS[$rk]} == "$sys" ]]; then
+      ABS_FOUND_KEY="${rk%%|*}"
+      ABS_FOUND_DESKTOP="${rk#*|}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# First Icon= value of a desktop file, normalized like the main scan does.
+read_icon() {
+  local v
+  v=$(sed -n 's/^Icon=//p' "$1" | head -n 1)
+  v=${v%$'\r'}
+  v=${v%"${v##*[![:space:]]}"}
+  printf '%s' "$v"
+}
+
+# Escape a value for the replacement side of a sed s||| command.
+sed_repl_escape() {
+  local s="$1"
+  s=${s//\\/\\\\}
+  s=${s//&/\\&}
+  s=${s//|/\\|}
+  printf '%s' "$s"
+}
+
+# Is this local override copy one this sync created? (First line marker.)
+override_is_generated() {
+  local first
+  [[ -f $1 ]] || return 1
+  IFS= read -r first <"$1" || return 1
+  [[ $first == "# hexciri-generated-override: "* ]]
+}
+
+# Stable output key for an absolute icon source: basename without extension,
+# sanitized; suffixed with a short hash of the source path on collision so
+# two sources never share one themed file.
+key_for_source() {
+  local src="$1" base key owner
+  base=${src##*/}
+  base=${base%.*}
+  base=${base//[^A-Za-z0-9._-]/-}
+  [[ -n $base ]] || base="icon"
+  key="$base"
+  owner=${KEY_OWNER[$key]:-}
+  if [[ -n $owner && $owner != "path:$src" ]]; then
+    key="$base-$(printf '%s' "$src" | sha256sum | cut -c1-8)"
+  fi
+  KEY_OWNER["$key"]="path:$src"
+  printf '%s' "$key"
+}
+
+# Generate (or dry-run-plan) an SVG template. 0 ok/planned, 1 skipped.
+plan_or_generate_svg() {
+  local src="$1" dst="$2" key="$3" rc
+  if (( DRY_RUN == 1 )); then
+    GENERATED=$((GENERATED + 1))
+    RENDER_NEEDED=1
+    return 0
+  fi
+  if generate_svg_template "$src" "$dst" "$key"; then
+    GENERATED=$((GENERATED + 1))
+    RENDER_NEEDED=1
+    return 0
+  fi
+  rc=$?
+  (( rc == 1 )) && echo "icons-sync: $GEN_FAIL_REASON" >&2
+  skip "$key" "${GEN_FAIL_REASON:-nothing recolorable in $src}"
+  return 1
+}
+
+# Recolor (or dry-run-plan) a raster icon. 0 ok/planned, 1 skipped.
+plan_or_generate_raster() {
+  local src="$1" key="$2"
+  if [[ $src == "$LINKS/$key.png" ]]; then
+    skip "$key" "icon already lives in the themed output dir"
+    return 1
+  fi
+  if ! ensure_roles; then
+    skip "$key" "theme icon roles unreadable, raster recolor unavailable"
+    return 1
+  fi
+  if ! command -v magick >/dev/null 2>&1; then
+    skip "$key" "magick not installed, raster recolor unavailable"
+    return 1
+  fi
+  if (( DRY_RUN == 1 )); then
+    RECOLORED=$((RECOLORED + 1))
+    LINKS_CHANGED=1
+    return 0
+  fi
+  if generate_raster_png "$src" "$LINKS/$key.png"; then
+    RECOLORED=$((RECOLORED + 1))
+    LINKS_CHANGED=1
+    record_raster "$key" "$src"
+    return 0
+  fi
+  skip "$key" "magick could not recolor $src"
+  return 1
+}
+
+# Repoint one desktop entry at its themed icon. $1 source, $2 key,
+# $3 kind (svg|raster), $4 desktop file, $5 themed target path.
+# Local entries are rewritten in place; system entries get a local override
+# copy shadowing them (the system file is never edited). Only sync-created
+# overrides are ever updated or removed. 0 ok, 1 skipped.
+repoint_desktop_entry() {
+  local src="$1" key="$2" kind="$3" desktop="$4" target="$5"
+  local cur override_path desired tmp
+  [[ -f $desktop ]] || return 0
+  # A row keyed by this desktop with a different key means the key moved
+  # (a name-based app claimed the old one): drop the stale row; the prune
+  # pass sorts out the old themed file.
+  if find_abs_row_by_desktop "$desktop"; then
+    if [[ $ABS_FOUND_KEY != "$key" ]]; then
+      drop_abs_row "$ABS_FOUND_KEY|$desktop"
+    fi
+  fi
+  if [[ $desktop == "$USER_APPS_DIR/"* ]]; then
+    cur=$(read_icon "$desktop")
+    if [[ $cur == "$target" ]]; then
+      return 0
+    fi
+    if [[ $cur != "$src" ]]; then
+      # The user changed Icon= to something else: stop owning this entry.
+      if find_abs_row_by_desktop "$desktop"; then
+        drop_abs_row "$ABS_FOUND_KEY|$desktop"
+      fi
+      return 0
+    fi
+    if (( DRY_RUN == 1 )); then
+      REPOINTED=$((REPOINTED + 1))
+      return 0
+    fi
+    tmp=$(mktemp "${desktop%/*}/.icons-sync.XXXXXX") || return 1
+    if ! sed "0,/^Icon=/s|^Icon=.*|Icon=$(sed_repl_escape "$target")|" "$desktop" >"$tmp"; then
+      rm -f "$tmp"
+      return 1
+    fi
+    chmod --reference="$desktop" "$tmp"
+    mv "$tmp" "$desktop"
+    REPOINTED=$((REPOINTED + 1))
+    record_abs_row "$key" "$kind" "$src" "$desktop" 0 "$src" "" ""
+    return 0
+  fi
+  # System entry: shadow it with a local override copy.
+  override_path="$USER_APPS_DIR/${desktop##*/}"
+  # An existing override without our marker is the user's own: never touch.
+  if [[ -f $override_path ]] && ! override_is_generated "$override_path"; then
+    skip "$key" "local override $override_path is user-owned, leaving it alone"
+    return 1
+  fi
+  # Adopt the row recorded against this system file, if any.
+  if find_abs_row_by_sys "$desktop"; then
+    if [[ $ABS_FOUND_KEY != "$key" ]]; then
+      drop_abs_row "$ABS_FOUND_KEY|${ABS_FOUND_DESKTOP}"
+    fi
+  fi
+  desired=$(mktemp) || return 1
+  {
+    printf '# hexciri-generated-override: source=%s\n' "$desktop"
+    sed "0,/^Icon=/s|^Icon=.*|Icon=$(sed_repl_escape "$target")|" "$desktop"
+  } >"$desired" || { rm -f "$desired"; return 1; }
+  if [[ -f $override_path ]] && cmp -s "$desired" "$override_path"; then
+    rm -f "$desired"
+    record_abs_row "$key" "$kind" "$src" "$override_path" 1 "$src" "$desktop" "$(stat -c %Y "$desktop" 2>/dev/null || echo 0)"
+    return 0
+  fi
+  if (( DRY_RUN == 1 )); then
+    rm -f "$desired"
+    REPOINTED=$((REPOINTED + 1))
+    return 0
+  fi
+  chmod --reference="$desktop" "$desired"
+  mv "$desired" "$override_path"
+  REPOINTED=$((REPOINTED + 1))
+  record_abs_row "$key" "$kind" "$src" "$override_path" 1 "$src" "$desktop" "$(stat -c %Y "$desktop" 2>/dev/null || echo 0)"
+  return 0
+}
+
+# Restore one repoint record (original set): local entries get their
+# original Icon= back, sync-created overrides are removed.
+restore_abs_row() {
+  local rk="$1" key desktop kind orig target cur tmp
+  key=${rk%%|*}
+  desktop=${rk#*|}
+  kind=${ABS_KIND[$rk]}
+  orig=${ABS_ORIG[$rk]}
+  if [[ $kind == "svg" ]]; then target="$ICONS_DIR/$key.svg"; else target="$LINKS/$key.png"; fi
+  if [[ ${ABS_OVERRIDE[$rk]} == "1" ]]; then
+    if [[ -f $desktop ]] && override_is_generated "$desktop"; then
+      if (( DRY_RUN == 1 )); then
+        REMOVED=$((REMOVED + 1))
+      else
+        rm -f "$desktop"
+        REMOVED=$((REMOVED + 1))
+      fi
+    fi
+  else
+    if [[ -f $desktop ]]; then
+      cur=$(read_icon "$desktop")
+      if [[ $cur == "$target" ]]; then
+        if (( DRY_RUN == 1 )); then
+          REPOINTED=$((REPOINTED + 1))
+        else
+          tmp=$(mktemp "${desktop%/*}/.icons-sync.XXXXXX") || return 1
+          if sed "0,/^Icon=/s|^Icon=.*|Icon=$(sed_repl_escape "$orig")|" "$desktop" >"$tmp"; then
+            chmod --reference="$desktop" "$tmp"
+            mv "$tmp" "$desktop"
+            REPOINTED=$((REPOINTED + 1))
+          else
+            rm -f "$tmp"
+          fi
+        fi
+      fi
+    fi
+  fi
+  if (( DRY_RUN == 0 )); then
+    drop_abs_row "$rk"
+  fi
+}
+
+# Ensure ~/.local/state/omarchy/current/icons links at the hexciri rendered
+# icons (patch 49, fix 3). The Nyxiri workspaces bar reads themed icons
+# from that old path. ONLY the icons dir is linked: Strata's follow feature
+# reads theme.name and theme/colors.toml under omarchy/current (verified
+# against Strata's omarchy_state.rs: read-only and symlink-aware), and the
+# whole current/ dir is deliberately left as the user set it up in v1.
+# A dangling link is correct when the hexciri icon draw has not run yet;
+# the hexciri side is never created here.
+ensure_omarchy_icons_link() {
+  local target="$ICONS_DIR" link="$OMARCHY_ICONS_LINK" current
+  if [[ -L $link ]]; then
+    current=$(readlink "$link")
+    if [[ $current == "$target" ]]; then
+      return 0
+    fi
+    if (( DRY_RUN == 1 )); then
+      echo "icons-sync: dry run, would repoint $link to $target"
+      return 0
+    fi
+    ln -sfn "$target" "$link"
+    echo "icons-sync: repointed $link to $target"
+    return 0
+  fi
+  if [[ -e $link ]]; then
+    if [[ -d $link ]]; then
+      # Empty directory only: rmdir is the guard, never in a dry run.
+      if (( DRY_RUN == 1 )); then
+        if find "$link" -mindepth 1 -print -quit 2>/dev/null | grep -q .; then
+          echo "icons-sync: warning: $link is a non-empty directory, leaving it alone" >&2
+          return 0
+        fi
+        echo "icons-sync: dry run, would replace empty directory $link with a symlink to $target"
+        return 0
+      fi
+      if rmdir "$link" 2>/dev/null; then
+        ln -s "$target" "$link"
+        echo "icons-sync: replaced empty directory $link with a symlink to $target"
+        return 0
+      fi
+      echo "icons-sync: warning: $link is a non-empty directory, leaving it alone" >&2
+      return 0
+    fi
+    echo "icons-sync: warning: $link exists and is not a directory or symlink, leaving it alone" >&2
+    return 0
+  fi
+  if (( DRY_RUN == 1 )); then
+    echo "icons-sync: dry run, would link $link to $target"
+    return 0
+  fi
+  mkdir -p "$(dirname "$link")"
+  ln -s "$target" "$link"
+  echo "icons-sync: linked $link to $target"
 }
 
 # Remove my generated raster PNG for a name (state-listed only, regular file
@@ -453,24 +891,33 @@ BUILT_IN_SET="$HEXCIRI_PATH/icons/$SET"
 USER_SET="$HOME/.config/hexciri/icons/$SET"
 
 load_state
+load_abs_state
+
+ensure_omarchy_icons_link
 
 if [[ $SET == "original" ]]; then
   # No theming by design: only my raster PNGs could still show, so drop them.
   for name in "${!STATE_THEME[@]}"; do
     remove_generated_png "$name"
   done
+  # Repoints would dangle with no themed icons: restore local entries to
+  # their original Icon= and drop sync-created overrides.
+  for rk in "${!ABS_KIND[@]}"; do
+    restore_abs_row "$rk"
+  done
   save_state
+  save_abs_state
   if (( LINKS_CHANGED == 1 )) && (( DRY_RUN == 0 )); then
     bump_icons_revision 1
   fi
-  if (( DRY_RUN == 1 )) || (( REMOVED > 0 )); then
-    echo "icons-sync: original set, $REMOVED generated raster icons removed"
+  if (( DRY_RUN == 1 )) || (( REMOVED + REPOINTED > 0 )); then
+    echo "icons-sync: original set, $REMOVED generated raster icons removed, $REPOINTED repoints restored"
   fi
   exit 0
 fi
 
 if (( DRY_RUN == 0 )); then
-  mkdir -p "$USER_SET" "$LINKS" "$CURRENT"
+  mkdir -p "$USER_SET" "$LINKS" "$CURRENT" "$USER_APPS_DIR"
 fi
 
 # Installed applications: one Icon= name per app, byte-exact, deduped.
@@ -486,6 +933,30 @@ for dir in "${DESKTOP_DIRS[@]}"; do
     icon=${icon%$'\r'}
     icon=${icon%"${icon##*[![:space:]]}"}
     [[ -z $icon ]] && continue
+    if [[ $icon == /* ]]; then
+      # Absolute-path icon (patch 49): keyed by source path, not by name.
+      # An Icon= already pointing at a themed file this sync produced is
+      # resolved back to its recorded original through the state file.
+      if [[ $icon == "$ICONS_DIR/"* || $icon == "$LINKS/"* ]]; then
+        if find_abs_row_by_desktop "$f"; then
+          icon="${ABS_ORIG["$ABS_FOUND_KEY|$f"]}"
+          [[ -n $icon ]] || continue
+        else
+          # No record: keep the themed file alive so the entry does not
+          # dangle, and say so; the sync cannot regenerate it blind.
+          _keep=${icon##*/}
+          _keep=${_keep%.svg}
+          _keep=${_keep%.png}
+          abs_installed["$_keep"]=1
+          skip "$_keep" "Icon points into the themed output dir with no sync record, leaving the themed file in place"
+          continue
+        fi
+      fi
+      abs_entry_source["$f"]="$icon"
+      abs_sources["$icon"]=1
+      abs_desktop_for["$icon|$f"]=1
+      continue
+    fi
     [[ $icon == */* ]] && continue
     installed["$icon"]=1
   done < <(find "$dir" -name '*.desktop' -type f -print0 2>/dev/null)
@@ -506,6 +977,10 @@ for name in "${!installed[@]}"; do
     if [[ -f $user_tpl ]] && is_generated_template "$user_tpl"; then
       stale=0
       if (( FORCE == 1 )); then
+        stale=1
+      elif (( MARKED_LINE == 1 )); then
+        # Patch 49 self-heal: marker before the declaration is not
+        # well-formed XML; regenerate with the marker after it.
         stale=1
       elif [[ -n $MARKED_SOURCE ]]; then
         [[ $(stat -c %Y "$MARKED_SOURCE" 2>/dev/null || echo 0) != "$MARKED_MTIME" ]] && stale=1
@@ -595,6 +1070,81 @@ for name in "${!installed[@]}"; do
   fi
 done
 
+# --- absolute-path icons (patch 49) ---
+# Name-based entries claim their key first (the key is the icon name);
+# absolute sources then claim basename-without-extension, deduped by source
+# path, with a -<sha8 of the path> suffix on collision so two sources never
+# share one themed file. Order is deterministic: sorted names, then sorted
+# sources.
+if (( ${#installed[@]} > 0 )); then
+  mapfile -t _sorted_names < <(printf '%s\n' "${!installed[@]}" | LC_ALL=C sort)
+  for _name in "${_sorted_names[@]}"; do
+    KEY_OWNER["$_name"]="name:$_name"
+  done
+fi
+if (( ${#abs_sources[@]} > 0 )); then
+  mapfile -t _sorted_sources < <(printf '%s\n' "${!abs_sources[@]}" | LC_ALL=C sort)
+else
+  _sorted_sources=()
+fi
+for _src in "${_sorted_sources[@]}"; do
+  _ext=${_src##*.}
+  _ext=${_ext,,}
+  case "$_ext" in
+    svg) _kind=svg ;;
+    png|xpm|jpg|jpeg|bmp|gif|webp|ico) _kind=raster ;;
+    *)
+      skip "$(basename "$_src")" "absolute icon $_src has an unsupported type"
+      continue
+      ;;
+  esac
+  if [[ ! -f "$_src" ]]; then
+    skip "$(basename "$_src")" "absolute icon $_src not found"
+    continue
+  fi
+  _key=$(key_for_source "$_src")
+  abs_installed["$_key"]=1
+  _tpl="$USER_SET/$_key.svg.tpl"
+  if [[ $_kind == "svg" ]]; then
+    if [[ -f $USER_SET/$_key.svg || -f $_tpl ]]; then
+      if [[ -f $_tpl ]] && is_generated_template "$_tpl"; then
+        _stale=0
+        if (( FORCE == 1 )); then _stale=1; fi
+        if (( MARKED_LINE == 1 )); then _stale=1; fi
+        if [[ -z $MARKED_SOURCE ]]; then _stale=1; fi
+        if [[ -n $MARKED_SOURCE && $MARKED_SOURCE != "$_src" ]]; then _stale=1; fi
+        if [[ -n $MARKED_SOURCE && $(stat -c %Y "$_src" 2>/dev/null || echo 0) != "$MARKED_MTIME" ]]; then _stale=1; fi
+        if (( _stale == 1 )) && ! plan_or_generate_svg "$_src" "$_tpl" "$_key"; then
+          [[ -f $_tpl ]] || continue
+        fi
+      fi
+      # Otherwise a hand-made or built-in template owns the key; the
+      # renderer still draws it, so the repoint below can use it.
+    else
+      plan_or_generate_svg "$_src" "$_tpl" "$_key" || continue
+    fi
+    _target="$ICONS_DIR/$_key.svg"
+  else
+    _need=1
+    if [[ -n ${STATE_THEME[$_key]:-} && ${STATE_SOURCE[$_key]:-} == "$_src" ]]; then
+      _stale=0
+      if (( FORCE == 1 )); then _stale=1; fi
+      if [[ ${STATE_THEME[$_key]} != "$THEME_NAME" ]]; then _stale=1; fi
+      if [[ $(stat -c %Y "$_src" 2>/dev/null || echo 0) != "${STATE_MTIME[$_key]}" ]]; then _stale=1; fi
+      if (( _stale == 0 )); then _need=0; fi
+    fi
+    if (( _need == 1 )) && ! plan_or_generate_raster "$_src" "$_key"; then
+      [[ -f $LINKS/$_key.png ]] || continue
+    fi
+    _target="$LINKS/$_key.png"
+  fi
+  # Repoint every desktop entry that uses this source at the themed file.
+  for _rk in "${!abs_desktop_for[@]}"; do
+    [[ ${_rk%%|*} == "$_src" ]] || continue
+    repoint_desktop_entry "$_src" "$_key" "$_kind" "${_rk#*|}" "$_target" || true
+  done
+done
+
 # Prune my generated files for apps no longer installed.
 for tpl in "$USER_SET"/*.svg.tpl; do
   [[ -f $tpl ]] || continue
@@ -602,14 +1152,76 @@ for tpl in "$USER_SET"/*.svg.tpl; do
   name=${name%.svg.tpl}
   is_generated_template "$tpl" || continue
   [[ -n ${installed[$name]:-} ]] && continue
+  [[ -n ${abs_installed[$name]:-} ]] && continue
   remove_generated_tpl "$name"
 done
 for name in "${!STATE_THEME[@]}"; do
   [[ -n ${installed[$name]:-} ]] && continue
+  [[ -n ${abs_installed[$name]:-} ]] && continue
   remove_generated_png "$name" || true
 done
 
+# Drop repoint records whose desktop entry is gone or moved on. A row is
+# kept only while its entry still references the recorded source or the
+# themed target; an override row additionally needs its system file to
+# still exist and still point at the recorded source.
+for _rk in "${!ABS_KIND[@]}"; do
+  _key=${_rk%%|*}
+  _desktop=${_rk#*|}
+  _kind=${ABS_KIND[$_rk]}
+  _orig=${ABS_ORIG[$_rk]}
+  if [[ $_kind == "svg" ]]; then _target="$ICONS_DIR/$_key.svg"; else _target="$LINKS/$_key.png"; fi
+  if [[ ${ABS_OVERRIDE[$_rk]} == "1" ]]; then
+    _sys=${ABS_SYS[$_rk]}
+    if [[ ! -f "$_sys" ]]; then
+      if [[ -f "$_desktop" ]] && override_is_generated "$_desktop"; then
+        if (( DRY_RUN == 1 )); then REMOVED=$((REMOVED + 1)); else rm -f "$_desktop"; REMOVED=$((REMOVED + 1)); fi
+      fi
+      drop_abs_row "$_rk"
+      continue
+    fi
+    if [[ ! -f "$_desktop" ]]; then
+      drop_abs_row "$_rk"
+      continue
+    fi
+    if [[ $(read_icon "$_sys") != "$_orig" ]]; then
+      if override_is_generated "$_desktop"; then
+        if (( DRY_RUN == 1 )); then REMOVED=$((REMOVED + 1)); else rm -f "$_desktop"; REMOVED=$((REMOVED + 1)); fi
+      fi
+      drop_abs_row "$_rk"
+      continue
+    fi
+    if ! override_is_generated "$_desktop"; then
+      drop_abs_row "$_rk"
+      continue
+    fi
+    _cur=$(read_icon "$_desktop")
+    if [[ $_cur != "$_orig" && $_cur != "$_target" ]]; then
+      drop_abs_row "$_rk"
+      continue
+    fi
+  else
+    if [[ ! -f "$_desktop" ]]; then
+      drop_abs_row "$_rk"
+      continue
+    fi
+    _cur=$(read_icon "$_desktop")
+    if [[ $_cur != "$_orig" && $_cur != "$_target" ]]; then
+      drop_abs_row "$_rk"
+      continue
+    fi
+  fi
+done
+
+# An absolute-path SVG repoint is only valid once its template is drawn;
+# if the rendered file is missing, draw it below.
+for _rk in "${!ABS_KIND[@]}"; do
+  [[ ${ABS_KIND[$_rk]} == "svg" ]] || continue
+  [[ -f $ICONS_DIR/${_rk%%|*}.svg ]] || RENDER_NEEDED=1
+done
+
 save_state
+save_abs_state
 
 if (( RENDER_NEEDED == 1 )) && (( DRY_RUN == 0 )); then
   # New or removed templates: draw them now, in the current theme's colors.
@@ -620,8 +1232,8 @@ if (( LINKS_CHANGED == 1 )) && (( DRY_RUN == 0 )); then
 fi
 
 if (( DRY_RUN == 1 )); then
-  echo "icons-sync: dry run, $GENERATED templates to generate, $RECOLORED raster icons to recolor, $REMOVED files to remove"
+  echo "icons-sync: dry run, $GENERATED templates to generate, $RECOLORED raster icons to recolor, $REMOVED files to remove, $REPOINTED entries to repoint"
   printf '%s\n' "${SKIP_LINES[@]}"
-elif (( GENERATED + RECOLORED + REMOVED > 0 )); then
-  echo "icons-sync: $GENERATED generated, $RECOLORED recolored, $REMOVED removed, $SKIPPED skipped"
+elif (( GENERATED + RECOLORED + REMOVED + REPOINTED > 0 )); then
+  echo "icons-sync: $GENERATED generated, $RECOLORED recolored, $REMOVED removed, $REPOINTED repointed, $SKIPPED skipped"
 fi
