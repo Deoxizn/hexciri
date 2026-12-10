@@ -1,0 +1,31 @@
+# Upstream PR #21937 (OPEN, "Restore saved monitor settings after leaving
+# Mirror", by omarchybot, one commit on quattro): an external display
+# still reports itself as a mirror while Hyprland reads the config that
+# switches it to Extend, so the saved-settings pass skips it and one
+# reload leaves the display at its default position and scale. The fix
+# rechecks the saved settings on config.reloaded; the second pass leaves
+# active mirrors and displays already running as saved alone (the same
+# guards M.apply already has), so it only restores a display that just
+# left Mirror. Verified upstream on an ISO worker: one Mirror-to-Extend
+# reload kept the virtual HDMI output at default position and 2x on
+# quattro; with the PR it restored the saved position and 1.25x scale,
+# and reverting brought the defaults back. Greptile confidence 5/5,
+# omarchybot recommends Merge. Refs #21919.
+#
+# Hexciri adaptations: none to the Lua hunk — the fork's
+# monitor-settings.lua still has the PR's anchors (no earlier unit
+# touches this file; the fork-and-rename only changes the
+# hexciri-hyprland-monitor-persist name and the /hexciri/monitors/settings
+# state path, neither in the edited lines). The PR's test hunk has
+# nowhere to land: the fork carries no test/ dir, so it is not ported.
+#
+# Runs after 194 in MANIFEST order; no other unit touches
+# monitor-settings.lua, so there is no anchor conflict.
+id = "195-monitor-mirror-restore"
+kind = "fork"
+group = "hardware"
+after = ["194-drop-in-icons"]
+provides = ["monitor:mirror-restore"]
+needs = []
+merges = []
+anchor_edit = true
