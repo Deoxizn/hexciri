@@ -1,0 +1,39 @@
+# Upstream PR #22263 (OPEN, "Add symbols like € and → to the emoji
+# picker", by SVIGHNESH, one commit on quattro): the emoji picker gains
+# a second list of 371 searchable symbols (currency signs, arrows, math
+# and geometric shapes) in shell/plugins/emojis/symbols.json, loaded
+# beside emojis.json and appended after the emojis in search results, so
+# a search finds € beside 💶 and scrolling reaches the symbols past the
+# flags. The grid-cell text also takes the selected colour under the
+# cursor. The PR's test hunks have nowhere to land: the fork carries no
+# test/ dir, so they are not ported.
+#
+# Hexciri adaptations: none to the code hunks — the fork's Emojis.qml
+# still has the PR's anchors (unit 43 reworked the grid onto
+# filteredEmojis and unit 58 added emojisLoaded, but the rebuildDisplay
+# filter line, the loadEmojis function and the cell Text are unchanged).
+# Two upstream context lines do NOT exist in the fork and are therefore
+# not in the anchors: the fork never had pointerGate.reset() in
+# rebuildDisplay (it is absent from the pinned Emojis.qml entirely), and
+# there is no blank line between the emojis FileView and OverlayWindow.
+# PR #16956 (emoji groups/favorites/recents rework of the same file) is
+# NOT ported in Hexciri — no unit mentions it and the post-192 Emojis.qml
+# has no favorites/groups/recents — so this port lands on the current
+# fork text with no rebase needed. symbols.json is delivered verbatim
+# from the PR head (SVIGHNESH/vighnesh-omarchy @ 869129cf5db652c9ad6dd07
+# 05f6b36535b1571c8, blob ff8c398a529d) via files/, never hand-written.
+# The i18n and manifest hunks land verbatim: the fork carries both
+# files and neither string was touched by an earlier unit (58 only
+# removed keepLoaded from the emojis manifest).
+#
+# Runs after 192 in MANIFEST order; no other unit touches Emojis.qml
+# after 58, the emojis manifest, or emojis.search, so there is no
+# anchor conflict.
+id = "193-emoji-picker-symbols"
+kind = "fork"
+group = "shell"
+after = ["192-greetd-session-class"]
+provides = ["emojis:symbols"]
+needs = []
+merges = []
+anchor_edit = true
