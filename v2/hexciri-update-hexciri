@@ -275,8 +275,15 @@ fi
 # A patch-only change must count as an installer change, or the update
 # would call the tree up to date and skip it.
 _hash_rel_file() {
-  local _rel="$1" _abs="$_root/$1"
-  if [ -f "$_abs" ]; then
+  local _rel="$1" _abs="$_root/$1" _h
+  # 2026-12-10 marker fix: hash the committed (HEAD) copy in a git
+  # checkout. Units edit install.sh and hexciri-update-hexciri in place
+  # while the installer runs, so the working tree is NOT the tree this
+  # wrapper fingerprinted; HEAD is. Tarball syncs have no git and are
+  # clean here (the run has not started), so fall back to the file.
+  if _h="$(git -C "$_root" show "HEAD:$_rel" 2>/dev/null | sha256sum | cut -d' ' -f1)" && [ -n "$_h" ]; then
+    printf '%s  %s\n' "$_h" "$_rel"
+  elif [ -f "$_abs" ]; then
     printf '%s  %s\n' "$(sha256sum "$_abs" | cut -d' ' -f1)" "$_rel"
   else
     printf 'missing %s\n' "$_rel"

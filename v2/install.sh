@@ -409,6 +409,50 @@ FORK_FP=""
 # the synced tree too (no patch phase runs there), same values.
 # A change to output wording / health only changes NONE of the four:
 # the self-update light-syncs instead of re-running the installer.
+#
+# 2026-12-10 (marker mismatch fix): units edit install.sh and
+# hexciri-update-hexciri IN PLACE while they run (181/183 and 201), and a
+# second installer invocation in the same update snapshots the already
+# edited install.sh. Every fingerprint below must therefore describe the
+# SYNCED tree, not the working tree. _synced_file reads the committed
+# (HEAD) copy in a git checkout; a tarball sync has no git and is clean
+# when fingerprints are computed (no units have run yet), so it falls
+# back to the working tree.
+_synced_file() {
+  local _rel="$1" _abs="$HEXCIRI_REPO_ROOT/$1"
+  if git -C "$HEXCIRI_REPO_ROOT" cat-file -e "HEAD:$_rel" 2>/dev/null; then
+    git -C "$HEXCIRI_REPO_ROOT" show "HEAD:$_rel"
+  elif [ -f "$_abs" ]; then
+    cat "$_abs"
+  fi
+}
+_synced_file_sha() {
+  local _rel="$1" _abs="$HEXCIRI_REPO_ROOT/$1"
+  if git -C "$HEXCIRI_REPO_ROOT" cat-file -e "HEAD:$_rel" 2>/dev/null; then
+    git -C "$HEXCIRI_REPO_ROOT" show "HEAD:$_rel" | sha256sum | cut -d' ' -f1
+  elif [ "$_rel" = "v2/hexciri-update-hexciri" ] && [ -n "${_HEXCIRI_UPDATE_SHA_BEFORE_PATCHES:-}" ]; then
+    # Tarball fallback: unit 201 edits the wrapper in place, so the live
+    # file is dirty after the first pass. The pre-units snapshot is clean.
+    printf '%s\n' "$_HEXCIRI_UPDATE_SHA_BEFORE_PATCHES"
+  elif [ -f "$_abs" ]; then
+    sha256sum "$_abs" | cut -d' ' -f1
+  else
+    return 1
+  fi
+}
+_hash_install_sh() {
+  # install.sh line for installer_tree_sha: HEAD first, then the
+  # pre-patch snapshot (tarball, exported before the units run), then live.
+  if git -C "$HEXCIRI_REPO_ROOT" cat-file -e HEAD:v2/install.sh 2>/dev/null; then
+    printf '%s  %s\n' "$(git -C "$HEXCIRI_REPO_ROOT" show HEAD:v2/install.sh | sha256sum | cut -d' ' -f1)" "v2/install.sh"
+  elif [ -n "${_INSTALL_SH_SHA_BEFORE_PATCHES:-}" ]; then
+    printf '%s  %s\n' "$_INSTALL_SH_SHA_BEFORE_PATCHES" "v2/install.sh"
+  elif [ -f "$HEXCIRI_REPO_ROOT/v2/install.sh" ]; then
+    printf '%s  %s\n' "$(sha256sum "$HEXCIRI_REPO_ROOT/v2/install.sh" | cut -d' ' -f1)" "v2/install.sh"
+  else
+    printf 'missing %s\n' "v2/install.sh"
+  fi
+}
 upstream_fingerprint() {
   {
     # 2026-12-10 (OC fingerprint fix): the end pattern used to be the
@@ -418,7 +462,7 @@ upstream_fingerprint() {
     # intended 934), so any change past the fork moved "upstream" and
     # forced a full installer run. Match either header so the range
     # stays narrow if the header is ever renamed back.
-    sed -n '/^# --- Fork and rename, inline/,/^# --- Apply fork \(patches (v2\/patches\/)\|units (v2\/units\/)\) ---/p' "$INSTALLER_DIR/install.sh"
+    sed -n '/^# --- Fork and rename, inline/,/^# --- Apply fork \(patches (v2\/patches\/)\|units (v2\/units\/)\) ---/p' <(_synced_file v2/install.sh)
     printf 'pinned=%s\n' "$PINNED_SHA"
   } | sha256sum | cut -d' ' -f1
 }
@@ -429,9 +473,11 @@ upstream_fingerprint() {
 # the caller sorts the lines before hashing, so the result is
 # identical from any checkout location.
 _hash_rel_file() {
-  local _rel="$1" _abs="$HEXCIRI_REPO_ROOT/$1"
-  if [ -f "$_abs" ]; then
-    printf '%s  %s\n' "$(sha256sum "$_abs" | cut -d' ' -f1)" "$_rel"
+  local _rel="$1" _h
+  # 2026-12-10 marker fix: HEAD, not the working tree, so in-place unit
+  # edits (install.sh, hexciri-update-hexciri) never move a fingerprint.
+  if _h="$(_synced_file_sha "$_rel")" && [ -n "$_h" ]; then
+    printf '%s  %s\n' "$_h" "$_rel"
   else
     printf 'missing %s\n' "$_rel"
   fi
@@ -449,24 +495,11 @@ _hash_tree_rel() {
 }
 installer_tree_sha() {
   {
-    # Patch 114: the marker must reflect the SYNCED tree (what the
-    # wrapper compared against), not the post-patch tree. Patches
-    # rewrite install.sh in the tree, so hashing the live file here
-    # makes the marker differ from the wrapper's NEW_SHA whenever a
-    # patch touches install.sh, and the wrapper falls through to a
-    # full re-run and prints ERROR even though the update completed.
-    # Use the pre-patch snapshot when set (exported at the snapshot
-    # below so the patch-105 re-exec inherits the ORIGINAL sha).
-    # The printf line matches sha256sum's "<hash>  <path>" output
-    # exactly, so the outer hash equals the wrapper's. Falls back to
-    # hashing the live file when no snapshot exists (light-sync and
-    # fork-cache-hit runs never reach the snapshot, and no patch ran
-    # there so live == synced).
-    if [ -n "${_INSTALL_SH_SHA_BEFORE_PATCHES:-}" ]; then
-      printf '%s  %s\n' "$_INSTALL_SH_SHA_BEFORE_PATCHES" "v2/install.sh"
-    else
-      _hash_rel_file v2/install.sh
-    fi
+    # 2026-12-10 marker fix: _hash_install_sh reads HEAD when this is a
+    # git checkout, so unit edits to install.sh cannot move the marker.
+    # The pre-patch snapshot stays as the fallback for a tarball sync
+    # (no git), where it is exported before the units run.
+    _hash_install_sh
     _hash_tree_rel v2/units
     # Repacks (unit 101-plain-repack): the glob below hashes the vendored
     # repack files; keep the glob text byte-identical to the wrapper's copy.
@@ -491,10 +524,10 @@ installer_tree_sha() {
 # new hexciri-tree-v2:ebac0bdb...). The installer writes this legacy
 # value to .installer-sha and the v2 value to .installer-sha-v2 (see
 # write_installer_markers); the old wrapper reads the former, the new
-# wrapper prefers the latter. Critical: install.sh must use the
-# pre-patch snapshot (_INSTALL_SH_SHA_BEFORE_PATCHES) for the install.sh
-# line, exactly like installer_tree_sha(), because units edit install.sh
-# during the run and the old wrapper hashed the SYNCED tree.
+# wrapper prefers the latter. The install.sh line uses the committed
+# (HEAD) copy in a git checkout, exactly like installer_tree_sha(),
+# because units edit install.sh during the run and the old wrapper
+# hashed the SYNCED tree; the pre-patch snapshot is the tarball fallback.
 # v2/patches/* and v2/repacks/*/* are never edited by units, so hashing
 # them live equals hashing them synced. The glob order and the
 # missing-dir fallbacks are byte-identical to the old wrapper's
@@ -503,7 +536,9 @@ installer_tree_sha() {
 installer_tree_sha_legacy() {
   local _root="$HEXCIRI_REPO_ROOT" _ts
   {
-    if [ -n "${_INSTALL_SH_SHA_BEFORE_PATCHES:-}" ]; then
+    if git -C "$_root" cat-file -e HEAD:v2/install.sh 2>/dev/null; then
+      printf '%s  %s\n' "$(git -C "$_root" show HEAD:v2/install.sh | sha256sum | cut -d' ' -f1)" "$_root/v2/install.sh"
+    elif [ -n "${_INSTALL_SH_SHA_BEFORE_PATCHES:-}" ]; then
       printf '%s  %s\n' "$_INSTALL_SH_SHA_BEFORE_PATCHES" "$_root/v2/install.sh"
     else
       sha256sum "$_root/v2/install.sh" 2>/dev/null || printf 'missing %s\n' "$_root/v2/install.sh"
@@ -576,7 +611,7 @@ provision_fingerprint() {
     # (pre-patch, see the fork-cache check), so a runtime tail-patch
     # insert inside the range cannot make the installed marker
     # differ from the wrapper's computation.
-    sed -n '/^# --- Place the forked tree to its install targets ---/,/^# --- Health check, like v1 ---/p' "$INSTALLER_DIR/install.sh"
+    sed -n '/^# --- Place the forked tree to its install targets ---/,/^# --- Health check, like v1 ---/p' <(_synced_file v2/install.sh)
     # Units are NOT hashed here (2026-12-10, OC fingerprint fix): they
     # are already covered by patch_fingerprint(). v2/units was in
     # provision 2026-12-07 to 2026-12-10, but that moved provision on
@@ -588,8 +623,8 @@ provision_fingerprint() {
 }
 system_fingerprint() {
   {
-    sed -n '/^# --- Preflight ---/,/^# --- Fork cache check/p' "$INSTALLER_DIR/install.sh"
-    sed -n '/^# --- mise + Hexciri tools config/,/^# --- Place the forked tree to its install targets ---/p' "$INSTALLER_DIR/install.sh" | grep -vF 'binds_chain_ok "$FORK_OUT"'
+    sed -n '/^# --- Preflight ---/,/^# --- Fork cache check/p' <(_synced_file v2/install.sh)
+    sed -n '/^# --- mise + Hexciri tools config/,/^# --- Place the forked tree to its install targets ---/p' <(_synced_file v2/install.sh) | grep -vF 'binds_chain_ok "$FORK_OUT"'
     _hash_rel_file v2/hexciri-base.packages
     _hash_rel_file v2/hexciri-tools.toml
   } | sha256sum | cut -d' ' -f1
@@ -2731,6 +2766,15 @@ if [ "${SKIP_PATCHES:-0}" = "0" ]; then
 if [ -z "${_INSTALL_SH_SHA_BEFORE_PATCHES:-}" ]; then
   _INSTALL_SH_SHA_BEFORE_PATCHES="$(sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null | cut -d' ' -f1)"
   export _INSTALL_SH_SHA_BEFORE_PATCHES
+fi
+# Same snapshot for the wrapper (2026-12-10 marker fix): unit 201 edits
+# v2/hexciri-update-hexciri in place and installer_tree_sha() hashes it.
+# In a git checkout the HEAD copy is used instead; this covers the
+# tarball sync (no git), where a second pass would otherwise see the
+# already-edited file.
+if [ -z "${_HEXCIRI_UPDATE_SHA_BEFORE_PATCHES:-}" ]; then
+  _HEXCIRI_UPDATE_SHA_BEFORE_PATCHES="$(sha256sum "$INSTALLER_DIR/hexciri-update-hexciri" 2>/dev/null | cut -d' ' -f1)"
+  export _HEXCIRI_UPDATE_SHA_BEFORE_PATCHES
 fi
 # Phase 2: the v1 patch-state file is dead. Patch 127 (per-patch skip
 # state) is deleted; unit-state v2 (v2/units/apply.sh) is the only
