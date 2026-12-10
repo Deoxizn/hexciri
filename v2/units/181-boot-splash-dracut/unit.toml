@@ -1,5 +1,9 @@
 # Phase 4 unit: legacy patch 181-boot-splash-dracut.sh converted verbatim (python block verbatim: install.sh edits NOT folded at 8c84a279, so the block applies them at runtime).
 # Own-vs-upstream: Hexciri-original remake of upstream Omarchy 4.6.0 boot splash for dracut (no mkinitcpio hook on EOS): splash runtime + dracut module 50hexciri-splash staged whole under files/ (18 files). The python block is verbatim: 4 install.sh edits (sway/seatd/adwaita-cursors step, staged placements, sudoers install, provision step) + the layouts-comment fork edit on 179's default/splash/layouts. The install.sh edits are NOT folded at 8c84a279 (markers absent), so the block applies them at runtime; re-run skips on already-present guards.
+# 2026-12-10 RUNPATH fix (Kitten's PC): module-setup.sh rewrites $ORIGIN
+# RUNPATHs in the initramfs copies to /usr/lib via runpath-fix.py
+# (dracut-install's lazy resolver aborts with a buffer overflow on them);
+# 183 block02 places the helper beside the module files.
 id = "181-boot-splash-dracut"
 kind = "fork"
 group = "splash"

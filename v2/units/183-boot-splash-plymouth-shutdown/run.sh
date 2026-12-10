@@ -32,6 +32,7 @@ for _f in "$FORK_OUT/bin/hexciri-theme-set-splash-colors" "$FORK_OUT/bin/hexciri
 done
 info "  plymouth-shutdown: staged-file edits applied (shutdown icon publish + caller check + boot mask)"
 bash -n "$INSTALLER_DIR/install.sh" || die "bash -n failed on edited install.sh"
+grep -Fq 'runpath-fix.py' "$INSTALLER_DIR/install.sh" || die "install.sh has no runpath-fix.py placement"
 info "  plymouth-shutdown: install.sh edits applied (CORE_PKGS, banned list, placement, provision step)"
 chmod +x "$FORK_OUT/default/splash/shutdown-handoff"
 chmod +x "$FORK_OUT/bin/hexciri-theme-set-splash-icon"

@@ -103,6 +103,46 @@ hexciri_splash_icu_stub() {
     fi
 }
 
+# dracut-install's lazy resolver expands $ORIGIN against the initramfs
+# path and then fails to strip the destination-root prefix when source
+# and destination are the same path, so it installs to
+# $initdir/$initdir/... on every hop. convert_abs_rel() builds the
+# relative symlink paths in fixed-size buffers with unchecked copies,
+# and the fortified __strcpy_chk aborts with "*** buffer overflow
+# detected ***" (Kitten's PC, 2026-12-10: the kernel install died, no
+# boot entries were written, the machine booted straight to BIOS).
+# The ELFs this module installs carry $ORIGIN RUNPATHs (quickshell,
+# the Qt QML plugins); rewrite those strings to the absolute /usr/lib
+# they resolve to, in place in the initramfs copies, before the lazy
+# resolution phase sees them. The helper (runpath-fix.py, beside this
+# file) only touches DT_RPATH/DT_RUNPATH strings containing $ORIGIN,
+# and only when every component resolves to /usr/lib or the file's own
+# directory. A failure here warns: the build continues, but dracut
+# may still abort on the $ORIGIN RUNPATHs.
+hexciri_splash_fix_runpath() {
+    local so
+    local -a targets=()
+    for so in sway seatd seatd-launch quickshell pidof killall timeout poweroff kbd_mode; do
+        [[ -f $initdir/usr/bin/$so ]] && targets+=("$initdir/usr/bin/$so")
+    done
+    for so in "$initdir/usr/lib/qt6/plugins/platforms/libqwayland.so" \
+              "$initdir/usr/lib/qt6/plugins/wayland-shell-integration/libxdg-shell.so"; do
+        [[ -f $so ]] && targets+=("$so")
+    done
+    if [[ -d $initdir/usr/lib/qt6/qml ]]; then
+        while IFS= read -r -d '' so; do
+            targets+=("$so")
+        done < <(find "$initdir/usr/lib/qt6/qml" -name '*.so' -print0 2>/dev/null)
+    fi
+    [[ -n ${HEXCIRI_SPLASH_ICU_DATA:-} && -f $initdir$HEXCIRI_SPLASH_ICU_DATA ]] && targets+=("$initdir$HEXCIRI_SPLASH_ICU_DATA")
+    [[ ${#targets[@]} -gt 0 ]] || return 0
+    if command -v python3 >/dev/null 2>&1; then
+        python3 "$moddir/runpath-fix.py" "${targets[@]}" || dwarn "hexciri-splash: RUNPATH rewrite failed; dracut may abort on \$ORIGIN RUNPATHs"
+    else
+        dwarn "hexciri-splash: python3 not found; \$ORIGIN RUNPATHs stay and dracut may abort (buffer overflow)"
+    fi
+}
+
 # called by dracut
 install() {
     local source=/usr/share/hexciri/default/splash
@@ -221,4 +261,9 @@ install() {
         cp -f "$HEXCIRI_SPLASH_ICU_TMP/${HEXCIRI_SPLASH_ICU_DATA##*/}" "$initdir$HEXCIRI_SPLASH_ICU_DATA" 2>/dev/null || dwarn "hexciri-splash: could not place the empty ${HEXCIRI_SPLASH_ICU_DATA##*/}"
         rm -rf "$HEXCIRI_SPLASH_ICU_TMP"
     fi
+
+    # $ORIGIN RUNPATHs in the installed ELFs abort dracut-install's
+    # lazy resolver (buffer overflow); rewrite them to /usr/lib now,
+    # while the copies are in the image and before that phase runs.
+    hexciri_splash_fix_runpath
 }
