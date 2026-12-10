@@ -1,0 +1,33 @@
+# Revert of unit 195-monitor-mirror-restore (upstream PR #21937, "Restore
+# saved monitor settings after leaving Mirror", by omarchybot).
+#
+# Regression, reported by Devi 2026-12-09 18:26 MST right after updating to
+# 885b75d: the mouse can no longer move between his two monitors (DP-4 4K
+# main at 1080x0, Dell portrait on HDMI-A-2 at 0x0); only Super+number
+# workspace switching reaches the other monitor. The update itself was
+# clean (5 units applied, health check clean), so this is a runtime
+# regression from the config.reloaded recheck, not an install failure.
+#
+# Likely mechanism (unconfirmed, not worth proving before reverting):
+# config.reloaded fires on the update's reload and on later reloads, and
+# M.apply(false) re-applies saved monitor settings; on this hardware the
+# Dell's EDID is delayed by its HDMI-to-DisplayPort converter, so during a
+# reload the transient monitor state can make the recheck apply the wrong
+# settings or move a monitor, breaking the shared edge the mouse crosses.
+#
+# The revert removes the config.reloaded hook block and the header-comment
+# rewording, restoring monitor-settings.lua to its exact pre-195 fork text.
+# No attempt is made to "fix" the recheck; it is removed entirely. If the
+# upstream PR is revisited later, it needs to be reworked against this
+# hardware, not re-applied as-is.
+#
+# Runs after 195 in MANIFEST order; no other unit touches
+# monitor-settings.lua, so there is no anchor conflict.
+id = "196-revert-monitor-mirror-restore"
+kind = "fork"
+group = "hardware"
+after = ["195-monitor-mirror-restore"]
+provides = ["monitor:mirror-restore-revert"]
+needs = []
+merges = []
+anchor_edit = true
