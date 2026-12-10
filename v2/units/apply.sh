@@ -251,7 +251,7 @@ _U_SKIPPED=0
 # ~17 units lines. Unset in standalone runs: 0, as before.
 case "${HEXCIRI_PREV_LEN:-0}" in
   ''|*[!0-9]*) _AP_PREV_LEN=0 ;;
-  *) _AP_PREV_LEN="$HEXCIRI_PREV_LEN" ;;
+  *) _AP_PREV_LEN="${HEXCIRI_PREV_LEN:-0}" ;;
 esac
 _AP_TERM_WIDTH="${HEXCIRI_TERM_WIDTH:-80}"
 # _ap_show <unit-id>: the one progress line, TTY only, \r in place.

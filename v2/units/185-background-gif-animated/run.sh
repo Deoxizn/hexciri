@@ -29,4 +29,7 @@ for _b in "$UNIT_DIR"/edits/block*.py; do
   rm -f "$_PY_OUT"
 done
 unset _b
+# block01.py edits $INSTALLER_DIR/install.sh (CORE_PKGS): validate it
+# parses after the blocks, same as unit 183.
+bash -n "$INSTALLER_DIR/install.sh" || unit_die "$UNIT_ID" "bash -n failed on edited install.sh"
 info "  patch 185: GIF wallpapers animate (BackgroundMedia AnimatedImage path, stills unchanged)"
