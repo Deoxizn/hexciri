@@ -1,0 +1,45 @@
+# Upstream PR #22264 (2026-12-09, "Allow third-party apps to ship
+# drop-in themed icons"): apps Hexciri doesn't ship had no way to come
+# with icons for an icon set. The only options were editing
+# /usr/share/hexciri or asking users to copy files into
+# ~/.config/hexciri/icons. Now a package can install <icon name>.svg.tpl
+# or .svg files under /usr/share/hexciri-icons/<set>/, or a local install
+# can use $XDG_DATA_HOME/hexciri-icons/<set>/. They are drawn in the
+# theme's colors like the built-in icons.
+#
+# Drop-ins rank below Hexciri's built-in set, so a package can't replace
+# Hexciri's own icons, and ~/.config/hexciri/icons/<set>/ still overrides
+# everything. Drop-ins don't add new sets to `hexciri icons list`, and the
+# `original` set ignores them. Installing or removing an app updates its
+# icon without a theme switch: the shell runs
+# `hexciri-theme-set-icons --if-changed` when desktop entries change. It
+# compares a stamp of the active set, theme colors and chosen icon files,
+# and exits straight away when nothing changed, so unrelated package
+# installs don't trigger a redraw.
+#
+# Hexciri adaptations: drop-in dirs are hexciri-icons (upstream:
+# omarchy-icons); renderer, list and paths are the Hexciri names
+# (hexciri-theme-set-icons, hexciri-icons-list, ~/.local/state/hexciri,
+# ~/.config/hexciri/icons). The PR's docs and test hunks have nowhere to
+# land (the fork carries no docs/ or test/) and are not ported. The PR
+# was written against a newer upstream than the fork pin, so two of its
+# hunks are adapted: MODEL_FALLBACKS (no consumer in the pinned file) is
+# not added, and the stamp write lands before unit 28's two-field
+# icons.revision printf instead of upstream's draw_rev/links_rev tail
+# (same lines — unit 28 already produced that tail). AppLibrary wiring
+# goes through the fork's iconIndexDebounce (which post-unit calls
+# root.refreshIcons()) and Component.onCompleted, per the resume finding
+# that AppLibrary's icon-index debounce is the right trigger, not the
+# sync watcher (its path unit only watches the applications dirs, and a
+# drop-in for an app with a built-in template is skipped by sync).
+# Runs after 193 in MANIFEST order; no other unit touches these anchors
+# (28/48/103 touch hexciri-theme-set-icons elsewhere, 26/57-123/191 touch
+# AppLibrary.qml elsewhere), so there is no anchor conflict.
+id = "194-drop-in-icons"
+kind = "fork"
+group = "icons"
+after = ["193-emoji-picker-symbols"]
+provides = ["icons:drop-ins"]
+needs = []
+merges = []
+anchor_edit = true
