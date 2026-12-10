@@ -1,0 +1,39 @@
+# Upstream PR #22661 (2026-12-09, "Let users hide launchers with their
+# own launcher.hides"): the app launcher hid the desktop ids in Hexciri's
+# shipped default/hexciri/launcher.hides, but there was no list of your
+# own. To hide an app you had to copy its whole .desktop file into
+# ~/.local/share/applications with NoDisplay=true, which shadows the
+# packaged launcher for good, so later fixes to its Exec, icon or name
+# never reach you.
+#
+# AppLibrary now also reads ~/.config/hexciri/launcher.hides (one id per
+# line, with or without .desktop) and hides an entry named in either
+# list. It is a FileView with watchChanges: creating, editing or deleting
+# the file takes effect at once, no polling, no shell restart. The user's
+# ids live in their own map (userHiddenEntryIds), separate from the
+# shipped list, so neither overwrites the other. Both files are parsed by
+# the new AppSearch.hiddenIds(), which skips blank lines and lines
+# starting with #, so a user list can carry comments. The shipped list
+# has neither today, so the loadConfiguredHides refactor to hiddenIds
+# changes nothing for it (normalizeDesktopId is trim + strip .desktop;
+# hiddenIds is trim + skip # + strip .desktop + skip blanks).
+#
+# Hexciri adaptations: user path is ~/.config/hexciri/launcher.hides
+# (upstream: ~/.config/omarchy/launcher.hides); the shipped FileView
+# already points at default/hexciri/launcher.hides in the fork. PR
+# #21303 (user's own launcher visible when it replaces a hidden packaged
+# one) touches the same isHiddenEntry() line but is NOT ported in
+# Hexciri, so this port lands cleanly with no interaction to preserve.
+# The fork carries no test/ or manual/, so the PR's test and manual
+# hunks have nowhere to land and are not ported.
+# Runs after 190 in MANIFEST order; no other unit touches these anchors
+# (26/28/57-123 touch AppLibrary.qml elsewhere, 15 touches AppSearch.js
+# elsewhere), so there is no anchor conflict.
+id = "191-user-launcher-hides"
+kind = "fork"
+group = "other"
+after = ["190-plugin-add-placement"]
+provides = ["launcher:user-hides"]
+needs = []
+merges = []
+anchor_edit = true
