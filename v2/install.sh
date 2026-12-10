@@ -6054,12 +6054,30 @@ if [ ! -f "$HOME/.config/hexciri/theme-hook.toml" ]; then
 else
   info "  theme hook config kept: ~/.config/hexciri/theme-hook.toml (re-run, your settings preserved)"
 fi
+# _thpm_enabled <id>: exit 0 iff THPM reports the integration enabled.
+# 2026-12-09: `thpm enable` on an already-enabled integration still
+# refreshes the theme (hook-run), which recomputes restart-required
+# apps and sends THPM's "Theme applied" notification even though
+# nothing changed. The installer runs enable on every update to make
+# sure steam/heroic stay enabled, so skip the re-enable when the
+# integration is already on; the theme hook keeps it synced on real
+# switches. Fail-open: any check failure runs enable as before.
+_thpm_enabled() {
+  local _id="$1"
+  command -v thpm >/dev/null 2>&1 || return 1
+  command -v python3 >/dev/null 2>&1 || return 1
+  thpm status --json 2>/dev/null | python3 -c 'import sys,json; _id=sys.argv[1]; d=json.load(sys.stdin); sys.exit(0 if any(p.get("id")==_id and p.get("enabled") for p in d.get("plugins",[])) else 1)' "$_id" 2>/dev/null
+}
 # Enable THPM steam here, not in the THPM step: the theme is applied
 # by now, so THPM can generate the Steam palette from the staged
 # colors.toml. Only when Steam is installed and the steam-adwaita
 # checkout exists; otherwise it stays disabled for `thpm enable steam`.
 if command -v thpm >/dev/null 2>&1 && command -v steam >/dev/null 2>&1 && [ -d "$HOME/.local/share/steam-adwaita" ]; then
-  thpm enable steam >/tmp/hexciri-thpm-steam.log 2>&1 && info "  THPM steam integration enabled (Steam + steam-adwaita present)" || warn "  thpm enable steam failed (see /tmp/hexciri-thpm-steam.log), Steam theming stays off until: thpm doctor steam"
+  if _thpm_enabled steam; then
+    info "  THPM steam integration already enabled, skipping re-enable (no theme refresh, no notification)"
+  else
+    thpm enable steam >/tmp/hexciri-thpm-steam.log 2>&1 && info "  THPM steam integration enabled (Steam + steam-adwaita present)" || warn "  thpm enable steam failed (see /tmp/hexciri-thpm-steam.log), Steam theming stays off until: thpm doctor steam"
+  fi
 elif command -v thpm >/dev/null 2>&1; then
   info "  THPM steam integration left disabled (enable with: thpm enable steam, once Steam is installed)"
 fi
@@ -6070,7 +6088,11 @@ fi
 # symlinks the rendered stylesheet into Heroic's themes folder on
 # every switch after this.
 if command -v thpm >/dev/null 2>&1 && command -v heroic >/dev/null 2>&1; then
-  thpm enable heroic >/tmp/hexciri-thpm-heroic.log 2>&1 && info "  THPM heroic integration enabled (Heroic present)" || warn "  thpm enable heroic failed (see /tmp/hexciri-thpm-heroic.log), Heroic theming stays off until: thpm enable heroic"
+  if _thpm_enabled heroic; then
+    info "  THPM heroic integration already enabled, skipping re-enable (no theme refresh, no notification)"
+  else
+    thpm enable heroic >/tmp/hexciri-thpm-heroic.log 2>&1 && info "  THPM heroic integration enabled (Heroic present)" || warn "  thpm enable heroic failed (see /tmp/hexciri-thpm-heroic.log), Heroic theming stays off until: thpm enable heroic"
+  fi
 elif command -v thpm >/dev/null 2>&1; then
   info "  THPM heroic integration left disabled (enable with: thpm enable heroic, once Heroic is installed)"
 fi
