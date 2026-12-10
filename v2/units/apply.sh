@@ -210,38 +210,30 @@ if [ "$UNITS_TREE" = "cached" ] && [ "$_MODE" = "full" ]; then
 fi
 
 # --- compact progress (2026-12-03, from legacy apply.sh) ---
+# Dec 9 correction (Devi): the progress shows ONLY units actually being
+# applied, with their names. Skipped/unchanged units never reach
+# _ap_show, so nothing shows when nothing changed. No total and no
+# percent: the runner does not know how many units will apply until it
+# decides each one, so there is no sensible denominator. Shape:
+#   Units: 3 applied (unit-name)
 _AP_COMPACT="${HEXCIRI_COMPACT:-0}"
 _AP_TOTAL="$_TOTAL"
-_AP_N=0
 _AP_APPLIED=0
 _AP_SKIPPED=0
 _U_APPLIED=0
 _U_SKIPPED=0
 _AP_PREV_LEN=0
 _AP_TERM_WIDTH="${HEXCIRI_TERM_WIDTH:-80}"
-_ap_bar() {
-  local _pct="${1:-0}" _filled _empty _i _bar
-  _filled=$((_pct * 20 / 100))
-  [ "$_filled" -gt 20 ] && _filled=20
-  [ "$_filled" -lt 0 ] && _filled=0
-  _empty=$((20 - _filled))
-  _bar="["
-  _i=0; while [ "$_i" -lt "$_filled" ]; do _bar="$_bar#"; _i=$((_i + 1)); done
-  _i=0; while [ "$_i" -lt "$_empty" ]; do _bar="$_bar-"; _i=$((_i + 1)); done
-  printf '%s]' "$_bar"
-}
-# _ap_show: the one progress line, TTY only, \r in place. Bar + percent +
-# count only, no unit name: the Dec 7 agreement is to show only the
-# units currently updating, never the whole unit list.
+# _ap_show <unit-id>: the one progress line, TTY only, \r in place.
+# Called only for units the decide logic runs (after the skip check),
+# never for state-skipped units. $1 is the unit being applied; the
+# count is the running applied total including this unit.
 _ap_show() {
-  local _line _pct _bar _max
+  local _line _max _name="${1:-}"
   [ "$_AP_COMPACT" = "1" ] || return 0
   { true >&3; } 2>/dev/null || return 0
   [ -t 3 ] || return 0
-  _pct=0
-  if [ "$_AP_TOTAL" -gt 0 ]; then _pct=$((_AP_N * 100 / _AP_TOTAL)); fi
-  _bar="$(_ap_bar "$_pct")"
-  _line="$_bar $_pct% Units: $_AP_N/$_AP_TOTAL"
+  _line="Units: $((_AP_APPLIED + 1)) applied (${_name})"
   _max=$((_AP_TERM_WIDTH - 1))
   if [ "${#_line}" -gt "$_max" ]; then _line="${_line:0:$_max}"; fi
   if [ "${#_line}" -lt "$_AP_PREV_LEN" ]; then
@@ -293,8 +285,6 @@ _run_unit() {
 
 # --- run units in MANIFEST order ---
 for _id in "${UNIT_IDS[@]}"; do
-  _AP_N=$((_AP_N + 1))
-  _ap_show
   if [ "$_MODE" = "incremental" ] && [ -n "${_skip[$_id]:-}" ]; then
     # Display: unchanged units are not listed. Only units that actually
     # applied get a log line; the counters still feed the summary and
@@ -303,6 +293,10 @@ for _id in "${UNIT_IDS[@]}"; do
     _AP_SKIPPED=$((_AP_SKIPPED + 1))
     continue
   fi
+  # Progress: only units the decide logic runs are shown, with their
+  # name. Skipped units never reach here, so a no-change run shows
+  # nothing in the progress at all.
+  _ap_show "$_id"
   _run_unit "$_id"
   _U_APPLIED=$((_U_APPLIED + 1))
   _AP_APPLIED=$((_AP_APPLIED + 1))
