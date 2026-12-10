@@ -10,6 +10,14 @@
 # fork runs no upstream migrations): existing bars get the widget in
 # the tray, a community Printer plugin entry is replaced or removed so
 # no bar ends up with two, and the panel's runtime deps are installed.
+# block02.py fixes the bar-widget facade (found live by OpenCode
+# 2026-12-09): the scoped shell Nyxiri's bar hands widgets only
+# exposes a narrow proxy for five services, and hexciri.printer /
+# hexciri.battery were not in it, so firstPartyServiceFor returned
+# null and the widget hid. block02 adds both ids to the allowlists and
+# extends the proxy with the properties/methods the printer and power
+# panels read. Folded into 197 per Devi 2026-12-09 (no new units for
+# fixes); MANIFEST is unchanged.
 #
 # The unit edits install.sh at runtime (181/183 precedent): the edits
 # are NOT folded into the committed install.sh.
@@ -88,6 +96,41 @@ with open(out + "/bin/hexciri-launch-browser", encoding="utf-8") as f:
 assert '--search "$query"' in lb, "launch-browser: --search transform missing"
 assert "firefox.desktop" in lb and "zen.desktop" in lb, "launch-browser: Firefox/Zen guard missing"
 
+with open(out + "/shell/shell.qml", encoding="utf-8") as f:
+    shell_qml = f.read()
+assert '"hexciri.printer", "hexciri.battery"' in shell_qml, "shell.qml: facade lists lack printer/battery"
+assert shell_qml.count('"hexciri.remote-session", "hexciri.printer", "hexciri.battery"') == 2, "shell.qml: want both facade lists extended"
+for old5 in ('"hexciri.idle", "hexciri.media", "hexciri.nightlight", "hexciri.notifications", "hexciri.remote-session"'):
+    assert old5 in shell_qml, "shell.qml: original five facade services missing"
+assert "_refreshPrinter: function()" in shell_qml, "shell.qml: _refreshPrinter forwarder missing"
+assert "_refreshPowerProfile: function()" in shell_qml, "shell.qml: _refreshPowerProfile forwarder missing"
+assert "api.present = Qt.binding" in shell_qml, "shell.qml: present binding missing"
+assert "api.status = Qt.binding" in shell_qml, "shell.qml: status binding missing"
+assert "api.usage = Qt.binding" in shell_qml, "shell.qml: usage binding missing"
+assert "api.activePowerProfile = Qt.binding" in shell_qml, "shell.qml: activePowerProfile binding missing"
+assert shell_qml.count("{") == shell_qml.count("}"), "shell.qml: brace imbalance"
+assert shell_qml.count("(") == shell_qml.count(")"), "shell.qml: paren imbalance"
+assert shell_qml.count("[") == shell_qml.count("]"), "shell.qml: bracket imbalance"
+
+with open(out + "/shell/services/PluginFirstPartyServiceApi.qml", encoding="utf-8") as f:
+    api = f.read()
+assert "property bool present: false" in api, "Api: present property missing"
+assert "property var status: null" in api, "Api: status property missing"
+assert "property var usage: null" in api, "Api: usage property missing"
+assert 'property string activePowerProfile: ""' in api, "Api: activePowerProfile property missing"
+for meth in ("attach(widget)", "detach(widget)", "cancelJobs(ids)", "makeDefault(printer)",
+             "openSettings()", "printTestPage(printer)", "resume(printer)",
+             "searchSupply(printer, marker)", "refreshPowerProfile()"):
+    assert ("function %s" % meth) in api, "Api: %s missing" % meth
+assert 'else if (serviceId === "hexciri.printer" && _refreshPrinter) _refreshPrinter()' in api, "Api: refresh() printer dispatch missing"
+assert 'if (serviceId === "hexciri.remote-session" && _refresh) _refresh()' in api, "Api: refresh() remote-session dispatch missing"
+assert api.count("{") == api.count("}"), "Api: brace imbalance"
+assert api.count("(") == api.count(")"), "Api: paren imbalance"
+assert api.count("[") == api.count("]"), "Api: bracket imbalance"
+
+print("shell.qml: facade lists + forwarders + bindings present")
+print("PluginFirstPartyServiceApi: printer/battery properties and methods present")
+
 with open(inst + "/install.sh", encoding="utf-8") as f:
     inst_text = f.read()
 assert "# Patch 197: printer widget in the tray's drawer" in inst_text, "install.sh: patch 197 marker missing"
@@ -98,6 +141,7 @@ assert "navjottomer.printer" in inst_text, "install.sh: community-plugin migrati
 print("manifest: hexciri.printer, service + bar-widget, defaultSection tray")
 print("Panel/Service.qml: hexciri names, braces balanced")
 print("shell.json: tray section holds hexciri.printer")
+print("facade: printer/battery exposed to bar widgets")
 print("i18n: 61 printer.* keys")
 print("launch-browser: Firefox/Zen --search transform present")
 print("install.sh: patch 197 migration present")
@@ -128,8 +172,12 @@ python3 - "$FORK_OUT" <<'PYEOF' || die "unit 197 status.py checks failed"
 import sys
 text = open(sys.argv[1] + "/shell/plugins/panels/printer/status.py", encoding="utf-8").read()
 assert "omarchy" not in text.lower(), "status.py: leftover omarchy ref"
-assert 'CUPS_URI = "ipp://%2Frun%2Fcups%2Fcups.sock/"' in text, "status.py: CUPS socket URI changed"
+# Either URI is fine here: unit 197 lands the socket URI, and unit 198
+# (which runs after 197) switches it to localhost. A direct re-run of
+# 197 on a tree where 198 already applied must still pass.
+assert ('CUPS_URI = "ipp://%2Frun%2Fcups%2Fcups.sock/"' in text
+        or 'CUPS_URI = "ipp://localhost/ipp/print"' in text), "status.py: CUPS URI missing"
 assert 'prefix="hexciri-printer-"' in text, "status.py: tmp prefix not renamed"
-print("status.py: compiles, CUPS socket URI intact, no omarchy refs")
+print("status.py: compiles, CUPS URI present, no omarchy refs")
 PYEOF
 info "  printer panel: tray widget, CUPS-backed, hidden until a printer is set up"
