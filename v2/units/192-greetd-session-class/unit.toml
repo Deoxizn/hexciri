@@ -1,0 +1,30 @@
+# Upstream PR #22512 (2026-12-09, "Set XDG_SESSION_CLASS=user for greetd
+# sessions, as SDDM did"): SDDM set XDG_SESSION_CLASS=user for the desktop
+# session. Under greetd, PAM still gives logind the right class, but
+# greetd removes XDG_SESSION_CLASS from the environment before it starts
+# the session, so uwsm never exports it to the user manager. User services
+# that check it, like localsearch-3.service with
+# ConditionEnvironment=XDG_SESSION_CLASS=user, are skipped, so content
+# search in the file manager has no index. The fix exports
+# XDG_SESSION_CLASS=user in default/splash/login-session before it starts
+# uwsm. No visible change: a session environment variable.
+# Upstream bot recommends Merge; tested on an ISO worker (LocalSearch
+# found a document by contents with the fix, indexing skipped without
+# it). Closes upstream #22511.
+#
+# Hexciri adaptations: none to the code hunk — the Hexciri login-session
+# (unit 179's files/ payload) is the same script with the hexciri-session
+# identifier, so the anchor uses the Hexciri exec line. The docs hunk
+# (docs/boot-splash.md) has nowhere to land: Hexciri carries no
+# boot-splash.md, so it is not ported.
+# Runs after 191 in MANIFEST order; no other unit touches this file
+# (unit 180 references login-session.env, the PAM env file, not the
+# script), so there is no anchor conflict.
+id = "192-greetd-session-class"
+kind = "fork"
+group = "login"
+after = ["191-user-launcher-hides"]
+provides = ["login:session-class"]
+needs = []
+merges = []
+anchor_edit = true
