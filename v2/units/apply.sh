@@ -230,16 +230,18 @@ _ap_bar() {
   _i=0; while [ "$_i" -lt "$_empty" ]; do _bar="$_bar-"; _i=$((_i + 1)); done
   printf '%s]' "$_bar"
 }
-# _ap_show <name>: the one progress line, TTY only, \r in place.
+# _ap_show: the one progress line, TTY only, \r in place. Bar + percent +
+# count only, no unit name: the Dec 7 agreement is to show only the
+# units currently updating, never the whole unit list.
 _ap_show() {
-  local _name="$1" _line _pct _bar _max
+  local _line _pct _bar _max
   [ "$_AP_COMPACT" = "1" ] || return 0
   { true >&3; } 2>/dev/null || return 0
   [ -t 3 ] || return 0
   _pct=0
   if [ "$_AP_TOTAL" -gt 0 ]; then _pct=$((_AP_N * 100 / _AP_TOTAL)); fi
   _bar="$(_ap_bar "$_pct")"
-  _line="$_bar $_pct% Units: $_AP_N/$_AP_TOTAL ($_name)"
+  _line="$_bar $_pct% Units: $_AP_N/$_AP_TOTAL"
   _max=$((_AP_TERM_WIDTH - 1))
   if [ "${#_line}" -gt "$_max" ]; then _line="${_line:0:$_max}"; fi
   if [ "${#_line}" -lt "$_AP_PREV_LEN" ]; then
@@ -292,7 +294,7 @@ _run_unit() {
 # --- run units in MANIFEST order ---
 for _id in "${UNIT_IDS[@]}"; do
   _AP_N=$((_AP_N + 1))
-  _ap_show "$_id"
+  _ap_show
   if [ "$_MODE" = "incremental" ] && [ -n "${_skip[$_id]:-}" ]; then
     # Display: unchanged units are not listed. Only units that actually
     # applied get a log line; the counters still feed the summary and
