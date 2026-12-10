@@ -1,0 +1,58 @@
+# Upstream PR #21769 (2026-12-09, "Add a printer panel to the bar"):
+# printer status, supply levels, and the print queue in a widget that
+# sits in the tray's drawer and shows only while a printer is set up.
+# Grown out of the community Printer plugin (navjottomer.printer).
+# CUPS-backed: status.py talks to the local scheduler over the CUPS
+# Unix socket (which patch 72 socket-activates) via ipptool, finds
+# network printers with avahi-browse, and listens for job/printer
+# changes over a D-Bus subscription, so it polls only while a job
+# prints, a panel is open, or D-Bus events cannot be set up. The panel
+# shows supply bars (click one to search for a replacement), the queue
+# with cancel for your own jobs, and test-page / make-default / resume
+# actions; resume goes through pkexec cupsenable and is offered only
+# when CUPS actually stopped the queue.
+#
+# Hexciri adaptations:
+# - Plugin id hexciri.printer (upstream: omarchy.printer); the plugin
+#   files carry the Hexciri names in files/ (moduleName, ipcTarget,
+#   firstPartyServiceFor, HEXCIRI_PATH env, hexciri-notification-send,
+#   hexciri-launch-browser). The omarchyPath QML property name is kept,
+#   as in the fork's other panels (dropbox): only the env it reads is
+#   HEXCIRI_PATH. The tray placement is exactly as upstream designed
+#   it (Devi: no constant printer icon on the bar); the widget's own
+#   `present` gate (printcap has queues) keeps it hidden until a
+#   printer is set up.
+# - The fork's bar already supports a "tray" layout section (Bar.qml
+#   traySectionComponent), so the default shell.json gains one.
+# - The fork's i18n already carries the power.usageHour* keys unit 186
+#   added, so the printer.* keys land after power.usageHourUsed, as
+#   upstream.
+# - bin/hexciri-launch-browser: the PR's hunk is written against a
+#   newer upstream that passes args through a launch_args loop the
+#   pinned fork does not have, so the "? <query>" -> --search transform
+#   for Firefox/Zen is adapted to the fork (args array, then set --).
+#   Chromium browsers (Brave Origin, the Hexciri default) search a
+#   bare "? query" on their own.
+# - The PR's migration file is NOT staged: the fork runs no upstream
+#   migrations (install.sh, patch 86/129 precedent). Its effect lives
+#   inline in install.sh via block01.py (existing bars get the widget
+#   in the tray; a community Printer plugin entry is replaced or
+#   removed so no bar ends up with two), plus the panel's runtime deps
+#   (cups, cups-filters, avahi, system-config-printer) via run_pacman
+#   --needed. The CUPS socket path status.py uses
+#   (ipp://%2Frun%2Fcups%2Fcups.sock/) is exactly what patch 72's
+#   cups.socket provides, so no service-name adaptation was needed.
+# - The PR's manual and test hunks have nowhere to land (the fork
+#   carries no manual/ or test/ dir) and are not ported; the Model.js
+#   logic checks run inline in run.sh instead. The plugin READMEs are
+#   carried by the fork, so their one-line rows are ported.
+# Runs after 196-revert in MANIFEST order; no other unit touches these anchors,
+# so there is no anchor conflict.
+id = "197-printer-panel"
+kind = "fork"
+group = "hardware"
+after = ["196-revert-monitor-mirror-restore"]
+provides = ["bar:printer-panel"]
+needs = []
+merges = []
+anchor_edit = true
