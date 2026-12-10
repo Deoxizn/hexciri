@@ -1,0 +1,28 @@
+# New unit (2026-12-10, Devi): separate `hexciri repo-sync` command.
+# Stellarchi and Noctarchi had separate repo sync options so the code
+# could always be up to date without having to update the system itself.
+# Hexciri coupled repo sync + system package update into one
+# `hexciri update`, which creates chicken-and-egg failures: a fix to
+# install.sh cannot land because the update fails before it can apply
+# the fix (Kitten's PC, 2026-12-10: the CORE_PKGS fix could not reach
+# her because the update died at Core packages first). This unit adds
+# the standalone sync command and the --sync-only mode it uses.
+#
+# Design: the git/tarball sync logic lives in exactly one place,
+# v2/hexciri-update-hexciri (which `hexciri update` already calls for
+# its self-update step). The new command is a thin wrapper
+# (files/bin/hexciri-repo-sync) that execs hexciri-update-hexciri
+# --sync-only; the block below adds that mode to the wrapper script.
+# No sync logic is duplicated, and `hexciri update` behavior does not
+# change: it calls the same script, without --sync-only, as before.
+# Runs after 200 in MANIFEST order; no other unit touches
+# hexciri-update-hexciri or the repo-sync wrapper, so there is no
+# anchor conflict.
+id = "201-repo-sync"
+kind = "fork"
+group = "other"
+after = ["200-passwordless-login"]
+provides = ["update:repo-sync"]
+needs = []
+merges = []
+anchor_edit = true

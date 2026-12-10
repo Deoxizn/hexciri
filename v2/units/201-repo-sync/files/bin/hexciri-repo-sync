@@ -1,0 +1,29 @@
+# hexciri:group=update
+# hexciri:name=repo-sync
+# hexciri:summary=Sync the Hexciri repo checkout without updating the system
+# hexciri:examples=hexciri repo-sync
+#
+# hexciri repo-sync (2026-12-10, Devi): Stellarchi and Noctarchi had
+# separate repo sync options so the code could always be up to date
+# without having to update the system itself. Hexciri coupled repo sync
+# + system update into one `hexciri update`, which creates chicken-and-
+# egg failures: a fix to install.sh cannot land because the update fails
+# before it can apply the fix (Kitten's PC, 2026-12-10: the CORE_PKGS
+# fix could not reach her because the update died at Core packages
+# first). This command does ONLY the sync, nothing else: no install.sh,
+# no packages, no units, no shell restart. Run it first, then
+# `hexciri update`, to pull a fix before updating.
+#
+# Thin wrapper around hexciri-update-hexciri --sync-only: the git /
+# tarball sync logic lives in exactly one place
+# (v2/hexciri-update-hexciri), and `hexciri update` calls that same
+# script for its self-update step. This command only changes the mode;
+# it never duplicates the sync logic. The sibling lookup works because
+# both files live in /usr/share/hexciri/bin/ (and ~/.local/bin/
+# symlinks the whole bin dir); the PATH fallback covers the rest.
+set -euo pipefail
+_SYNC_BIN="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/hexciri-update-hexciri"
+if [[ -x "$_SYNC_BIN" ]]; then
+  exec "$_SYNC_BIN" --sync-only "$@"
+fi
+exec hexciri-update-hexciri --sync-only "$@"
