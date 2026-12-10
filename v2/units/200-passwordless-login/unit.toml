@@ -1,0 +1,73 @@
+# Upstream 4.6 Settings port gap (2026-12-09): the Settings side landed the
+# Security > Passwordless Login row, but the Hexciri command it calls did not
+# exist. Upstream's implementation is omarchy-security-passwordless-login
+# (basecamp/omarchy branch quattro, 714 lines) plus the thin alias
+# omarchy-setup-security-passwordless-login; this unit ports its logic to
+# dracut (Hexciri has no mkinitcpio and no TPM2 equivalent).
+#
+# Hexciri adaptations:
+# - One command only: hexciri-setup-security-passwordless-login. Upstream has
+#   two files only because the setup name is a legacy alias there; Hexciri
+#   has no legacy, so there is no alias to keep. (The pinned upstream
+#   94a8c3c predates upstream's passwordless-login command entirely, so the
+#   fork carries no upstream alias for this unit to collide with; if a
+#   future pin bump lands it, this payload overwrites the renamed alias
+#   during the files mirror, which is the desired outcome.)
+# - No mkinitcpio: the keyfile goes into the initramfs via a dracut drop-in
+#   (/etc/dracut.conf.d/99-hexciri-passwordless-login.conf,
+#   install_items+=" /crypto_keyfile.bin ") instead of FILES+=.
+# - The kernel command line always carries
+#   rd.luks.key=<uuid>=/crypto_keyfile.bin, for BOTH crypt paths: dracut
+#   does not auto-discover /crypto_keyfile.bin the way mkinitcpio's encrypt
+#   hook does, so upstream's sd-encrypt-only cmdline is not enough. The
+#   append follows unit 181's exact pattern (read, normalize, append
+#   once-only, atomic write); kernel-install re-reads /etc/kernel/cmdline
+#   when it writes the entries.
+# - No TPM2: the key is enrolled with cryptsetup luksAddKey directly, using
+#   the disk password the user types (upstream's omarchy-luks-tpm2 path is
+#   dropped, not ported).
+# - Boot rebuild is dracut-rebuild first, reinstall-kernels fallback
+#   (Hexciri's existing pattern).
+# - Hook detection reads /proc/cmdline for rd.luks. (sd-encrypt) vs
+#   cryptdevice= (encrypt), else defaults to sd-encrypt when dracut's
+#   systemd-cryptsetup module is in use; it is recorded in the state file
+#   for diagnostics only and never fails.
+# - New --check flag: dry-run eligibility (LUKS root? dracut +
+#   kernel-install available? already enabled?), changes nothing.
+# - The wake-from-sleep lock bypass upstream's description mentions is NOT
+#   ported: upstream's own shell has no passwordless tie-in
+#   (shell/plugins/lock/ never references it), so there is nothing to port;
+#   the command is boot unlock only. The command's warning text does not
+#   claim the sleep bypass.
+# - Upstream's pacman revoke hook (05-omarchy-passwordless-revoke.hook) is
+#   NOT ported: it revokes timed passwordless *sudo* grants before a
+#   settings package change, and the fork already carries the renamed
+#   hexciri version of it. Passwordless login has no package transaction
+#   that invalidates it.
+#
+# Safety (ported from upstream, unchanged in spirit): preconditions are
+# validated before anything changes (LUKS root via findmnt + lsblk, dracut
+# available, at least one LUKS key slot readable); non-LUKS machines get a
+# clean refusal, never a failed update (the unit only installs the command,
+# it never runs setup during update); the only-remaining-slot guard refuses
+# to revoke the last LUKS key; disable revokes the keyfile slot FIRST and
+# verifies it is gone before clearing state and rebuilding; enable rolls
+# back (keyfile, LUKS key, drop-in, cmdline token, expire service, state)
+# on any failure after keyfile creation; /crypto_keyfile.bin is refused
+# when it is a symlink, a non-regular file, or an unmanaged pre-existing
+# file.
+#
+# Runs after 199 in MANIFEST order; no other unit touches the command, the
+# dracut drop-in, /etc/kernel/cmdline, or /var/lib/hexciri, so there is no
+# anchor conflict. Files-only unit (unit 182 precedent): no anchor edits,
+# no installer steps; the command is invoked by the user via Settings, not
+# by the installer. The installer already symlinks $HEXCIRI_PATH/bin/hexciri-*
+# into ~/.local/bin, so the command lands on PATH after update.
+id = "200-passwordless-login"
+kind = "fork"
+group = "other"
+after = ["199-lock-screen-styles"]
+provides = ["security:passwordless-login"]
+needs = []
+merges = []
+anchor_edit = false
