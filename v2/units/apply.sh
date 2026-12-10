@@ -216,24 +216,56 @@ fi
 # percent: the runner does not know how many units will apply until it
 # decides each one, so there is no sensible denominator. Shape:
 #   Units: 3 applied (unit-name)
+# Dec 9, second correction (Devi): on a fresh-tree full replay every
+# unit applies, so "applied" alone still shows all of them. The
+# progress shows ONLY units that are NEW or whose content changed since
+# the last successful run (hash differs from the saved unit-state, or
+# no recorded hash). Unchanged units still APPLY to the fresh tree,
+# they just get no progress line. No state file (first install) means
+# everything is new, so everything shows, exactly as before.
+# Display-only: the filter never affects what applies, only what shows.
+# The summary and count file still count every applied unit.
+declare -A _disp_sha=()
+_disp_has_state=0
+if [ -f "$STATE" ] && [ "$(head -1 "$STATE" 2>/dev/null)" = "hexciri-unit-state-v1" ]; then
+  while IFS= read -r _line || [ -n "$_line" ]; do
+    case "$_line" in
+      'hexciri-unit-state-v1'|'pin '*|'cache '*) continue ;;
+    esac
+    _sha="${_line%%  *}"; _id="${_line##*  }"
+    [ -z "$_sha" ] || [ -z "$_id" ] || [ "$_sha" = "$_line" ] && continue
+    _disp_sha["$_id"]="$_sha"
+  done < "$STATE" 2>/dev/null
+  _disp_has_state=1
+fi
 _AP_COMPACT="${HEXCIRI_COMPACT:-0}"
 _AP_TOTAL="$_TOTAL"
 _AP_APPLIED=0
+_AP_SHOWN=0
 _AP_SKIPPED=0
 _U_APPLIED=0
 _U_SKIPPED=0
-_AP_PREV_LEN=0
+# Seed from install.sh's last step-line length (HEXCIRI_PREV_LEN) so the
+# first units line clears the step bar's tail. Without it the step line
+# (longer than any units line) leaves its tail visible for the first
+# ~17 units lines. Unset in standalone runs: 0, as before.
+case "${HEXCIRI_PREV_LEN:-0}" in
+  ''|*[!0-9]*) _AP_PREV_LEN=0 ;;
+  *) _AP_PREV_LEN="$HEXCIRI_PREV_LEN" ;;
+esac
 _AP_TERM_WIDTH="${HEXCIRI_TERM_WIDTH:-80}"
 # _ap_show <unit-id>: the one progress line, TTY only, \r in place.
-# Called only for units the decide logic runs (after the skip check),
-# never for state-skipped units. $1 is the unit being applied; the
-# count is the running applied total including this unit.
+# Called only for units the decide logic runs AND the display filter
+# counts as new/changed (see the run loop below), never for
+# state-skipped units and never for unchanged units on a fresh-tree
+# replay. $1 is the unit being applied; the count is the running
+# SHOWN total including this unit (not the applied total).
 _ap_show() {
   local _line _max _name="${1:-}"
   [ "$_AP_COMPACT" = "1" ] || return 0
   { true >&3; } 2>/dev/null || return 0
   [ -t 3 ] || return 0
-  _line="Units: $((_AP_APPLIED + 1)) applied (${_name})"
+  _line="Units: $((_AP_SHOWN + 1)) applied (${_name})"
   _max=$((_AP_TERM_WIDTH - 1))
   if [ "${#_line}" -gt "$_max" ]; then _line="${_line:0:$_max}"; fi
   if [ "${#_line}" -lt "$_AP_PREV_LEN" ]; then
@@ -293,13 +325,25 @@ for _id in "${UNIT_IDS[@]}"; do
     _AP_SKIPPED=$((_AP_SKIPPED + 1))
     continue
   fi
-  # Progress: only units the decide logic runs are shown, with their
-  # name. Skipped units never reach here, so a no-change run shows
-  # nothing in the progress at all.
-  _ap_show "$_id"
+  # Progress: only units the decide logic runs AND the display filter
+  # counts as new/changed are shown, with their name. Skipped units
+  # never reach here, and unchanged units on a fresh-tree replay apply
+  # silently, so a run where nothing changed shows nothing in the
+  # progress at all. The unit still runs either way; this only gates
+  # the display. The current hash is computed only when a state file
+  # exists; without one, everything is new and everything shows.
+  _show=1
+  if [ "$_disp_has_state" = "1" ]; then
+    _cur_sha="$(python3 "$UNIT_META" sha "$UNITS_DIR/$_id" 2>/dev/null || true)"
+    if [ -n "$_cur_sha" ] && [ -n "${_disp_sha[$_id]:-}" ] && [ "${_disp_sha[$_id]}" = "$_cur_sha" ]; then
+      _show=0
+    fi
+  fi
+  if [ "$_show" = "1" ]; then _ap_show "$_id"; fi
   _run_unit "$_id"
   _U_APPLIED=$((_U_APPLIED + 1))
   _AP_APPLIED=$((_AP_APPLIED + 1))
+  if [ "$_show" = "1" ]; then _AP_SHOWN=$((_AP_SHOWN + 1)); fi
 done
 
 # --- write unit state (only after success; it describes the saved tree) ---

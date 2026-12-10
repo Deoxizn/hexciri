@@ -2649,13 +2649,13 @@ if [ -f "$INSTALLER_DIR/units/apply.sh" ]; then
   # upstream tree and re-run fresh (a full replay onto the patched tree
   # is unsafe). Any other non-zero exit is a unit failure: die as before.
   _units_rc=0
-  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" HEXCIRI_UNITS_TREE="${UNITS_TREE_MODE:-fresh}" HEXCIRI_PATCH_FP="${PATCH_FP:-}" bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || _units_rc=$?
+  FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PREV_LEN="$_HC_PREV_LEN" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" HEXCIRI_UNITS_TREE="${UNITS_TREE_MODE:-fresh}" HEXCIRI_PATCH_FP="${PATCH_FP:-}" bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || _units_rc=$?
   if [ "$_units_rc" -ne 0 ]; then
     if [ "$_units_rc" = "3" ] && [ "${UNITS_TREE_MODE:-fresh}" = "cached" ]; then
       info "Units need a full replay, re-applying to the cached upstream tree"
       rm -rf "$FORK_OUT"
       cp -a "$FORK_CACHE_DIR/upstream-out" "$FORK_OUT" || die "units fallback: could not restore the cached upstream tree ($FORK_CACHE_DIR/upstream-out)"
-      FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" HEXCIRI_UNITS_TREE=fresh HEXCIRI_PATCH_FP="${PATCH_FP:-}" bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || die "units run failed (v2/units/apply.sh names the failing entry above)"
+      FORK_OUT="$FORK_OUT" HEXCIRI_PATH="$HEXCIRI_PATH" HEXCIRI_REPO_ROOT="$HEXCIRI_REPO_ROOT" INSTALLER_DIR="$INSTALLER_DIR" FORK_LOG="$FORK_LOG" _patch_log="$_patch_log" PINNED_SHA="${PINNED_SHA:-}" HEXCIRI_COMPACT="$HEXCIRI_COMPACT" HEXCIRI_TERM_WIDTH="$_HC_TERM_WIDTH" HEXCIRI_PREV_LEN="$_HC_PREV_LEN" HEXCIRI_PATCH_COUNT_FILE="$HEXCIRI_PATCH_COUNT_FILE" HEXCIRI_UNITS_TREE=fresh HEXCIRI_PATCH_FP="${PATCH_FP:-}" bash "$INSTALLER_DIR/units/apply.sh" "$FORK_OUT" || die "units run failed (v2/units/apply.sh names the failing entry above)"
     else
       die "units run failed (v2/units/apply.sh names the failing entry above)"
     fi
