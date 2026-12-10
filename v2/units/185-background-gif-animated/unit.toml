@@ -8,10 +8,13 @@
 # Own-vs-upstream: Anchor edit on upstream-owned shell/Ui/BackgroundMedia.qml
 # (Loader/component section only); the still Image block is untouched.
 # NOTE 2026-12-10 (Kitten's PC): block01.py's CORE_PKGS part is now
-# REDUNDANT. The pair (hyprgraphics hyprtoolkit) also lives directly in
-# the BASE v2/install.sh, because the Core packages step runs before the
-# units phase, so a unit edit cannot unblock it (chicken-and-egg: the fix
-# is applied by the install itself, after the step it needs to fix).
+# REDUNDANT. The set (hyprgraphics hyprtoolkit hyprland-guiutils) also
+# lives directly in the BASE v2/install.sh, because the Core packages step
+# runs before the units phase, so a unit edit cannot unblock it
+# (chicken-and-egg: the fix is applied by the install itself, after the
+# step it needs to fix). The set grew 2026-12-10: hyprland-guiutils joined
+# after hyprtoolkit 0.8.0 bumped libhyprtoolkit.so 7->8 and guiutils
+# (an unversioned hyprland dependency) still required the old .so.
 # block01.py is kept as-is: marker-idempotent, it skips when the line is
 # already present, and it documents the intent. Do NOT delete this unit;
 # it owns the GIF stack. Exception to "units own fork edits", see the

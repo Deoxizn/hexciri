@@ -1071,14 +1071,18 @@ step "Installing core Hyprland, uwsm, greetd, portals, Qt6, tools, fonts"
 
 CORE_PKGS=(
   hyprland uwsm greetd
-  # NOTE 2026-12-10 (Kitten's PC): hyprgraphics + hyprtoolkit live in CORE_PKGS
-  # in the BASE install.sh, not only via unit 185. The Core packages step
-  # runs before the units phase, so a unit edit cannot unblock it (a unit
-  # edit is applied by the install itself, after the step it needs to fix).
-  # Unit 185 block01.py carries the same line and skips when present
-  # (marker-idempotent); keep both in agreement. Exception to the
-  # "units own fork edits" rule, documented in the commit and unit 185.
-  hyprgraphics hyprtoolkit # Hexciri 2026-12-09 (Kitten's PC): hyprgraphics + hyprtoolkit upgrade together in one transaction. hyprgraphics 0.8.0 bumped libhyprgraphics.so 6->7 and hyprtoolkit links it; hyprgraphics alone (via hyprland) breaks hyprtoolkit's dependency and fails the Core packages step. Recurring conflict, seen on Devi's PC too.
+  # NOTE 2026-12-10 (Kitten's PC): hyprgraphics + hyprtoolkit + hyprland-guiutils
+  # live in CORE_PKGS in the BASE install.sh, not only via unit 185. The
+  # Core packages step runs before the units phase, so a unit edit cannot
+  # unblock it (a unit edit is applied by the install itself, after the
+  # step it needs to fix). Unit 185 block01.py carries the same line and
+  # skips when present (marker-idempotent); keep both in agreement.
+  # Exception to the "units own fork edits" rule, documented in the commit
+  # and unit 185. 2026-12-10: hyprland-guiutils joined the set — hyprtoolkit
+  # 0.8.0 bumped libhyprtoolkit.so 7->8 and guiutils (an unversioned hyprland
+  # dependency, so pacman leaves it old unless listed here) still required
+  # the old .so, failing Core packages the same way hyprtoolkit did before it.
+  hyprgraphics hyprtoolkit hyprland-guiutils # Hexciri 2026-12-09/10 (Kitten's PC): hyprgraphics + hyprtoolkit + hyprland-guiutils upgrade together in one transaction. hyprgraphics 0.8.0 bumped libhyprgraphics.so 6->7 and hyprtoolkit links it; hyprtoolkit 0.8.0 bumped libhyprtoolkit.so 7->8 and hyprland-guiutils links it. hyprland-guiutils comes in only as an unversioned hyprland dependency, so pacman leaves it at the old version unless listed here explicitly. Recurring conflict, seen on Devi's PC too.
   xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
   xdg-user-dirs xdg-utils xdg-terminal-exec xorg-xwayland # xdg-terminal-exec: Arch Extra stable 0.14.4-1, verified live 2026-11-25 (was extra-testing at install time, Devi 20:37 MST). Every terminal-with-args launch needs it: launch-terminal with args, launch-tui, floating-terminal-with-presentation, TUI desktop entries, Quickshell Terminal=true entries. Without it the grid shows "App failure: Command not found: xdg-terminal-exec".
   qt6-base qt6-declarative qt6-wayland qt6-svg qt6-5compat qt6-multimedia qt6-imageformats squashfs-tools # squashfs-tools: Hexciri Settings AppImages pane (reads AppImage name/icon without running it)
