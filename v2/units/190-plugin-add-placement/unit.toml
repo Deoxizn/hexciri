@@ -1,0 +1,24 @@
+# Upstream PR #21783 (2026-12-05, "Let plugin add take a placement"):
+# `hexciri plugin add` now takes `hexciri plugin enable`'s placement
+# flags (--section, --index, --before, --after). One implies --enable
+# and is validated before anything is cloned, so a typo refuses cleanly
+# instead of leaving a disabled plugin behind. A placement also skips
+# the interactive placement prompt in select_bar_widget_placement.
+# Own-vs-upstream: anchor edits on the upstream-renamed
+# bin/hexciri-plugin-add only (placement parsing + validation, usage +
+# omarchy:args header; the omarchy: prefix is deliberately NOT renamed,
+# the fork router parses it). No files/ payload. The fork carries no
+# test/ or docs/ or manual/, so the PR's test and doc hunks have nowhere
+# to land and are not ported.
+# Runs after 185 in MANIFEST order; touches the same file as
+# 106-plugin-add-branch, but in a separate area (106 owns --branch
+# parsing/validation; this unit owns placement parsing/validation and
+# the placement prompt skip), so the two anchor sets coexist.
+id = "190-plugin-add-placement"
+kind = "fork"
+group = "other"
+after = ["185-background-gif-animated"]
+provides = ["plugin:add-placement"]
+needs = []
+merges = []
+anchor_edit = true

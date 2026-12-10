@@ -1,0 +1,32 @@
+# New unit (2026-12-09, media skip OSD pair): upstream PRs #21837 and
+# #21832 land as ONE unit because both commits touch the same two files.
+# #21832 (commit 2a8d4812b): while a skip is landing, a browser's single
+# MPRIS player can report a paused tab's title; the OSD now waits for the
+# skipped player to play again instead of showing the wrong track.
+# Chromium single-player behavior applies to Brave Origin (Hexciri's
+# browser) just as it does to Chrome. #21837 (commit 82159a3e3): reworks
+# the skip OSD to follow the player through rapid successive skips,
+# replacing the 120 ms poll with the player's title/artist/playing
+# signals, landing on the last track instead of a stale mid-skip snapshot.
+# Block order is chronological, NOT numeric: #21837's diff is written
+# against #21832's output (its OLD text contains trackChanged with the
+# wasPlaying parameter), so block00 applies #21832 and block01 applies
+# #21837; the reverse order cannot match its anchors.
+# Own-vs-upstream: the pinned tree (94a8c3c33, 2026-11-23) predates an
+# intervening upstream change that added the blank-title guard to
+# trackChanged, so block00's NEW text folds that guard in (the final
+# state equals #21832's output). The fork rename turns
+# omarchy-audio-output-volume into hexciri-audio-output-volume, so the
+# block01 anchor next to the volume-key comment uses the renamed form.
+# No other live unit touches the skip-OSD region or MediaModel.js:
+# unit 25 edits only the volumeSink block of Service.qml and unit 120
+# edits only BarWidget.qml. Runs after 185 in MANIFEST order; the
+# anchors are independent of every other shell edit (different regions).
+id = "189-media-skip-osd"
+kind = "fork"
+group = "shell"
+after = ["185-background-gif-animated"]
+provides = ["shell:media-skip-osd"]
+needs = []
+merges = []
+anchor_edit = true

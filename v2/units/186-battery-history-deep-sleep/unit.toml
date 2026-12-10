@@ -1,0 +1,33 @@
+# New unit (2026-12-09, upstream PR #22209 commit 0b21a490f, "Show Deep sleep
+# and Stand-by in battery history, fix usage flush, and add omarchy-battery-usage"):
+# battery history now shows Deep sleep wattage and a Stand-by (hours/days
+# remaining) estimate; usage history persists on every 1% level change, hour
+# rollover, or 5-minute interval instead of only on hour/source/screen changes,
+# so a shell teardown on shutdown no longer drops up to an hour of charging or
+# usage; hexciri-battery-status falls back to the persistent sleep-history.tsv
+# (within 7 days) after a reboot clears /run/hexciri/last-sleep.
+# Runs after 185 in MANIFEST order; it must run after 55 (its battery-status
+# anchor is the post-55 last-sleep block) and after 151 (its Panel/Model/
+# BatteryModel/Service/shell.json anchors are the post-151 text).
+# SCOPE: the new bin/omarchy-battery-usage CLI (760 lines, interactive soak
+# test) is NOT ported: it has no entry-point wiring and no fork target, and
+# the PR's user-facing value is fully delivered by the 6 ported files.
+# Shaping (keeps 55/151 replayable on the fresh-tree path): sleep_state_dir
+# sits BEFORE shell_output=false, outside 55's sleep-dirs new-text span;
+# durationDays/durationDaysHours sit AFTER durationMinutes, outside 151's
+# duration-keys new-text span (upstream has both alphabetically).
+# Own-vs-upstream: Anchor edits on upstream-owned bin/hexciri-battery-status,
+# shell/plugins/panels/power/Model.js + Panel.qml,
+# shell/plugins/services/battery/BatteryModel.js + Service.qml, and
+# default/i18n/en/shell.json. No upstream names remain; hexciri-* throughout.
+# The sleep-history.tsv column order matches the fork's own hexciri-sleep-stats
+# writer (unit 55 files/): timestamp, mode, duration_s, ac_plugged, delta_pct,
+# delta_wh, drain_pct_hr, drain_w, s0ix_pct.
+id = "186-battery-history-deep-sleep"
+kind = "fork"
+group = "power"
+after = ["185-background-gif-animated"]
+provides = ["power:history-deep-sleep"]
+needs = []
+merges = []
+anchor_edit = true

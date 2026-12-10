@@ -1,0 +1,29 @@
+# New unit (2026-12-09, upstream PR #21879 commit b0365a626, "Re-authenticate
+# sudo when update authorization expires"): when sudo authorization dies
+# mid-update (NTP clock step, or a package upgrade revoking the temporary
+# passwordless sudoers grant), the keepalive used to exit silently and
+# later privileged steps (e.g. migrations) failed. Now the loss is recorded,
+# a warning plus a critical sticky desktop notification is sent, and the
+# update re-authenticates at privileged step boundaries instead of failing
+# later. Runs after 185 in MANIFEST order; it must run after 08-update-eos
+# (its authorize_update anchor is the post-08 text with the re-exec guard)
+# and after 167/168/173 (its AUR anchor is the post-173 aur_updated text).
+# Own-vs-upstream: Anchor edits on upstream-owned bin/hexciri-update,
+# bin/hexciri-migrate, shell/plugins/notifications/Service.qml and
+# default/i18n/en/cli.json. Fork deviations from upstream, all deliberate:
+# no hexciri-update-legacy-mac-check and no hexciri-update-apple-graphics
+# exist at the pinned commit, so those two ensure calls have nowhere to
+# land; the boot ensure is ungated (upstream gates it on
+# lifecycle-dispatch resolving update-verify, which the fork deliberately
+# does not ship, while hexciri-update-boot always verifies via bootctl);
+# authorize_update's stop-old-keepalive block sits after `sudo true`
+# (upstream has it before) so unit 08's re-exec-guard block stays
+# byte-contiguous and 08 stays replayable; every upstream name is hexciri-*.
+id = "187-update-sudo-reauth"
+kind = "fork"
+group = "update"
+after = ["185-background-gif-animated"]
+provides = ["update:sudo-reauth"]
+needs = []
+merges = []
+anchor_edit = true

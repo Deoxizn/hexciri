@@ -135,3 +135,8 @@
 183-boot-splash-plymouth-shutdown
 184-theme-set-applied-state
 185-background-gif-animated
+186-battery-history-deep-sleep
+187-update-sudo-reauth
+188-update-pause-wkd-sync
+189-media-skip-osd
+190-plugin-add-placement
