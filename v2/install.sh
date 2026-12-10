@@ -374,17 +374,25 @@ FORK_FP=""
 #     v2/hexciri-update-hexciri + v2/hexciri-tools.toml, same
 #     sorted-relative-path scheme, output "hexciri-tree-v2:<sha>".
 #     What hexciri-update-hexciri compares against
-#     /usr/share/hexciri/.installer-sha. The v2 prefix means an old
+#     /usr/share/hexciri/.installer-sha-v2. The v2 prefix means an old
 #     bare-hex marker can never compare equal: one full re-run on
-#     every machine after cutover, then quiet again.
+#     every machine after cutover, then quiet again. The LEGACY bare
+#     hex (installer_tree_sha_legacy, pre-Phase-2 algorithm) is what
+#     goes in /usr/share/hexciri/.installer-sha itself, so an old
+#     wrapper's post-run check passes on cutover machines.
 #   fork_fingerprint(): combined, kept for legacy checks.
 #   provision_fingerprint() (2026-11-24, minimal re-apply; widened
-#     2026-12-07): the whole placement + provision region (Place
-#     the forked tree through the health check) + v2/units/*. The
-#     old two ranges missed the folded install.sh blocks (129, 130,
-#     94, 143, 146, 147, 145, 121/122/138, 134-enable), so a fold
-#     would have light-synced past them. Changes when one of those
-#     steps changes.
+#     2026-12-07; v2/units removed 2026-12-10): the whole placement +
+#     provision region (Place the forked tree through the health
+#     check). The old two ranges missed the folded install.sh blocks
+#     (129, 130, 94, 143, 146, 147, 145, 121/122/138, 134-enable), so a
+#     fold would have light-synced past them. Changes when one of those
+#     steps changes. v2/units was in provision 2026-12-07 to 2026-12-10,
+#     but that moved provision on every unit change, so the wrapper's
+#     "only patch changed -> --re-apply" branch (which requires
+#     provision equality) could never match and every unit change fell
+#     through to a full installer run; units are covered by
+#     patch_fingerprint() and do not belong in provision.
 #   system_fingerprint() (2026-11-24, minimal re-apply): system
 #     provisioning before the fork (preflight, packages, apps, GPU,
 #     SDDM, services) + mise/THPM + v2/hexciri-base.packages +
@@ -403,7 +411,14 @@ FORK_FP=""
 # the self-update light-syncs instead of re-running the installer.
 upstream_fingerprint() {
   {
-    sed -n '/^# --- Fork and rename, inline/,/^# --- Apply fork patches (v2\/patches\/) ---/p' "$INSTALLER_DIR/install.sh"
+    # 2026-12-10 (OC fingerprint fix): the end pattern used to be the
+    # Phase 2 header "# --- Apply fork patches (v2/patches/) ---", but
+    # Phase 4 renamed it to "# --- Apply fork units (v2/units/) ---".
+    # With no end match sed ran to EOF (5072 lines instead of the
+    # intended 934), so any change past the fork moved "upstream" and
+    # forced a full installer run. Match either header so the range
+    # stays narrow if the header is ever renamed back.
+    sed -n '/^# --- Fork and rename, inline/,/^# --- Apply fork \(patches (v2\/patches\/)\|units (v2\/units\/)\) ---/p' "$INSTALLER_DIR/install.sh"
     printf 'pinned=%s\n' "$PINNED_SHA"
   } | sha256sum | cut -d' ' -f1
 }
@@ -463,6 +478,70 @@ installer_tree_sha() {
     _hash_rel_file v2/hexciri-tools.toml
   } | LC_ALL=C sort | sha256sum | cut -d' ' -f1 | { read -r _s; printf 'hexciri-tree-v2:%s\n' "$_s"; }
 }
+# installer_tree_sha_legacy(): the pre-Phase-2 (fec3b46^) installer tree
+# hash, for the cutover marker (2026-12-10, OC fingerprint fix). The old
+# wrapper still installed on pre-units machines computes NEW_SHA with
+# this algorithm: bare hex over install.sh + v2/patches/* +
+# v2/repacks/*/*, with ABSOLUTE paths and NO sort before the final hash.
+# Phase 2 changed the algorithm to hexciri-tree-v2:<sha> over v2/units /
+# v2/lib / wrapper / tools.toml, so the old wrapper's post-run check
+# could never match the new marker and it printed "ERROR: installer did
+# not finish updating" on every first update of an old machine even
+# though the install succeeded (verified numerically: old 4d4bbfe4...,
+# new hexciri-tree-v2:ebac0bdb...). The installer writes this legacy
+# value to .installer-sha and the v2 value to .installer-sha-v2 (see
+# write_installer_markers); the old wrapper reads the former, the new
+# wrapper prefers the latter. Critical: install.sh must use the
+# pre-patch snapshot (_INSTALL_SH_SHA_BEFORE_PATCHES) for the install.sh
+# line, exactly like installer_tree_sha(), because units edit install.sh
+# during the run and the old wrapper hashed the SYNCED tree.
+# v2/patches/* and v2/repacks/*/* are never edited by units, so hashing
+# them live equals hashing them synced. The glob order and the
+# missing-dir fallbacks are byte-identical to the old wrapper's
+# function; do not "improve" them (no sort, no relative paths) or the
+# values diverge and the old wrapper prints the false ERROR again.
+installer_tree_sha_legacy() {
+  local _root="$HEXCIRI_REPO_ROOT" _ts
+  {
+    if [ -n "${_INSTALL_SH_SHA_BEFORE_PATCHES:-}" ]; then
+      printf '%s  %s\n' "$_INSTALL_SH_SHA_BEFORE_PATCHES" "$_root/v2/install.sh"
+    else
+      sha256sum "$_root/v2/install.sh" 2>/dev/null || printf 'missing %s\n' "$_root/v2/install.sh"
+    fi
+    if [ -d "$_root/v2/patches" ]; then
+      for _ts in "$_root"/v2/patches/*; do
+        [ -f "$_ts" ] && sha256sum "$_ts"
+      done
+    else
+      printf 'missing patches dir %s\n' "$_root/v2/patches"
+    fi
+    if [ -d "$_root/v2/repacks" ]; then
+      for _ts in "$_root"/v2/repacks/*/*; do
+        [ -f "$_ts" ] && sha256sum "$_ts"
+      done
+    else
+      printf 'missing repacks dir %s\n' "$_root/v2/repacks"
+    fi
+  } | sha256sum | cut -d' ' -f1
+}
+# write_installer_markers(): write BOTH installer tree markers.
+# .installer-sha carries the LEGACY bare-hex value (see
+# installer_tree_sha_legacy) so an old pre-Phase-2 wrapper's post-run
+# check passes on cutover machines; .installer-sha-v2 carries the
+# current hexciri-tree-v2:<sha> value which the new wrapper prefers.
+# Both are written at every marker site (light-sync, main placement,
+# re-apply-provision) so no path leaves a stale marker behind.
+# Optional arg: a precomputed v2 sha (light-sync already computed it);
+# otherwise installer_tree_sha() is run. Returns 0 only if both writes
+# succeeded; call sites warn on failure. The legacy value is computed
+# from the synced tree, same as the v2 value.
+write_installer_markers() {
+  local _v2="${1:-$(installer_tree_sha)}" _legacy _rc=0
+  _legacy="$(installer_tree_sha_legacy)"
+  printf '%s\n' "$_legacy" | sudo tee "$HEXCIRI_PATH/.installer-sha" >/dev/null || _rc=1
+  printf '%s\n' "$_v2" | sudo tee "$HEXCIRI_PATH/.installer-sha-v2" >/dev/null || _rc=1
+  return "$_rc"
+}
 patch_fingerprint() {
   {
     _hash_tree_rel v2/units
@@ -498,10 +577,13 @@ provision_fingerprint() {
     # insert inside the range cannot make the installed marker
     # differ from the wrapper's computation.
     sed -n '/^# --- Place the forked tree to its install targets ---/,/^# --- Health check, like v1 ---/p' "$INSTALLER_DIR/install.sh"
-    # Units (incl. any future v2/units/*/steps/): a unit change
-    # moves provision as well as patch, so the updater re-applies
-    # the fork instead of light-syncing past it.
-    _hash_tree_rel v2/units
+    # Units are NOT hashed here (2026-12-10, OC fingerprint fix): they
+    # are already covered by patch_fingerprint(). v2/units was in
+    # provision 2026-12-07 to 2026-12-10, but that moved provision on
+    # every unit change, so the wrapper's "only patch changed ->
+    # --re-apply" branch (which requires provision equality) could
+    # never match and every unit change fell through to a full
+    # installer run (packages/GPU/SDDM/...).
   } | sha256sum | cut -d' ' -f1
 }
 system_fingerprint() {
@@ -798,7 +880,7 @@ if [ "${LIGHT_SYNC:-0}" = "1" ]; then
     fi
   done
   unset _ls_f
-  printf '%s\n' "$_ls_sha" | sudo tee /usr/share/hexciri/.installer-sha >/dev/null
+  write_installer_markers "$_ls_sha" || warn "could not write installer sha markers, hexciri update will re-run the installer every time"
   printf '%s\n' "$(upstream_fingerprint)" | sudo tee /usr/share/hexciri/.upstream-fingerprint >/dev/null
   printf '%s\n' "$(patch_fingerprint)" | sudo tee /usr/share/hexciri/.patch-fingerprint >/dev/null
   printf '%s\n' "$(fork_fingerprint)" | sudo tee /usr/share/hexciri/.fork-fingerprint >/dev/null
@@ -2957,7 +3039,7 @@ unset _rb
 # v2/lib/ + v2/repacks/ + wrapper + tools.toml)
 # changed. installer_tree_sha() covers both, so a unit-only change
 # is not missed.
-installer_tree_sha | sudo tee "$HEXCIRI_PATH/.installer-sha" >/dev/null && info "Wrote installer sha marker /usr/share/hexciri/.installer-sha (hexciri update re-runs the installer only when this changes)" || warn "could not write installer sha marker, hexciri update will re-run the installer every time"
+write_installer_markers && info "Wrote installer sha markers /usr/share/hexciri/.installer-sha (legacy) + .installer-sha-v2 (hexciri update re-runs the installer only when this changes)" || warn "could not write installer sha marker, hexciri update will re-run the installer every time"
 [ -n "${FORK_FP:-}" ] && printf '%s\n' "$FORK_FP" | sudo tee "$HEXCIRI_PATH/.fork-fingerprint" >/dev/null || true
 [ -n "${UP_FP:-}" ] && printf '%s\n' "$UP_FP" | sudo tee "$HEXCIRI_PATH/.upstream-fingerprint" >/dev/null || true
 [ -n "${PATCH_FP:-}" ] && printf '%s\n' "$PATCH_FP" | sudo tee "$HEXCIRI_PATH/.patch-fingerprint" >/dev/null || true
@@ -6378,7 +6460,7 @@ fi # end Spotify + trim guard (minimal re-apply: skipped in fork-only mode)
 # sha / fingerprints. Write them here, after the config steps ran,
 # or the next update would see a stale marker and re-run again.
 if [ "${REAPPLY_PROV:-0}" = "1" ]; then
-  installer_tree_sha | sudo tee "$HEXCIRI_PATH/.installer-sha" >/dev/null || warn "could not write installer sha marker, hexciri update will re-run the installer every time"
+  write_installer_markers || warn "could not write installer sha marker, hexciri update will re-run the installer every time"
   printf '%s\n' "$(upstream_fingerprint)" | sudo tee "$HEXCIRI_PATH/.upstream-fingerprint" >/dev/null
   printf '%s\n' "$(patch_fingerprint)" | sudo tee "$HEXCIRI_PATH/.patch-fingerprint" >/dev/null
   printf '%s\n' "$(fork_fingerprint)" | sudo tee "$HEXCIRI_PATH/.fork-fingerprint" >/dev/null

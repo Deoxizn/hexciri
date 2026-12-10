@@ -77,6 +77,17 @@ CHECKOUT="${HEXCIRI_NYX_CHECKOUT:-$HOME/.local/opt/hexciri-nyx}"
 TARBALL_URL="https://codeload.github.com/Deoxizn/hexciri/tar.gz/refs/heads/nyx"
 EXPECTED_TOP_DIR="hexciri-nyx"
 MARKER="/usr/share/hexciri/.installer-sha"
+MARKER_V2="/usr/share/hexciri/.installer-sha-v2"
+# read_installer_marker: the installer writes both markers (2026-12-10,
+# OC fingerprint fix): .installer-sha carries the LEGACY bare-hex value
+# (pre-Phase-2 algorithm) so an old wrapper's post-run check passes on
+# cutover machines, .installer-sha-v2 carries the current
+# hexciri-tree-v2:<sha>. Prefer the v2 value when present; fall back to
+# .installer-sha (a machine whose installer has not run since the dual
+# markers landed).
+read_installer_marker() {
+  if [ -s "$MARKER_V2" ]; then cat "$MARKER_V2" 2>/dev/null || true; else cat "$MARKER" 2>/dev/null || true; fi
+}
 FORCE=0
 if [[ ${1:-} == "--force" ]]; then
   FORCE=1
@@ -303,7 +314,7 @@ installer_tree_sha() {
 }
 
 NEW_SHA="$(installer_tree_sha "$SOURCE_ROOT")"
-OLD_SHA="$(cat "$MARKER" 2>/dev/null || true)"
+OLD_SHA="$(read_installer_marker)"
 # Both shas go to the detail log only, so a skip is still provable
 # without printing 64-char hashes on screen. If they match, the skip is
 # correct and the installer already landed (e.g. via a bootstrap just
@@ -348,7 +359,7 @@ if [[ $FORCE -eq 0 && -n $OLD_SHA && $NEW_SHA != "$OLD_SHA" && -n $INSTALLED_UP 
     detail "only the fork patch changed, re-apply (fork + placement only, no packages / GPU / SDDM / theme / PAM / trim)"
     if [[ -n $SHORT ]]; then echo "Updating Hexciri to $SHORT..."; else echo "Updating Hexciri..."; fi
     if bash "$SOURCE_ROOT/v2/install.sh" --yes --no-reboot --re-apply; then
-      _rm_after="$(cat "$MARKER" 2>/dev/null || true)"
+      _rm_after="$(read_installer_marker)"
       if [[ $_rm_after == "$NEW_SHA" ]]; then
         if [[ -n $SHORT ]]; then echo "Hexciri updated to $SHORT"; else echo "Hexciri updated"; fi
         [[ -n ${TARBALL_WORKDIR:-} ]] && rm -rf "$TARBALL_WORKDIR"
@@ -361,7 +372,7 @@ if [[ $FORCE -eq 0 && -n $OLD_SHA && $NEW_SHA != "$OLD_SHA" && -n $INSTALLED_UP 
     detail "only the system config changed, re-apply-provision (config steps only, no packages / fork / placement)"
     if [[ -n $SHORT ]]; then echo "Updating Hexciri to $SHORT..."; else echo "Updating Hexciri..."; fi
     if bash "$SOURCE_ROOT/v2/install.sh" --yes --no-reboot --re-apply-provision; then
-      _rm_after="$(cat "$MARKER" 2>/dev/null || true)"
+      _rm_after="$(read_installer_marker)"
       if [[ $_rm_after == "$NEW_SHA" ]]; then
         if [[ -n $SHORT ]]; then echo "Hexciri updated to $SHORT"; else echo "Hexciri updated"; fi
         [[ -n ${TARBALL_WORKDIR:-} ]] && rm -rf "$TARBALL_WORKDIR"
@@ -397,7 +408,7 @@ if [[ $FORCE -eq 0 && -n $OLD_SHA && $NEW_SHA != "$OLD_SHA" && -n $INSTALLED_UP 
       detail "patch/system differ but system inputs unchanged, re-apply (fork patch only, no packages / GPU / SDDM / theme / PAM / trim)"
       if [[ -n $SHORT ]]; then echo "Updating Hexciri to $SHORT..."; else echo "Updating Hexciri..."; fi
       if bash "$SOURCE_ROOT/v2/install.sh" --yes --no-reboot --re-apply; then
-        _rm_after="$(cat "$MARKER" 2>/dev/null || true)"
+        _rm_after="$(read_installer_marker)"
         if [[ $_rm_after == "$NEW_SHA" ]]; then
           if [[ -n $SHORT ]]; then echo "Hexciri updated to $SHORT"; else echo "Hexciri updated"; fi
           [[ -n ${TARBALL_WORKDIR:-} ]] && rm -rf "$TARBALL_WORKDIR"
@@ -468,7 +479,7 @@ else
 fi
 
 # The installer writes the new marker itself; verify it landed.
-NEW_MARKER="$(cat "$MARKER" 2>/dev/null || true)"
+NEW_MARKER="$(read_installer_marker)"
 if [[ $NEW_MARKER != "$NEW_SHA" ]]; then
   detail "marker mismatch after re-run: got '${NEW_MARKER:-none}', expected $NEW_SHA"
   echo "ERROR: installer did not finish updating, it will retry on the next update" >&2
