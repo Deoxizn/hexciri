@@ -1,0 +1,62 @@
+# Upstream PR #22192 (OPEN, "Add optional clock and status styles to the
+# lock screen", by imekinox): the lock screen shows only the password
+# field, so a locked laptop cannot tell the time, whether it is online,
+# or how much battery is left. This adds an opt-in lock.style to
+# shell.json: "plain" (default, or unset) is the field alone, exactly as
+# today; "clock" puts a large time and date above the field with network
+# and battery in the corner; "line" puts one line under the field with
+# the time, network and battery; "corner" puts network and battery in
+# the corner with no clock. The plain lock builds none of it: the
+# readout sits behind a Loader active only for a known style while the
+# lock is showing, so the preview's always-present view does not keep a
+# clock ticking. No polling: the time comes from the clock panel's
+# WallClock, the rest from UPower and Quickshell.Networking. The network
+# shows as its icon alone (its name would tell anyone looking at a
+# locked screen where the machine is). Icons reuse connectionIcon and
+# batteryIcon from the network and power panels' models; time and date
+# follow the shell language. No new strings. The battery is hidden on
+# machines without one. shellConfig is live, so editing lock.style
+# switches styles with no restart. The clock-resync service also calls
+# lock resync when the system clock jumps, so the lock does not show
+# the pre-suspend time for up to a minute after the lid opens.
+#
+# Hexciri adaptations:
+# - LockStatus.qml is delivered verbatim from the PR head
+#   (imekinox/omarchy @ e283bad88013e71b3ef52fc9102d385614451ac2, blob
+#   4984eb815d19) via files/, never hand-written. It carries no omarchy
+#   references, so no rename was needed.
+# - The fork's LockView.qml gained viewReady from unit 159 (lock shake),
+#   so the props anchor uses the post-159 text (viewReady present), not
+#   the raw fork text the PR was written against.
+# - The fork's Service.qml LockViews have no backgroundVersionPrefix /
+#   wallpaperDecodeSize props, so style/clockResyncs are passed right
+#   after backgroundVersion instead of after wallpaperDecodeSize.
+# - The fork has no backgroundFor/serviceFor helper in Service.qml, so
+#   lockStyle/clockResyncs land after the lockWallpaperUrl block
+#   instead of after backgroundFor.
+# - The clock-resync service edit anchors on the mirrored file unit 96
+#   placed (etc/systemd/user/hexciri-clock-resync.service): the lock
+#   ExecStart line is added after the pizza.dirty.clock line, and the
+#   Description is updated to match upstream. Unit 96's payload is
+#   untouched. The comment on the IPC resync() names the Hexciri
+#   service, not omarchy's.
+# - The fork's PowerModel.batteryIcon takes 5 params (limitState
+#   included), so the PR's 5-arg call works as-is. WallClock.resync()
+#   comes from unit 96, which runs before this unit.
+# - The PR's docs hunk (agents skill) and test-fixture hunk have
+#   nowhere to land (the fork carries no agents-skill dir or test/
+#   dir) and are not ported.
+#
+# Runs after 197-printer-panel in MANIFEST order; no other unit touches
+# LockView.qml, the lock Service.qml, or the clock-resync service after
+# 159/152/85, so there is no anchor conflict. The Settings dropdown
+# (lock.style Plain/Clock/Line/Corner) lands separately in
+# Deoxizn/hexciri-settings; this unit is the shell half only.
+id = "199-lock-screen-styles"
+kind = "fork"
+group = "shell"
+after = ["197-printer-panel"]
+provides = ["shell:lock-styles"]
+needs = []
+merges = []
+anchor_edit = true
