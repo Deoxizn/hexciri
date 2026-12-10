@@ -25,7 +25,7 @@ unset _b
 # Syntax-check the edited files. They are QML, not bash, so bash -n
 # would fail on all three by construction and is deliberately not used here.
 if command -v qmllint >/dev/null 2>&1; then
-  for _f in shell/Commons/Color.qml shell/Ui/Dropdown.qml shell/Ui/SearchableDropdown.qml; do
+  for _f in shell/Commons/Color.qml shell/Ui/Dropdown.qml shell/Ui/SearchableDropdown.qml shell/shell.qml shell/plugins/background/Background.qml shell/services/BackgroundIntro.qml; do
     qmllint "$FORK_OUT/$_f" || warn "qmllint reported issues on patched $_f (missing Quickshell imports also trip it; see output above)"
   done
 else
