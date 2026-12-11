@@ -317,6 +317,157 @@ if a_start is not None:
 else:
     print("menu audit: herdr autostart block already gone, skipping")
 
+# 6b. Post-boot hooks in app.slice (upstream #22387, 2026-12-11): launching
+# through o.launch puts the hook and its children in app.slice, where
+# systemd-oomd watches them and swap is allowed, instead of the compositor's
+# session.slice unit (MemorySwapMax=0, OOMPolicy=stop), so a hook OOM kill
+# cannot end the session.
+with open(auto) as f:
+    a_s = f.read()
+_hook_old = '  hl.exec_cmd("sleep 2 && hexciri-hook post-boot")'
+_hook_new = '  hl.exec_cmd("sleep 2 && " .. o.launch("hexciri-hook post-boot"))'
+if _hook_new in a_s:
+    print("menu audit: post-boot hook already launches in app.slice, skipping")
+elif a_s.count(_hook_old) == 1:
+    with open(auto, "w") as f:
+        f.write(a_s.replace(_hook_old, _hook_new, 1))
+    changed.append("autostart: post-boot hooks launch in app.slice (oomd-visible, swap allowed)")
+else:
+    print("WARN: post-boot hook autostart line not found, app.slice launch NOT applied")
+
+# 6c. Nested Hyprland (upstream #22870, 2026-12-11): a Hyprland started inside
+# this session must not start session services or export its WAYLAND_DISPLAY
+# and DISPLAY to systemd/D-Bus, where they would replace the parent's and go
+# stale when it exits. Hexciri has no tiny.lua at the pinned commit, so the
+# Tiny-specific hunk is dropped. helpers.lua is also edited by 117/124/118,
+# but this block is inserted after file_exists, away from their anchors.
+helpers_path = root + "/default/hypr/helpers.lua"
+with open(helpers_path) as f:
+    h_s = f.read()
+
+NESTED_LUA = r'''
+local function read_file(path)
+  local file = io.open(path, "rb")
+  if not file then
+    return nil
+  end
+  local content = file:read("*a")
+  file:close()
+  return content
+end
+
+-- Where nested() reads this process's launch environment, status and cgroup.
+o.proc = o.proc or "/proc"
+
+local nested
+
+-- The variables this process was started with, from <proc>/self/environ:
+-- os.getenv already sees the WAYLAND_DISPLAY Hyprland set for its own socket.
+local function launch_environment()
+  local environ = read_file(o.proc .. "/self/environ") or ""
+  local env = {}
+  local start = 1
+  while start <= #environ do
+    local stop = environ:find("\0", start, true) or (#environ + 1)
+    local entry = environ:sub(start, stop - 1)
+    local equals = entry:find("=", 1, true)
+    if equals then
+      env[entry:sub(1, equals - 1)] = entry:sub(equals + 1)
+    end
+    start = stop + 1
+  end
+  return env
+end
+
+-- This process's pid and its parent's, from <proc>/self/stat. The command name
+-- in parentheses may hold spaces or parentheses, so fields count from the last
+-- ")".
+local function pids()
+  local stat = read_file(o.proc .. "/self/stat") or ""
+  local pid = stat:match("^(%d+)")
+  local ppid = stat:match("^.*%)%s+%S+%s+(%d+)")
+  return pid, ppid
+end
+
+-- Whether this Hyprland runs inside another compositor rather than as the
+-- session's own. A nested instance must not start session services or export
+-- its WAYLAND_DISPLAY and DISPLAY to systemd and D-Bus, where they would
+-- replace the parent session's and go stale when it exits.
+--
+-- It is nested when it was started with a WAYLAND_DISPLAY already set, unless
+-- it is the session's compositor: the process systemd started for uwsm's
+-- wayland-wm@ unit (SYSTEMD_EXEC_PID), or the child of a start-hyprland watchdog
+-- that is. Both checks are needed. Every child of the session's compositor
+-- shares that unit's cgroup and inherits its SYSTEMD_EXEC_PID, so a Hyprland
+-- launched by hl.exec_cmd or a binding is told apart by its pid. A Hyprland
+-- started as a service of its own (systemd-run) is that service's main process,
+-- so it is told apart by its unit.
+function o.nested()
+  if nested == nil then
+    local env = launch_environment()
+    if (env.WAYLAND_DISPLAY or "") == "" then
+      nested = false
+    else
+      local pid, ppid = pids()
+      local exec_pid = env.SYSTEMD_EXEC_PID
+      local cgroup = read_file(o.proc .. "/self/cgroup") or ""
+      local compositor_unit = cgroup:find("/wayland%-wm@[^/\n]*%.service\n") ~= nil
+        or cgroup:find("/wayland%-wm@[^/\n]*%.service$") ~= nil
+      local main_process = exec_pid ~= nil and pid ~= nil and exec_pid == pid
+      local watchdog_child = exec_pid ~= nil and ppid ~= nil and exec_pid == ppid
+        and (read_file(o.proc .. "/" .. ppid .. "/comm") or "") == "start-hyprland\n"
+      nested = not (compositor_unit and (main_process or watchdog_child))
+    end
+  end
+  return nested
+end
+'''
+_n_old = "  return false\nend\n\n-- Hyprland reaps its own children"
+_n_new = "  return false\nend\n" + NESTED_LUA + "\n-- Hyprland reaps its own children"
+if "function o.nested()" in h_s:
+    print("menu audit: nested Hyprland helper already present, skipping")
+elif h_s.count(_n_old) == 1:
+    h_s = h_s.replace(_n_old, _n_new, 1)
+    changed.append("helpers.lua: nested Hyprland detection")
+else:
+    print("WARN: helpers.lua file_exists anchor not found, nested detection NOT added")
+
+_e_old = 'function o.exec_on_start(command)\n  hl.on("hyprland.start", function()\n'
+_e_new = ('function o.exec_on_start(command)\n'
+          '  -- User start-ups belong to the session, not to a nested Hyprland in it.\n'
+          '  if o.nested() then\n'
+          '    return\n'
+          '  end\n'
+          '  hl.on("hyprland.start", function()\n')
+if _e_new in h_s:
+    print("menu audit: exec_on_start nested guard already present, skipping")
+elif h_s.count(_e_old) == 1:
+    h_s = h_s.replace(_e_old, _e_new, 1)
+    changed.append("helpers.lua: user start-ups skip a nested Hyprland")
+else:
+    print("WARN: exec_on_start anchor not found, nested guard NOT added")
+with open(helpers_path, "w") as f:
+    f.write(h_s)
+
+hexciri_lua = root + "/default/hypr/hexciri.lua"
+with open(hexciri_lua) as f:
+    x_s = f.read()
+_x_old = ('-- Use Hexciri defaults, but don\'t edit these directly.\n'
+          'require("default.hypr.autostart")\n')
+_x_new = ('-- Use Hexciri defaults, but don\'t edit these directly. A nested Hyprland\n'
+          '-- (one started from inside this session) starts none of the session\'s services.\n'
+          'if not o.nested() then\n'
+          '  require("default.hypr.autostart")\n'
+          'end\n')
+if _x_new in x_s:
+    print("menu audit: hexciri.lua nested autostart gate already present, skipping")
+elif x_s.count(_x_old) == 1:
+    with open(hexciri_lua, "w") as f:
+        f.write(x_s.replace(_x_old, _x_new, 1))
+    changed.append("hexciri.lua: no session autostart in a nested Hyprland")
+else:
+    print("WARN: hexciri.lua autostart require not found, nested gate NOT added")
+
 # 6. hexciri-font-set: second match block for the system-assigned
 # monospace default (2026-11-24, Maple Mono NF). Upstream Omarchy's
 # default/fontconfig/conf.avail/50-omarchy.conf assigns monospace to

@@ -75,7 +75,11 @@ enable_one() {
     echo "hexciri-plugin-enable: could not switch to bar '$id'" >&2
     return 1
   fi
-  result=$(hexciri-shell shell enablePlugin "$id" "$placement")
+  # Enabling loads the plugin into the shell, which can take longer than the
+  # default IPC timeout on slow disks. A timed-out call may still have been
+  # applied, so give it a wider window by default and respect an explicit one.
+  result=$(HEXCIRI_SHELL_IPC_TIMEOUT="${HEXCIRI_SHELL_IPC_TIMEOUT:-10s}" \
+    hexciri-shell shell enablePlugin "$id" "$placement")
   if [[ $result == "unknown" ]]; then
     echo "hexciri-plugin-enable: plugin '$id' is not known; run: hexciri-shell shell rescanPlugins" >&2
     return 1
@@ -177,7 +181,16 @@ placement=$(jq -cn \
 
 enable_one "$id" "$placement"'''
 if "Hexciri: enable multiple plugins" in s:
-    print("plugin-enable: multi-id already present, skipping")
+    _timeout = 'HEXCIRI_SHELL_IPC_TIMEOUT="${HEXCIRI_SHELL_IPC_TIMEOUT:-10s}"'
+    if _timeout in s:
+        print("plugin-enable: multi-id + IPC timeout already present, skipping")
+    else:
+        _old = '  result=$(hexciri-shell shell enablePlugin "$id" "$placement")'
+        assert s.count(_old) == 1, "plugin-enable enablePlugin call not found exactly once"
+        s = s.replace(_old, '  result=$(' + _timeout + ' \\\n    hexciri-shell shell enablePlugin "$id" "$placement")', 1)
+        with open(path, "w") as f:
+            f.write(s)
+        print("plugin-enable: enablePlugin gets a wider default IPC timeout")
 else:
     assert s.count("# omarchy:args=<id> [placement]") == 1, "plugin-enable upstream anchor not found exactly once"
     assert "hexciri-plugin-catalog" in s, "plugin-enable does not look like the renamed upstream script"

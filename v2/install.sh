@@ -4561,6 +4561,46 @@ if [ "$_MTL_IS_INTEL" = "1" ] && [ "$_MTL_HAS_BATTERY" = "1" ] && [ "$_MTL_CPU_M
 fi
 unset _MTL_SYSROOT _MTL_CPUINFO _MTL_POWER_SUPPLY _MTL_CONFIG _MTL_DROPIN_DIR _MTL_DROPIN _MTL_DROPIN_CONTENT _MTL_CPU_MODEL _MTL_IS_INTEL _MTL_HAS_BATTERY
 
+# Upstream #22531 (2026-12-11): disable MediaTek MT7925 CLC on the Framework
+# Laptop 13 (AMD Ryzen AI 300 Series). Mismatched ACPI MTDS (v2) / MTCL (v3)
+# tables make mt7925_common program 0.0 dBm TX power for OFDM and 20 MHz rates,
+# giving heavy TX retries and 100-400 ms latency while RX stays healthy.
+# Hexciri has no upstream hardware tree, so detect here (DMI + PCI id) and
+# write the modprobe option directly. Gated: nothing happens on other hardware.
+step "Checking MediaTek MT7925 CLC (Framework 13 AI 300)"
+_DMI_VENDOR="$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null || true)"
+_DMI_PRODUCT="$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)"
+_MT7925_PCI=0
+for _mt_pci in /sys/bus/pci/devices/*; do
+  [ -r "$_mt_pci/vendor" ] && [ -r "$_mt_pci/device" ] || continue
+  if [ "$(cat "$_mt_pci/vendor" 2>/dev/null)" = "0x14c3" ] && [ "$(cat "$_mt_pci/device" 2>/dev/null)" = "0x0717" ]; then
+    _MT7925_PCI=1
+    break
+  fi
+done
+unset _mt_pci
+if [ "$_DMI_VENDOR" = "Framework" ] && [[ $_DMI_PRODUCT == *"Laptop 13 (AMD Ryzen AI 300 Series)"* ]] && [ "$_MT7925_PCI" = "1" ]; then
+  _MT_CONF="/etc/modprobe.d/hexciri-framework13-ai300-mt7925.conf"
+  # Leave an administrator-configured disable_clc alone. Read kmod's parsed
+  # options so equivalent module spellings and continued lines count.
+  if [ -f "$_MT_CONF" ]; then
+    info "MT7925 CLC config already present: $_MT_CONF"
+  elif modprobe -c 2>/dev/null | grep -Eq '^options[[:space:]]+mt7925_common[[:space:]]+(.*[[:space:]])?disable_clc(=|[[:space:]]|$)'; then
+    info "MT7925 disable_clc already configured by the administrator, leaving it alone"
+  elif printf '%s\n' \
+    '# Framework Laptop 13 (AMD Ryzen AI 300 Series): disable MediaTek MT7925 CLC to' \
+    '# avoid zeroed OFDM/20 MHz TX power from mismatched ACPI MTDS/MTCL tables.' \
+    'options mt7925_common disable_clc=1' | sudo tee "$_MT_CONF" >/dev/null; then
+    info "Installed: $_MT_CONF (MT7925 CLC disabled, 0 dBm TX power fix)"
+  else
+    warn "could not write $_MT_CONF, MT7925 CLC stays on and Wi-Fi TX power stays low"
+  fi
+  unset _MT_CONF
+else
+  info "MT7925 CLC fix not needed on this hardware (Framework 13 AI 300 with 14c3:0717 only)"
+fi
+unset _DMI_VENDOR _DMI_PRODUCT _MT7925_PCI
+
 # Patch 129: hide the GTK/Firefox header-bar close button (upstream #20787).
 # Windows are closed, moved and tiled with keybindings and Hexciri's
 # titlebar, so GTK apps and Firefox leave their own close button out of
@@ -4667,6 +4707,21 @@ if [ -f "$FORK_OUT/etc/sudoers.d/hexciri-sudo-no-lecture" ]; then
   rm -f "$TMP_SUDOERS"
 else
   warn "fork etc/sudoers.d/hexciri-sudo-no-lecture not found, sudo first-time lecture stays on"
+fi
+# Upstream #22808 (2026-12-11): the speed test aborts an in-flight Wi-Fi scan
+# before measuring. Same visudo-checked pattern as the sudoers files above;
+# the rule is narrow (only `iw dev <iface> scan abort` for valid names).
+if [ -f "$FORK_OUT/etc/sudoers.d/hexciri-network-speedtest" ]; then
+  TMP_SUDOERS="$(mktemp)"
+  cp -a "$FORK_OUT/etc/sudoers.d/hexciri-network-speedtest" "$TMP_SUDOERS"
+  if visudo -cf "$TMP_SUDOERS" >/dev/null 2>&1; then
+    sudo install -Dm440 "$TMP_SUDOERS" /etc/sudoers.d/hexciri-network-speedtest && info "Installed: /etc/sudoers.d/hexciri-network-speedtest (iw scan abort for the speed test)" || warn "could not install /etc/sudoers.d/hexciri-network-speedtest, the speed test skips the scan abort"
+  else
+    warn "sudoers hexciri-network-speedtest failed visudo -cf, NOT installed (the speed test skips the scan abort)"
+  fi
+  rm -f "$TMP_SUDOERS"
+else
+  warn "fork etc/sudoers.d/hexciri-network-speedtest not found, the speed test skips the scan abort"
 fi
 if command -v brave-origin >/dev/null 2>&1; then
   sudo install -d -m 0755 -o root -g root /etc/brave /etc/brave/policies /etc/brave/policies/managed 2>/dev/null && info "Created: /etc/brave/policies/managed (Brave Origin theme color.json goes here)" || warn "could not create /etc/brave/policies/managed, theme-set-browser will skip Brave Origin"

@@ -205,6 +205,57 @@ REPLACEMENTS = [
      "\n"
      "  rows.sort(function(a, b) {",
      "AppSearch sortedEntries: re-run with typos when first pass finds nothing"),
+    # Upstream #22660 (2026-12-11): accent-insensitive app search. Reuses
+    # this unit's foldSearchText, no second fold helper. "cafe" finds "Café".
+    ("shell/services/AppSearch.js",
+     r'''  return [entry.name, entry.genericName, entry.comment, keywordText(entry), entry.id].join(" ").toLowerCase()''',
+     r'''  return foldSearchText([entry.name, entry.genericName, entry.comment, keywordText(entry), entry.id].join(" "))''',
+     "AppSearch entrySearchText: accent fold"),
+    ("shell/services/AppSearch.js",
+     r'''function wordText(value) {
+  return String(value || "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[._:/\\-]+/g, " ")
+    .toLowerCase()
+}''',
+     r'''function wordText(value) {
+  return foldSearchText(String(value || "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[._:/\\-]+/g, " "))
+}''',
+     "AppSearch wordText: accent fold"),
+    ("shell/services/AppSearch.js",
+     r'''function termMatches(entry, term) {
+  if (!term) return true
+
+  var name = entryName(entry).toLowerCase()
+  var id = String((entry && entry.id) || "").toLowerCase()''',
+     r'''function termMatches(entry, term) {
+  if (!term) return true
+
+  var name = foldSearchText(entryName(entry))
+  var id = foldSearchText(entry && entry.id)''',
+     "AppSearch termMatches: accent fold"),
+    ("shell/services/AppSearch.js",
+     r'''function allTermsMatch(entry, query) {
+  var terms = String(query || "").toLowerCase().trim().split(/\s+/)''',
+     r'''function allTermsMatch(entry, query) {
+  var terms = foldSearchText(query).trim().split(/\s+/)''',
+     "AppSearch allTermsMatch: accent fold"),
+    ("shell/services/AppSearch.js",
+     r'''  var q = String(query || "").trim().toLowerCase()
+  if (!q) return 0
+  if (!allTermsMatch(entry, q)) return -1
+
+  var name = entryName(entry).toLowerCase()
+  var id = String((entry && entry.id) || "").toLowerCase()''',
+     r'''  var q = foldSearchText(query).trim()
+  if (!q) return 0
+  if (!allTermsMatch(entry, q)) return -1
+
+  var name = foldSearchText(entryName(entry))
+  var id = foldSearchText(entry && entry.id)''',
+     "AppSearch fuzzyScore: accent fold"),
 ]
 
 for rel, old, new, label in REPLACEMENTS:

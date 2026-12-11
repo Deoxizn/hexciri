@@ -507,7 +507,8 @@ chmod +x "$FORK_OUT/bin/hexciri-update-pacman-guard"
 cat > "$FORK_OUT/bin/hexciri-update-available" <<'AVAIL_EOF'
 #!/bin/bash
 # hexciri-update-available: check whether Hexciri / system updates are available.
-# Exit 0 when updates exist (and list them), exit 1 when up to date.
+# Exit 0 when updates exist (and list them), exit 1 when up to date,
+# exit 2 when the package check failed and no git update was found.
 # Used by the bar update indicator and by hexciri-update-status.
 set -euo pipefail
 
@@ -540,12 +541,28 @@ for _checkout in "${_checkouts[@]}"; do
 done
 unset _checkout _checkouts
 
-mapfile -t _pending < <(checkupdates --nocolor 2>/dev/null || true)
-updates+=("${_pending[@]}")
+# checkupdates exits 2 when there is nothing to update; any other failure is a
+# failed check, not "up to date". Git-behind updates found above still win.
+check_failed=0
+check_status=0
+check_output=$(checkupdates --nocolor 2>/dev/null) || check_status=$?
+
+if (( check_status == 0 )); then
+  if [[ -n $check_output ]]; then
+    mapfile -t _pending <<<"$check_output"
+    updates+=("${_pending[@]}")
+  fi
+elif (( check_status != 2 )); then
+  check_failed=1
+fi
+unset _pending
 
 if (( ${#updates[@]} > 0 )); then
   printf '%s\n' "${updates[@]}"
   exit 0
+elif (( check_failed )); then
+  echo "Could not check for Hexciri updates" >&2
+  exit 2
 else
   echo "Hexciri is up to date"
   exit 1

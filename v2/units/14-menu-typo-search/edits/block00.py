@@ -254,6 +254,43 @@ REPLACEMENTS = [
      "\n"
      "      var searchSort = function(a, b) {",
      "Menu.qml rebuildDisplay: re-run with typos=true when first pass finds nothing"),
+    # Upstream #22660 (2026-12-11): accent-insensitive search. Reuses this
+    # unit's broader foldSearchText instead of adding a second fold helper.
+    # "espanol" finds "Español".
+    ("shell/plugins/menu/MenuModel.js",
+     r'''  return [entry.label, searchableToken(leafIdFor(entry.id)), aliases.join(" ")].join(" ").toLowerCase()''',
+     r'''  return foldSearchText([entry.label, searchableToken(leafIdFor(entry.id)), aliases.join(" ")].join(" "))''',
+     "MenuModel nameSearchText: accent fold"),
+    ("shell/plugins/menu/MenuModel.js",
+     r'''function termInSearchWords(term, text) {
+  var words = String(text || "").toLowerCase().split(/\s+/)''',
+     r'''function termInSearchWords(term, text) {
+  var words = foldSearchText(text).split(/\s+/)''',
+     "MenuModel termInSearchWords: accent fold"),
+    ("shell/plugins/menu/MenuModel.js",
+     r'''function descriptionTextMatches(query, text) {
+  var terms = String(query || "").toLowerCase().trim().split(/\s+/)''',
+     r'''function descriptionTextMatches(query, text) {
+  var terms = foldSearchText(query).trim().split(/\s+/)''',
+     "MenuModel descriptionTextMatches: accent fold"),
+    ("shell/plugins/menu/MenuModel.js",
+     r'''  var descriptionText = String(entry.description || "").toLowerCase()
+  var terms = String(query || "").toLowerCase().trim().split(/\s+/)''',
+     r'''  var descriptionText = foldSearchText(entry.description)
+  var terms = foldSearchText(query).trim().split(/\s+/)''',
+     "MenuModel matchesQuery: accent fold"),
+    ("shell/plugins/menu/MenuModel.js",
+     r'''function searchScore(items, entry, query, typos) {
+  var needle = String(query || "").toLowerCase().trim()
+  var label = entry.label.toLowerCase()
+  var nameText = nameSearchText(entry)
+  var descriptionText = String(entry.description || "").toLowerCase()''',
+     r'''function searchScore(items, entry, query, typos) {
+  var needle = foldSearchText(query).trim()
+  var label = foldSearchText(entry.label)
+  var nameText = nameSearchText(entry)
+  var descriptionText = foldSearchText(entry.description)''',
+     "MenuModel searchScore: accent fold"),
 ]
 
 for rel, old, new, label in REPLACEMENTS:
