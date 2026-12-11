@@ -25,6 +25,25 @@ REPLACEMENTS = [
     ('shell/plugins/services/idle/Service.qml',
      '    function toggle(): string {\n      return root.setIdleEnabled(!root.idleEnabled)\n    }', '    function toggle(): string {\n      return root.setIdleEnabled(root.stayAwake)\n    }',
      'idle Service: toggle flips stayAwake directly'),
+    # Upstream #22805 (2026-12-11): non-numeric idle settings coerced to 0
+    # and silently disabled the screensaver/lock. Explicit 0 still works.
+    ('shell/plugins/services/idle/IdleModel.js',
+     r'''function secondsFromConfig(value, fallback) {
+  var n = Number(value)''',
+     r'''function secondsFromConfig(value, fallback) {
+  if (typeof value === "string") {
+    if (value.trim() === "") return fallback
+  } else if (typeof value !== "number") {
+    return fallback
+  }
+  var n = Number(value)''',
+     'idle model: reject non-numeric timeouts, keep explicit zero'),
+    # Upstream #16368 (2026-12-11): while locked the lock owns the displays.
+    # A wake from the idle service would leave them lit behind it.
+    ('shell/plugins/services/idle/Service.qml',
+     r'''    if (root.idledThisCycle) runProcess(wakeProcess, "wake", "hexciri-system-wake")''',
+     r'''    if (root.idledThisCycle) runProcess(wakeProcess, "wake", "[[ $(hexciri-shell lock isLocked 2>/dev/null) == \"true\" ]] || hexciri-system-wake")''',
+     'idle Service: no wake behind a locked session'),
 ]
 
 for rel, old, new, label in REPLACEMENTS:

@@ -691,6 +691,36 @@ awk -v desktop_names="$desktop_names" '
 
 ' "${files[@]}" 3< <(printf '%s\n' "${ids[@]}")''',
      'desktop-entries: one awk pass over collected files'),
+    # Upstream #22850 (2026-12-11): a renamed background file kept the old
+    # preview. Watch each theme's backgrounds dir and use sub-second mtimes,
+    # bumping the signature version so the stale cache is rebuilt once.
+    ('bin/hexciri-theme-switcher',
+     r'''    for theme_path in "$theme_dir"/*; do
+      if [[ -d $theme_path || -L $theme_path ]]; then
+        sig_dirs+=("$theme_path")
+      fi
+    done''',
+     r'''    for theme_path in "$theme_dir"/*; do
+      if [[ -d $theme_path || -L $theme_path ]]; then
+        sig_dirs+=("$theme_path")
+        if [[ -d $theme_path/backgrounds ]]; then
+          sig_dirs+=("$theme_path/backgrounds")
+        fi
+      fi
+    done''',
+     'theme-switcher: backgrounds dir is part of the signature'),
+    ('bin/hexciri-theme-switcher',
+     r'''fast_signature="v2"$'\n'
+
+if (( ${#sig_dirs[@]} > 0 )); then
+  fast_signature+="$(stat -Lc '%n:%Y' "${sig_dirs[@]}" 2>/dev/null)"$'\n'
+fi''',
+     r'''fast_signature="v3"$'\n'
+
+if (( ${#sig_dirs[@]} > 0 )); then
+  fast_signature+="$(stat -Lc '%n:%.9Y' "${sig_dirs[@]}" 2>/dev/null)"$'\n'
+fi''',
+     'theme-switcher: sub-second signature, v3'),
 ]
 
 # Pure removals: (file, old, label). Skip test is "old absent", NOT

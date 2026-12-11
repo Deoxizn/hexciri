@@ -28,6 +28,33 @@ REPLACEMENTS = [
     ('shell/plugins/lock/Service.qml',
      '    function isLocked(): string {\n      return root.currentlyLocked() ? "true" : "false"\n    }\n\n    function status(): string {', '    function isLocked(): string {\n      return root.currentlyLocked() ? "true" : "false"\n    }\n\n    function wake(): string {\n      if (!root.currentlyLocked()) return "unlocked"\n      root.runWake()\n      return "ok"\n    }\n\n    function status(): string {',
      'lock Service: lock wake IPC'),
+    # Upstream #16368 (2026-12-11): re-blank displays lit behind the lock after
+    # wake, a repeated lock, or suspend/resume. The keyboard-backlight guard in
+    # the PR body is not in the diff and is not ported.
+    ('shell/plugins/lock/Service.qml',
+     '  property string lastEventAt: ""\n  readonly property bool videoBackground',
+     '  property string lastEventAt: ""\n  property double sleepRequestedAtMs: 0\n  readonly property bool videoBackground',
+     'lock Service: remember when sleep was requested'),
+    ('shell/plugins/lock/Service.qml',
+     '    fingerprintRetryTimer.stop()\n    fingerprintReachTimer.stop()\n    fingerprintResumeTimer.stop()\n    if (passwordPam.active) passwordPam.abort()',
+     '    fingerprintRetryTimer.stop()\n    fingerprintReachTimer.stop()\n    fingerprintResumeTimer.stop()\n    sleepRequestedAtMs = 0\n    if (passwordPam.active) passwordPam.abort()',
+     'lock Service: reset the sleep request on unlock'),
+    ('shell/plugins/lock/Service.qml',
+     '    return true\n  }\n\n  function finishUnlock() {',
+     '    return true\n  }\n\n  // A repeated lock still blanks the displays, unless a password check is in flight.\n  function relock() {\n    noteSleepRequested()\n    if (lockRequested && !authenticatingPassword) armBlankTimer()\n  }\n\n  function finishUnlock() {',
+     'lock Service: relock re-arms the blank'),
+    ('shell/plugins/lock/Service.qml',
+     '    fingerprintPaused = true\n    fingerprintRetryTimer.stop()\n  }',
+     '    fingerprintPaused = true\n    fingerprintRetryTimer.stop()\n    // A suspend logind holds past the blank countdown still sleeps blank.\n    if (Date.now() - sleepRequestedAtMs < 20000) watchForResume()\n  }',
+     'lock Service: a held suspend keeps watching after a blank'),
+    ('shell/plugins/lock/Service.qml',
+     '  function noteSleepRequested() {\n    if (!lockRequested || !fingerprintPaused) return\n    // logind holds a suspend for its inhibitor delay, at most 15 seconds here.',
+     '  function noteSleepRequested() {\n    if (!lockRequested) return\n    sleepRequestedAtMs = Date.now()\n    if (fingerprintPaused) watchForResume()\n  }\n\n  function watchForResume() {\n    // logind holds a suspend for its inhibitor delay, at most 15 seconds here.',
+     'lock Service: watch for resume after any sleep request'),
+    ('shell/plugins/lock/Service.qml',
+     '      if (root.currentlyLocked()) root.noteSleepRequested()',
+     '      if (root.currentlyLocked()) root.relock()',
+     'lock Service: a repeated lock goes through relock'),
 ]
 
 for rel, old, new, label in REPLACEMENTS:

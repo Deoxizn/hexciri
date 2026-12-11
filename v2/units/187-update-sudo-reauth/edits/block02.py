@@ -79,21 +79,60 @@ _mig = fork + "/bin/hexciri-migrate"
 _old_mig = r"""wait_for_pacman_transaction
 
 mkdir -p "$STATE_DIR"
+[[ -d $MIGRATIONS_DIR ]] || exit 0
 """
-_new_mig = r"""wait_for_pacman_transaction
+_new_mig = r"""mkdir -p "$STATE_DIR"
+[[ -d $MIGRATIONS_DIR ]] || exit 0
+
+# Upstream #12906 (2026-12-11): direct runs and updates share the markers,
+# even outside a graphical session. Keep their lock beside that state and
+# separate from the update lock, which hexciri-update already holds when it
+# calls us. Leave the file in place so waiters always lock the same inode;
+# closing the descriptor releases it.
+exec {migration_lock_fd}>"$STATE_DIR/.lock"
+if ! flock -n "$migration_lock_fd"; then
+  echo "Waiting for another Hexciri migration run to finish..."
+  flock "$migration_lock_fd"
+fi
+
+# Bash defers these traps until its foreground migration exits. If only the
+# runner is terminated, keep the lock while that migration is still active.
+# Leave its marker pending so the interrupted queue can be retried safely.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+wait_for_pacman_transaction
 
 # An older hexciri-update stays in memory across pacman -Syu when a package
 # upgrade revokes a temporary passwordless sudo grant, so re-authenticate once
-# here before running pending migrations.
+# here before running pending migrations. The lock is held around this wait on
+# purpose: it serialises migrations, not the updater's pacman transaction.
 if [[ ${HEXCIRI_UPDATE_LOGGED:-} == "1" ]] && [[ -n $(pending_migrations) ]] && ! sudo -n true 2>/dev/null; then
   sudo true || exit 1
 fi
-
-mkdir -p "$STATE_DIR"
 """
-_out = _edit(_mig, _old_mig, _new_mig, "re-authenticate before pending migrations")
+_out = _edit(_mig, _old_mig, _new_mig, "serialize migrations and re-authenticate before pending migrations")
 if _out is not False and _out.count("HEXCIRI_UPDATE_LOGGED") != 1:
     _die("%s: HEXCIRI_UPDATE_LOGGED occurs %d times after edit, want exactly 1" % (_mig, _out.count("HEXCIRI_UPDATE_LOGGED")))
+
+# The migration child must not inherit the lock, or a background service it
+# starts would keep the queue locked after the runner exits.
+_out = _edit(_mig,
+    r'''    HEXCIRI_PATH="$HEXCIRI_PATH" bash -euo pipefail "$file" 3<&- || status=$?''',
+    r'''    HEXCIRI_PATH="$HEXCIRI_PATH" bash -euo pipefail "$file" 3<&- {migration_lock_fd}>&- || status=$?''',
+    "migration child does not inherit the lock")
+# Release the lock once the queue is done (the descriptor also closes on exit).
+_edit(_mig,
+    r'''done 3< <(migration_entries)
+
+# Clear a login-time notification''',
+    r'''done 3< <(migration_entries)
+
+exec {migration_lock_fd}>&-
+
+# Clear a login-time notification''',
+    "release the migration lock after the queue")
 
 # 3. Service.qml: dismissBySummary() plus the dismiss() rewrite.
 _svc = fork + "/shell/plugins/notifications/Service.qml"
