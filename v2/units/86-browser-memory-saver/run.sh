@@ -31,3 +31,39 @@ bash -n "$FORK_OUT/bin/hexciri-install-browser-extensions" || die "hexciri-insta
 
 printf 'browser memory saver patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"
 info "  patch 86: browser Memory Saver policy on <=8 GiB machines (PR #20421)"
+
+# Every file a bundled extension manifest names must exist in the placed
+# payload and stay inside the extension directory. copy-url's icon.png was
+# a symlink to the never-copied /usr/share/hexciri/icon.png, so Brave
+# refused the whole extension ("Could not load icon 'icon.png'").
+python3 - "$FORK_OUT/default/chromium/extensions" <<'PY'
+import json, os, sys
+
+root = sys.argv[1]
+problems = []
+for name in sorted(os.listdir(root)):
+    folder = os.path.join(root, name)
+    manifest_path = os.path.join(folder, "manifest.json")
+    if not os.path.isfile(manifest_path):
+        continue
+    with open(manifest_path) as handle:
+        manifest = json.load(handle)
+    refs = set((manifest.get("icons") or {}).values())
+    background = manifest.get("background") or {}
+    for key in ("service_worker", "page"):
+        if background.get(key):
+            refs.add(background[key])
+    for script in manifest.get("content_scripts") or []:
+        refs.update(script.get("css") or [])
+        refs.update(script.get("js") or [])
+    for ref in sorted(refs):
+        path = os.path.join(folder, ref)
+        if not os.path.exists(path):
+            problems.append(name + ": missing " + ref)
+        elif os.path.islink(path) and not os.path.realpath(path).startswith(os.path.realpath(folder) + os.sep):
+            problems.append(name + ": " + ref + " points outside the extension")
+if problems:
+    print("ERROR: bundled extension payload incomplete: " + "; ".join(problems), file=sys.stderr)
+    sys.exit(1)
+print("bundled extension manifests reference only shipped files")
+PY
