@@ -101,6 +101,15 @@ wait_for_session() {
   done
 }
 
+# logind's main PID, or nothing while it hasn't started. pidof also names the
+# short-lived "(sd-close)" helpers logind forks to close the input devices it
+# probes as it starts, which share its name, and two PIDs match no process.
+logind_pid() {
+  local pid
+  pid=$(systemctl show --value --property MainPID systemd-logind.service 2>/dev/null || true)
+  [[ $pid == 0 ]] || echo "$pid"
+}
+
 # Sourced by boot-splash-hold-test.sh for the functions above.
 [[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
 
@@ -136,14 +145,22 @@ fi
 # Opened once the watch is up, which would otherwise keep them open too.
 opened=()
 for node in "${nodes[@]}"; do
-  exec {fd}<"$node" || exit 1
-  opened+=("$fd:$node")
+  # A powered-off GPU can still be open in the splash but refuse a new open.
+  if exec {fd}<"$node"; then
+    opened+=("$fd:$node")
+  fi
 done
+nodes=("${opened[@]#*:}")
+if (( ${#nodes[@]} == 0 )); then
+  echo "could not open any splash display" >&2
+  systemd-notify --ready
+  exit 0
+fi
 drop_master "${opened[@]}" || exit 1
 
 touch "$adopt"
 systemd-notify --ready
 echo "holding ${nodes[*]} for the next compositor"
 
-logind=$(pidof systemd-logind)
+logind=$(logind_pid)
 wait_for_session

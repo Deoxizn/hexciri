@@ -17,6 +17,40 @@ find_cards() {
   native=""
   native_connected=""
   firmware=""
+  local card name driver boot_vga
+  local other_connected=0 nvidia_boot=0 use_nvidia=1
+
+  # First pass: is a non-NVIDIA GPU connected, and does NVIDIA drive the
+  # boot display? sway's pixman renderer cannot use NVIDIA's proprietary
+  # KMS (wlroots fails the whole backend), so NVIDIA is held aside only
+  # when a connected alternative exists AND NVIDIA is not the boot
+  # display. On a hybrid laptop with nothing plugged into NVIDIA that
+  # picks the other GPU; on a machine where NVIDIA drives the main
+  # display (boot_vga) it stays selected.
+  for card in /sys/class/drm/card*; do
+    name=${card##*/}
+    case $name in *-*) continue ;; esac
+    [ -e "/dev/dri/$name" ] || continue
+    has_connectors "$card" || continue
+    driver=$(readlink "$card/device/driver") || continue
+    case ${driver##*/} in
+      simple-framebuffer | efi-framebuffer | vesa-framebuffer) continue ;;
+    esac
+    has_connected_output "$card" || continue
+    case ${driver##*/} in
+      nvidia | nvidia-drm)
+        [ "$(cat "$card/device/boot_vga" 2>/dev/null)" = 1 ] && nvidia_boot=1
+        ;;
+      *) other_connected=1 ;;
+    esac
+  done
+  if [ "$other_connected" = 1 ] && [ "$nvidia_boot" != 1 ]; then
+    use_nvidia=0
+  fi
+
+  # Second pass: connected cards first, boot_vga first within each group,
+  # disconnected cards kept behind them for hotplug.
+  local connected="" connected_boot="" disconnected="" disconnected_boot=""
   for card in /sys/class/drm/card*; do
     name=${card##*/}
     case $name in *-*) continue ;; esac
@@ -32,16 +66,29 @@ find_cards() {
         firmware=${firmware:+$firmware:}/dev/dri/$name
         continue
         ;;
+      nvidia | nvidia-drm)
+        [ "$use_nvidia" = 1 ] || continue
+        ;;
     esac
-    if [ -z "$native_connected" ] && has_connected_output "$card"; then
-      native_connected=1
-    fi
-    if [ "$(cat "$card/device/boot_vga" 2>/dev/null)" = 1 ]; then
-      native=/dev/dri/$name${native:+:$native}
+    boot_vga=$(cat "$card/device/boot_vga" 2>/dev/null || true)
+    if has_connected_output "$card"; then
+      if [ "$boot_vga" = 1 ]; then
+        connected_boot=/dev/dri/$name${connected_boot:+:$connected_boot}
+      else
+        connected=${connected:+$connected:}/dev/dri/$name
+      fi
+    elif [ "$boot_vga" = 1 ]; then
+      disconnected_boot=/dev/dri/$name${disconnected_boot:+:$disconnected_boot}
     else
-      native=${native:+$native:}/dev/dri/$name
+      disconnected=${disconnected:+$disconnected:}/dev/dri/$name
     fi
   done
+
+  [ -n "$connected_boot$connected" ] && native_connected=1
+  native=$connected_boot
+  [ -n "$connected" ] && native=${native:+$native:}$connected
+  [ -n "$disconnected_boot" ] && native=${native:+$native:}$disconnected_boot
+  [ -n "$disconnected" ] && native=${native:+$native:}$disconnected
 }
 
 has_connectors() {
