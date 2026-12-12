@@ -30,7 +30,7 @@ if command -v qmllint >/dev/null 2>&1; then
     qmllint "$FORK_OUT/shell/shell.qml" 2>&1 | head -5 || warn "qmllint reported on shell.qml"
   fi
 else
-  warn "qmllint not found, skipping QML parse check"
+  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 printf 'plugin services first patch: %d file edits applied\n' "$CHANGED"
 info "  patch 59: plugin services before panels/widgets (PR #20396)"

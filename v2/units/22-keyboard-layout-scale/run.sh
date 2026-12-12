@@ -27,6 +27,6 @@ unset _b
 if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/bar/widgets/KeyboardLayout.qml" || warn "qmllint reported issues on patched KeyboardLayout.qml (missing Quickshell imports also trip it; see output above)"
 else
-  warn "qmllint not found, skipping KeyboardLayout.qml parse check"
+  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 info "  keyboard-layout-scale: bar label now aligns at 1.25x scale (PR #20356)"

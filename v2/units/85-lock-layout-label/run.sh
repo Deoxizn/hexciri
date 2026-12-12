@@ -32,7 +32,7 @@ if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/lock/LockView.qml" || warn "qmllint reported issues on patched LockView.qml (missing Quickshell imports also trip it; see output above)"
   qmllint "$FORK_OUT/shell/plugins/lock/Service.qml" || warn "qmllint reported issues on patched Service.qml (missing Quickshell imports also trip it; see output above)"
 else
-  warn "qmllint not found, skipping QML parse check"
+  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 
 printf 'lock layout label patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"

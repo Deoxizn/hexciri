@@ -24,10 +24,10 @@ done
 unset _b
 # Every edited file must still parse. Missing files were warned and
 # skipped above, so only check the ones that exist.
-for _f in hexciri-display-text-size hexciri-theme-set-glass hexciri-install-gaming-retroarch hexciri-remove-service-sunshine; do
+for _f in hexciri-display-text-size hexciri-theme-set-glass hexciri-install-gaming-retroarch; do
   if [ -f "$FORK_OUT/bin/$_f" ]; then
     bash -n "$FORK_OUT/bin/$_f" || die "bash -n failed on patched $_f"
   fi
 done
 unset _f
-info "  preserve-symlinked-configs: text-size, glass, RetroArch and Sunshine now write through symlinked configs (#20002)"
+info "  preserve-symlinked-configs: text-size, glass and RetroArch now write through symlinked configs (#20002)"

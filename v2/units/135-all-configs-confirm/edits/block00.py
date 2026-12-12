@@ -62,3 +62,24 @@ else:
     with open(root + "/" + rel2, "w", encoding="utf-8") as f:
         f.write(s2)
     print("patched: reinstall skips the inner confirm (already confirmed above)")
+
+# 3. reinstall-configs: refresh-limine / refresh-plymouth do not exist in
+# the fork (Limine is not Hexciri's bootloader; Plymouth only draws the
+# shutdown splash). Under set -e the unguarded calls aborted the whole
+# reset before camera/video-decode ran. Guard them like nvim below.
+rel3 = "bin/hexciri-reinstall-configs"
+with open(root + "/" + rel3, encoding="utf-8") as f:
+    s3 = f.read()
+MARKER3 = "if hexciri-cmd-present hexciri-refresh-limine; then"
+if MARKER3 in s3:
+    print("reinstall-configs refresh guards: already present, skipping")
+else:
+    OLD3 = "hexciri-refresh-limine\nhexciri-refresh-plymouth\n"
+    NEW3 = ("if hexciri-cmd-present hexciri-refresh-limine; then hexciri-refresh-limine; fi\n"
+            "if hexciri-cmd-present hexciri-refresh-plymouth; then hexciri-refresh-plymouth; fi\n")
+    if s3.count(OLD3) != 1:
+        _die("anchor not found exactly once in %s (count %d): refresh calls" % (rel3, s3.count(OLD3)))
+    s3 = s3.replace(OLD3, NEW3, 1)
+    with open(root + "/" + rel3, "w", encoding="utf-8") as f:
+        f.write(s3)
+    print("patched: reinstall-configs guards missing limine/plymouth refresh helpers")

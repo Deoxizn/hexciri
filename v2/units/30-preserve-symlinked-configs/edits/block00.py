@@ -6,7 +6,6 @@ changed = []
 TEXT_SIZE = "bin/hexciri-display-text-size"
 GLASS = "bin/hexciri-theme-set-glass"
 RETROARCH = "bin/hexciri-install-gaming-retroarch"
-SUNSHINE = "bin/hexciri-remove-service-sunshine"
 
 # (file, old, new, label). old must occur exactly once; new already
 # present means this edit is done (idempotent re-run).
@@ -51,8 +50,8 @@ REPLACEMENTS = [
      "text-size: foot size follows symlinks"),
     # Glass: both sed sites (remove_block + glass section insert).
     (GLASS,
-     '  sed -i "/^$begin/,/^$end\$/d" "$file" || return 1',
-     '  sed --follow-symlinks -i "/^$begin/,/^$end\$/d" "$file" || return 1',
+     r'  sed -i "/^$begin/,/^$end\$/d" "$file" || return 1',
+     r'  sed --follow-symlinks -i "/^$begin/,/^$end\$/d" "$file" || return 1',
      "glass: remove_block follows symlinks"),
     (GLASS,
      '    sed -i -E "0,/$header/{/$header/r $block',
@@ -63,11 +62,6 @@ REPLACEMENTS = [
      r'''    sed -i "s|^$key = .*|$key = \"$value\"|" "$CFG"''',
      r'''    sed --follow-symlinks -i "s|^$key = .*|$key = \"$value\"|" "$CFG"''',
      "retroarch: set_cfg follows symlinks"),
-    # Sunshine: hyprland autostart removal writes through the link.
-    (SUNSHINE,
-     r'''    sed -i "\|^$HYPR_AUTOSTART_ENTRY$|d" "$HYPR_AUTOSTART_FILE"''',
-     r'''    sed --follow-symlinks -i "\|^$HYPR_AUTOSTART_ENTRY$|d" "$HYPR_AUTOSTART_FILE"''',
-     "sunshine: autostart removal follows symlinks"),
 ]
 
 for rel, old, new, label in REPLACEMENTS:

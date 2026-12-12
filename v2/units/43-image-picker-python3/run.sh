@@ -40,6 +40,6 @@ fi
 if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/emojis/Emojis.qml" || warn "qmllint reported issues on patched Emojis.qml (missing Quickshell imports also trip it; see output above)"
 else
-  warn "qmllint not found, skipping Emojis.qml parse check"
+  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 info "  image-picker-python3: list.sh resolves in one python3 pass, emoji grid binds to filteredEmojis (PR #19971)"

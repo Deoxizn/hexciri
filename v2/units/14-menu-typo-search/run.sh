@@ -32,6 +32,6 @@ fi
 if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/menu/Menu.qml" || warn "qmllint reported issues on patched Menu.qml (missing Quickshell imports also trip it; see output above)"
 else
-  warn "qmllint not found, skipping Menu.qml parse check"
+  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 info "  menu-typo-search: fork shell menu now forgives typos on the second pass (PR #19938)"

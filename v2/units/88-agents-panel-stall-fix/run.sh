@@ -28,7 +28,7 @@ if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/agents/Main.qml" || warn "qmllint reported issues on patched Main.qml (missing Quickshell imports also trip it; see output above)"
   qmllint "$FORK_OUT/shell/plugins/agents/Panel.qml" || warn "qmllint reported issues on patched Panel.qml (missing Quickshell imports also trip it; see output above)"
 else
-  warn "qmllint not found, skipping QML parse check"
+  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 
 printf 'agents panel stall fix patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"

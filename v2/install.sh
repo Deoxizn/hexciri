@@ -272,7 +272,7 @@ _hc_term() {
 # hc_summary: the short end-of-run report. Prints to the terminal (fd 3 in
 # compact mode, stdout otherwise) and appends the same lines to the log.
 hc_summary() {
-  local _ptotal _papplied _pskipped _themes _reboot _title _line
+  local _ptotal _papplied _pskipped _themes _reboot _title _line _fwarn
   # Patch 112: the bar total counts every step in this file, but a re-run
   # skips the fresh-install-only steps and the reboot step, so it only
   # runs ~51 of 66 and the bar stops at 77%. The work is done; show the
@@ -298,6 +298,15 @@ hc_summary() {
   fi
   _themes="$(find "$HEXCIRI_PATH/themes" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')"
   _themes="${_themes:-0}"
+  # _HC_WARN_COUNT counts only warn() calls made by this installer file.
+  # Unit warnings go to FORK_LOG, so count their distinct classes here
+  # instead of pretending the summary number covers them. Both replay
+  # passes write the same classes, hence sort -u.
+  _fwarn=0
+  if [ -f "$FORK_LOG" ]; then
+    _fwarn="$(grep '^WARN:' "$FORK_LOG" 2>/dev/null | sort -u | wc -l | tr -d ' ')"
+  fi
+  _fwarn="${_fwarn:-0}"
   if [ "${IS_RERUN:-0}" = "1" ]; then
     _title="Hexciri update complete."
     # Patch 113: the parenthetical is noise on the summary line;
@@ -323,7 +332,12 @@ hc_summary() {
       printf '  Units: %s total\n' "$_ptotal"
     fi
     printf '  Themes installed: %s\n' "$_themes"
-    printf '  Warnings: %s\n' "${_HC_WARN_COUNT:-0}"
+    printf '  Installer warnings: %s\n' "${_HC_WARN_COUNT:-0}"
+    if [ "$_fwarn" -gt 0 ]; then
+      printf '  Fork check warnings: %s distinct classes (detail: %s)\n' "$_fwarn" "$FORK_LOG"
+    else
+      printf '  Fork check warnings: 0\n'
+    fi
     if [ "${HC_FAIL:-0}" -gt 0 ]; then
       printf '  Health issues: %s\n' "$HC_FAIL"
     fi
@@ -333,6 +347,12 @@ hc_summary() {
     _hc_term "$_line"
     printf '%s\n' "$_line" >> "${INSTALL_DETAIL_LOG:-/tmp/hexciri-install.log}" 2>/dev/null || true
   done
+  if [ "$_fwarn" -gt 0 ]; then
+    {
+      printf '\nFork check warnings (distinct classes, both passes):\n'
+      grep '^WARN:' "$FORK_LOG" 2>/dev/null | sort | uniq -c | sort -rn
+    } >> "${INSTALL_DETAIL_LOG:-/tmp/hexciri-install.log}" 2>/dev/null || true
+  fi
 }
 step() {
   if [ "${HEXCIRI_COMPACT:-0}" = "1" ]; then
@@ -3547,7 +3567,13 @@ unset LEFTOVER_OMARCHY_CMDS
 if [ -d "$HEXCIRI_PATH" ]; then
   _scan_present=0; _scan_missing=0
   fork_detail "command scan: per-command detail lives here, screen shows one summary line only (2026-11-24, Devi: 90% of the update output is spam)"
-  for _cmd in $(grep -rIhoE 'hexciri-[a-z0-9-]+' "$HEXCIRI_PATH/default" "$HEXCIRI_PATH/shell" "$HEXCIRI_PATH/bin" "$HOME/.config/hypr" 2>/dev/null | sort -u); do
+  # lib/cmd-scan.py extracts tokens only from command contexts (shell
+  # command position, QML argv/command first element, Lua bind/exec
+  # strings, menu action strings) instead of every hyphenated identifier.
+  # That drops layer namespaces, notification hint keys, unit names and
+  # temp-file prefixes generically, not with a 167-entry allowlist.
+  _scan_called="$(python3 "$INSTALLER_DIR/lib/cmd-scan.py" "$HEXCIRI_PATH/default" "$HEXCIRI_PATH/shell" "$HEXCIRI_PATH/bin" "$HOME/.config/hypr" 2>/dev/null || true)"
+  for _cmd in $_scan_called; do
     # Trailing-dash tokens are string fragments from dynamic
     # concatenations ("hexciri-agent-" .. x in helpers.lua), not commands.
     case "$_cmd" in *- ) continue ;; esac
@@ -3583,7 +3609,11 @@ if [ -d "$HEXCIRI_PATH" ]; then
       # codeload tarball top dir, neither is a command.
       hexciri-battlenet-installer | hexciri-extensions | hexciri-tools | hexciri-nyx) continue ;;
     esac
-    if [ -x "$HEXCIRI_PATH/bin/$_cmd" ] || command -v "$_cmd" >/dev/null 2>&1; then
+    # hexciri-<sub> may be a subcommand of the hexciri dispatcher rather
+    # than a bin of its own (the case arms are "<sub>)"). Count it present.
+    _scan_sub="${_cmd#hexciri-}"
+    if [ -x "$HEXCIRI_PATH/bin/$_cmd" ] || command -v "$_cmd" >/dev/null 2>&1 \
+       || { [ "$_scan_sub" != "$_cmd" ] && grep -qE "^[[:space:]]*${_scan_sub}\)" "$HEXCIRI_PATH/bin/hexciri" 2>/dev/null; }; then
       _scan_present=$((_scan_present + 1))
       fork_detail "  forked-tree command present: $_cmd"
     else
@@ -3591,7 +3621,7 @@ if [ -d "$HEXCIRI_PATH" ]; then
       fork_detail "  forked tree calls $_cmd but it is not installed"
     fi
   done
-  unset _cmd
+  unset _cmd _scan_sub _scan_called
   if [ "$_scan_missing" -gt 0 ]; then
     warn "command scan: $_scan_present present, $_scan_missing called-but-not-installed (full list: ${FORK_LOG:-/tmp/hexciri-install-fork.log}; install/remove rows are verified separately by the menu audit)"
   else
@@ -4487,13 +4517,18 @@ unset _SYSROOT _PROC_SYS _SYSTEMD_CHANGED _LOGIND_CHANGED _OOMD_CHANGED _JOURNAL
 # machine it exits 0. A failure only warns, it never aborts the
 # install or update.
 step "Running intel-lpmd setup (patch 130, lpmd.sh)"
-if [ -x "$HEXCIRI_PATH/install/hardware/intel/lpmd.sh" ]; then
+# It is invoked through bash, never exec'd: GitHub push-files drops the
+# exec bit, so lpmd.sh lands 644 and an -x test skipped it on every
+# install (the file was there all along).
+if [ -f "$HEXCIRI_PATH/install/hardware/intel/lpmd.sh" ]; then
   if bash "$HEXCIRI_PATH/install/hardware/intel/lpmd.sh"; then
-    info "intel-lpmd setup ran (lpmd.sh; installs + enables the daemon on supported Intel laptops)"
+    info "intel-lpmd setup checked (lpmd.sh; it installs + enables the daemon only on supported Intel laptops)"
   else
     warn "lpmd.sh failed, intel-lpmd may not be installed (run by hand: bash /usr/share/hexciri/install/hardware/intel/lpmd.sh)"
   fi
-else
+elif grep -qiw GenuineIntel /proc/cpuinfo 2>/dev/null && grep -q Battery /sys/class/power_supply/*/type 2>/dev/null; then
+  # Only an Intel laptop can need intel-lpmd: a desktop or an AMD
+  # machine must not get a health warning every update.
   warn "lpmd.sh not found at $HEXCIRI_PATH/install/hardware/intel/lpmd.sh (patch 90 stages it; intel-lpmd setup skipped)"
 fi
 
@@ -5391,7 +5426,9 @@ EOS_EOF
   command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
   info "EOS update icon: override launches kitty --hold -e eos-update --yay"
 else
-  warn "eos-update not found, EOS update icon left as-is (install eos-bash-shared)"
+  # eos-bash-shared is optional: Hexciri's update engine is pacman, and
+  # the health check below reports the engine once. Do not warn twice.
+  :
 fi
 
 # --- Speed test client (Super+Alt+Space > Speed Test > Network, 2026-11-24) ---
@@ -6075,8 +6112,16 @@ _nyxiri_plugin() {
   if [ -d "$_dir/.git" ]; then
     _branch="$(git -C "$_dir" branch --show-current 2>/dev/null || echo "")"
     if [ "$_branch" = "nyx" ]; then
-      if "$_NYX_CLI" plugin update "$_id" --yes >/dev/null 2>&1; then
+      # One retry: the first attempt fails on a transient fetch (the
+      # arch-updates run in the 2026-12-11 log failed, the next hxupp
+      # found everything current). If it still fails but the checkout
+      # is already at origin/nyx, say that instead of a scary warning.
+      if "$_NYX_CLI" plugin update "$_id" --yes >/dev/null 2>&1 \
+         || "$_NYX_CLI" plugin update "$_id" --yes >/dev/null 2>&1; then
         info "  nyxiri plugin updated: $_id (nyx)"
+      elif git -C "$_dir" fetch --quiet origin 2>/dev/null \
+           && [ "$(git -C "$_dir" rev-parse HEAD 2>/dev/null || echo local)" = "$(git -C "$_dir" rev-parse origin/nyx 2>/dev/null || echo remote)" ]; then
+        info "  nyxiri plugin already current, keeping installed checkout: $_id"
       else
         warn "  nyxiri plugin update failed, keeping installed checkout: $_id"
       fi
@@ -6338,7 +6383,22 @@ THEME_LINK_SRC="$HOME/.local/opt/theme-link"
 THEME_LINK_PIN="76def15f239fad04464bc3e1ab996e1a1e00c526"
 if command -v git >/dev/null 2>&1; then
   if [ -d "$THEME_LINK_SRC/.git" ]; then
-    git -C "$THEME_LINK_SRC" fetch --quiet origin 2>/dev/null && git -C "$THEME_LINK_SRC" checkout --quiet "$THEME_LINK_PIN" 2>/dev/null && info "  theme-link source updated to pinned $THEME_LINK_PIN" || warn "  theme-link source checkout failed, keeping existing checkout at $THEME_LINK_SRC"
+    # The checkout is deliberately detached at the pin, so a failed
+    # fetch (offline, GitHub hiccup) used to print "checkout failed"
+    # even when HEAD was already the pin and nothing was wrong.
+    _tl_head="$(git -C "$THEME_LINK_SRC" rev-parse HEAD 2>/dev/null || echo none)"
+    if ! git -C "$THEME_LINK_SRC" fetch --quiet origin 2>/dev/null; then
+      if [ "$_tl_head" = "$THEME_LINK_PIN" ]; then
+        info "  theme-link source kept at pinned $THEME_LINK_PIN (fetch failed, checkout already correct)"
+      else
+        warn "  theme-link source fetch failed, keeping existing checkout at $THEME_LINK_SRC (HEAD $_tl_head, want $THEME_LINK_PIN)"
+      fi
+    elif git -C "$THEME_LINK_SRC" checkout --quiet "$THEME_LINK_PIN" 2>/dev/null; then
+      info "  theme-link source updated to pinned $THEME_LINK_PIN"
+    else
+      warn "  theme-link source checkout to $THEME_LINK_PIN failed, keeping existing checkout at $THEME_LINK_SRC (HEAD $_tl_head)"
+    fi
+    unset _tl_head
   else
     git clone --quiet https://github.com/ministry-of-taste/theme-link.git "$THEME_LINK_SRC" 2>/dev/null && git -C "$THEME_LINK_SRC" checkout --quiet "$THEME_LINK_PIN" 2>/dev/null && info "  theme-link source cloned, pinned $THEME_LINK_PIN" || warn "  theme-link source clone failed, hexciri theme link will not be available"
   fi
@@ -6537,7 +6597,9 @@ if [ -f /usr/share/applications/yad-settings.desktop ]; then
   fi
   info "Hidden: YAD settings app entry (NoDisplay override, yad package kept for EOS tools)"
 else
-  warn "yad-settings.desktop not found, nothing to hide"
+  # yad does not ship yad-settings.desktop on every version; nothing to
+  # hide is a normal state, not a health problem.
+  :
 fi
 # Stray Foot entry repair (2026-11-24, Devi: only the desktop file was
 # there, foot package not installed, pacman -Q | grep foot blank).
@@ -6708,7 +6770,19 @@ if command -v mpv >/dev/null 2>&1; then hc_info "  video: mpv present"; else war
 if command -v gpu-screen-recorder >/dev/null 2>&1; then hc_info "  screenrecord: gpu-screen-recorder present"; else warn "  screenrecord: gpu-screen-recorder NOT installed, menu Capture > Screenrecord will fail"; fi
 if command -v localsend >/dev/null 2>&1; then hc_info "  share: localsend present (localsend-bin)"; else warn "  share: localsend NOT installed, menu Share > Receive will fail (yay -S localsend-bin)"; fi
 if command -v firewall-cmd >/dev/null 2>&1 && systemctl is-active --quiet firewalld 2>/dev/null; then if sudo firewall-cmd --list-ports 2>/dev/null | grep -q '53317/tcp' && sudo firewall-cmd --list-ports 2>/dev/null | grep -q '53317/udp'; then hc_info "  share: firewalld allows 53317/tcp+udp (LocalSend discovery + transfer)"; else warn "  share: firewalld does not allow 53317, other devices may not see this laptop's LocalSend (run: sudo firewall-cmd --permanent --add-port=53317/tcp --add-port=53317/udp && sudo firewall-cmd --reload)"; fi; fi
-if command -v nmcli >/dev/null 2>&1; then if nmcli -t -f TYPE connection show 2>/dev/null | grep -q "802-11-wireless"; then hc_info "  network: a Wi-Fi connection is saved (fallback if dock Ethernet drops)"; else warn "  network: no Wi-Fi connection saved, Ethernet is the only path (set one up with: nmtui, so Wi-Fi is the fallback when the dock drops)"; fi; fi
+if command -v nmcli >/dev/null 2>&1; then
+  if nmcli -t -f TYPE connection show 2>/dev/null | grep -q "802-11-wireless"; then
+    hc_info "  network: a Wi-Fi connection is saved (fallback if dock Ethernet drops)"
+  elif ! nmcli -t -f TYPE device status 2>/dev/null | grep -q '^wifi:'; then
+    hc_info "  network: no Wi-Fi interface, wired-only machine (nothing to save)"
+  elif nmcli -t -f TYPE,STATE device status 2>/dev/null | grep -q '^ethernet:connected' && ! grep -q Battery /sys/class/power_supply/*/type 2>/dev/null; then
+    # Desktop with a Wi-Fi card but a live cable: fallback is nice to
+    # have, not a health problem on every update.
+    hc_info "  network: wired Ethernet active, no saved Wi-Fi (set one up with nmtui if the cable is not the only path)"
+  else
+    warn "  network: no Wi-Fi connection saved, Ethernet is the only path (set one up with: nmtui, so Wi-Fi is the fallback when the dock drops)"
+  fi
+fi
 if command -v fastfetch >/dev/null 2>&1; then hc_info "  fastfetch: present"; else warn "  fastfetch: NOT installed"; fi
 if [ -f /etc/fastfetch/config.jsonc ]; then hc_info "  fastfetch config: /etc/fastfetch/config.jsonc present (Hexciri config)"; elif [ -f "$HOME/.config/fastfetch/config.jsonc" ]; then hc_info "  fastfetch config: ~/.config/fastfetch/config.jsonc present"; else warn "  fastfetch config: not placed, stock config in use"; fi
 grep -q 'hexciri-launch-about --render' "$HEXCIRI_PATH/bin/hexciri-launch-about" 2>/dev/null && grep -q 'hexciri-launch-or-focus-tui --app-id=org.hexciri.about' "$HEXCIRI_PATH/bin/hexciri-launch-about" 2>/dev/null && grep -q '_about_fit' "$HEXCIRI_PATH/bin/hexciri-launch-about" 2>/dev/null && hc_info "  about: launch-about is the two-mode fastfetch (--render runs inside the terminal, no bash -c quoting trap)" || warn "  about: launch-about is not the two-mode --render script, System > About may open and close at once"
@@ -6759,7 +6833,7 @@ command -v gnome-calculator >/dev/null 2>&1 && hc_info "  calculator: gnome-calc
 [ -x "$HEXCIRI_PATH/bin/hexciri-theme-sync" ] && hc_info "  theme sync: hexciri-theme-sync present (hexciri theme sync, bulk git themes from ~/.config/hexciri/themes.list)" || warn "  theme sync: hexciri-theme-sync missing from $HEXCIRI_PATH/bin, hexciri theme sync will fail"
 command -v hexciri >/dev/null 2>&1 && hc_info "  cli: hexciri present" || warn "  cli: hexciri NOT on PATH, hexciri plugin list will fail"
 command -v checkupdates >/dev/null 2>&1 && hc_info "  update check: checkupdates present (update icon)" || warn "  update check: checkupdates NOT installed, update icon never shows"
-command -v eos-update >/dev/null 2>&1 && hc_info "  update engine: eos-update present (repo + AUR, --aur)" || warn "  update engine: eos-update NOT installed, hexciri update falls back to pacman -Syu --noconfirm"
+command -v eos-update >/dev/null 2>&1 && hc_info "  update engine: eos-update present (interactive standalone runs use it for repo + AUR)" || hc_info "  update engine: eos-update not installed, hexciri update uses pacman -Syu --noconfirm (EOS repo packages included, no snapshot)"
 grep -q '^ILoveCandy' /etc/pacman.conf 2>/dev/null && hc_info "  pacman bars: ILoveCandy on (Pac-Man eating dots)" || warn "  pacman bars: ILoveCandy NOT set in /etc/pacman.conf, pacman shows the plain bar"
 command -v mise >/dev/null 2>&1 && hc_info "  mise: $(mise --version 2>/dev/null || echo present)" || warn "  mise: NOT installed, Omarchy scripts that call mise will fail"
 [ -f /etc/mise/conf.d/hexciri-tools.toml ] && hc_info "  mise tools: /etc/mise/conf.d/hexciri-tools.toml present (node, uv, gh, lazy; no AI agents, no Herdr)" || warn "  mise tools: /etc/mise/conf.d/hexciri-tools.toml missing"

@@ -35,7 +35,7 @@ if command -v qmllint >/dev/null 2>&1; then
   done
   unset _f
 else
-  warn "qmllint not found; QML syntax not checked here"
+  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 printf 'plugin-manifest-hardening patch: %d file edits applied\n' "$CHANGED"
 info "  plugin-manifest-hardening: manifest scan framed by line count, __proto__ ids rejected, stale async plugin loads dropped"

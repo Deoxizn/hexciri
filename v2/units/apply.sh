@@ -87,6 +87,9 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hexciri"
 STATE="$STATE_DIR/unit-state"
 export FORK_OUT HEXCIRI_PATH HEXCIRI_REPO_ROOT INSTALLER_DIR FORK_LOG _patch_log PINNED_SHA
 export UNIT_LIB UNITS_DIR
+# Run id for warn_once: the parent (install.sh, or the sim harness) keeps
+# the same pid across both replay passes of one install.
+export HEXCIRI_RUN_ID="${HEXCIRI_RUN_ID:-$PPID}"
 # shellcheck disable=SC1091
 . "$UNIT_LIB"
 

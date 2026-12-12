@@ -29,6 +29,6 @@ if command -v qmllint >/dev/null 2>&1; then
     qmllint "$FORK_OUT/$_f" || warn "qmllint reported issues on patched $_f (missing Quickshell imports also trip it; see output above)"
   done
 else
-  warn "qmllint not found, skipping QML parse check"
+  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 info "  dropdown-palette: clicked dropdown rows select themselves and partial palettes reset on reload (PR #20353)"

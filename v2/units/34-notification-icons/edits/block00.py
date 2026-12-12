@@ -3,12 +3,6 @@ import sys
 root = sys.argv[1]
 changed = []
 
-DOCS_NEW = (
-    "When Qt's themed lookup misses a name, the card also checks the app library's file index, which refreshes when desktop entries change. "
-    "This picks up newly installed app icons without restarting the shell, including names whose earlier lookup failed. "
-    "The index contains app and device icons across installed themes and `/usr/share/pixmaps`; it is checked only when the active theme misses. "
-    "Copying an icon file alone does not trigger a rescan. A missing name still falls through to the glyph or letter.\n"
-)
 
 # (file, old, new, label). old must occur exactly once; new already
 # present means this edit is done (idempotent re-run). A list of olds
@@ -45,13 +39,6 @@ REPLACEMENTS = [
      "            firstOf(want.themed, function(name) { return Quickshell.iconPath(name, true) }),",
      "            firstOf(want.themed, function(name) { return thumb.entryIcon(name) }),",
      "Toast.qml sources: themed candidates via entryIcon()"),
-    # docs/notifications.md: document the index fallback. The rename map
-    # may already have turned "Omarchy sender" into "Hexciri sender".
-    ("docs/notifications.md",
-     ["4. The glyph an Omarchy sender asked for, else the first letter of the source.\n",
-      "4. The glyph an Hexciri sender asked for, else the first letter of the source.\n"],
-     None,  # new text is built from the matched old below
-     "docs/notifications.md: document the app-index fallback"),
 ]
 
 for rel, old, new, label in REPLACEMENTS:
@@ -61,9 +48,6 @@ for rel, old, new, label in REPLACEMENTS:
             s = f.read()
     except FileNotFoundError:
         print("WARN: %s not in fork output, skipping (%s)" % (rel, label))
-        continue
-    if label.startswith("docs/") and DOCS_NEW.strip().split("\n")[0] in s:
-        print("%s: already present, skipping" % label)
         continue
     if new is not None and new in s:
         print("%s: already present, skipping" % label)
@@ -77,7 +61,7 @@ for rel, old, new, label in REPLACEMENTS:
     if matched is None:
         print("ERROR: anchor not found exactly once in %s (counts %s): %s" % (rel, [s.count(c) for c in olds], label), file=sys.stderr)
         sys.exit(1)
-    replacement = (matched + "\n" + DOCS_NEW) if new is None else new
+    replacement = new
     s = s.replace(matched, replacement, 1)
     with open(fp, "w") as f:
         f.write(s)

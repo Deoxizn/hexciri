@@ -37,7 +37,7 @@ o.bind("SUPER + CTRL + B", "Brave Origin (incognito)", "brave-origin --incognito
 -- webapp helper, which is in the fork).
 o.bind("SUPER + CTRL + M", "Messenger webapp", "hexciri-launch-or-focus-webapp messenger https://www.messenger.com")
 
--- Hexciri Settings (2026-11-24, Devi): forked omarchy-settings as an
+-- Hexciri Settings (2026-11-24, Devi): forked the upstream Omarchy Settings app as an
 -- app, not a shell plugin. Super+Ctrl+S is reclaimed for it in the
 -- installer fork patch: upstream bound it to Share, Share now lives on
 -- Super+Ctrl+Shift+S. Super+Alt+S is scratchpad, not Settings.

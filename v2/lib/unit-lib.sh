@@ -19,6 +19,20 @@ set -euo pipefail
 step() { printf '\n==> %s\n' "$1"; }
 info() { printf '[hexciri] %s\n' "$1"; }
 warn() { printf 'WARN: %s\n' "$1"; }
+
+# warn_once <key> <msg>: warn at most once per installer run. Units run
+# as separate processes, so a shell variable cannot dedupe across them;
+# the marker lives in a run-scoped temp dir. HEXCIRI_RUN_ID is the
+# installer (or sim harness) pid, exported by units/apply.sh, so both
+# replay passes of one install share it. Falls back to $PPID standalone.
+warn_once() {
+  local key="$1"; shift
+  local dir="${HEXCIRI_ONCE_DIR:-${TMPDIR:-/tmp}/hexciri-unit-once-${HEXCIRI_RUN_ID:-$PPID}}"
+  [ -e "$dir/$key" ] && return 0
+  mkdir -p "$dir" 2>/dev/null || true
+  : > "$dir/$key" 2>/dev/null || true
+  warn "$*"
+}
 die() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
 
 # unit_die <unit-id> <msg>: die naming the unit (design §2.6: a unit
