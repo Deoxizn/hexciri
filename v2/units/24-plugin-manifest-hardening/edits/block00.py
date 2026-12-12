@@ -607,6 +607,31 @@ REPLACEMENTS = [
   // ------------------------------------------------------ global shortcuts
 ''',
      'shell.qml: loadPluginWidget drops stale async widget loads'),
+    # An unattended caller (HWE handing the background back at login) used
+    # to enable hexciri.background, which restored the clone source and
+    # removed Wallcraft from shell.json for the next boot. Restoring the
+    # source is the owner's call: disable the clone first.
+    ('shell/services/PluginRegistry.qml',
+     r'''      if (value && manifest && manifest.__isFirstParty) {
+        var activeClone = activeCloneFor(config, key)
+        if (activeClone) {
+          restoreCloneSource(config, activeClone, key)
+          removeDisabled(config, key)
+        }
+      }
+''',
+     r'''      if (value && manifest && manifest.__isFirstParty) {
+        var activeClone = activeCloneFor(config, key)
+        if (activeClone) {
+          // Never destroy an active clone from an unattended source
+          // enable: that removed the clone from shell.json and the next
+          // boot had no Wallcraft. Disabling the clone restores source.
+          lastEnableError = "clone active: " + activeClone + " (disable it first)"
+          return
+        }
+      }
+''',
+     'PluginRegistry.setEnabled: never destroy an active clone from an unattended source enable'),
 ]
 
 for rel, old, new, label in REPLACEMENTS:
