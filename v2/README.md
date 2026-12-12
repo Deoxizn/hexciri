@@ -62,6 +62,30 @@ System packages first (pacman, yay for AUR, mise), then Hexciri self-update. The
 - Learn: Keybindings, Hexciri, Hyprland, Arch, Zed, Bash, Fish, Kitty, Quickshell, Tmux. No Neovim, no Community.
 - Settings plugin, `pizza.dirty.settings`, `Mod+Ctrl+S`. Nyxiri and wallcraft optional, `nyx` branches only.
 
+## Plugin menu rows and declared providers
+
+A plugin can ship menu rows by declaring a `menuEntries` entry point, a JSONC file in the extension format:
+
+```json
+{"schemaVersion":1,"id":"acme.yubikey","name":"YubiKey","version":"1.0.0","kinds":["menu-entries"],"entryPoints":{"menuEntries":"menu.jsonc"}}
+```
+
+```jsonc
+{
+  "system.yubikey": {"icon":"","label":"YubiKey"},
+  "system.yubikey.codes": {
+    "label":"2FA Code",
+    "provider":{"command":"\"$HEXCIRI_PLUGIN_DIR/bin/codes\"","action":"\"$HEXCIRI_PLUGIN_DIR/bin/copy\"","volatile":true}
+  }
+}
+```
+
+Merge order is the shipped menu, then enabled plugin rows in plugin-id order, then the user's file at `~/.config/hexciri/extensions/hexciri-menu.jsonc`. The user can retitle or replace a plugin row by reusing its id. A plugin cannot replace a shipped row or one an earlier plugin added; collisions are skipped and logged once. Plugin rows claim no aliases, but stay searchable and routable by id (`hexciri menu summon system.yubikey`).
+
+A menu file can declare a provider in place. `command` prints `label<TAB>value<TAB>current` rows, and picking one runs `action` with the value appended as one quoted argument. `icon` and `volatile` are optional, and a malformed spec is ignored without breaking the menu.
+
+Actions, guards and providers that name `$HEXCIRI_PLUGIN_DIR` or `$OMARCHY_PLUGIN_DIR` run with both exported to that plugin's directory, safely quoted. One plugin's directory is never exported into another plugin's command.
+
 ## What is NOT here
 
 - No Noctalia, no Niri. Hyprland + Quickshell only.

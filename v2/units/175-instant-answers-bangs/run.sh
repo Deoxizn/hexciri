@@ -46,6 +46,15 @@ for _b in "$UNIT_DIR"/edits/block0[0-3].py; do
 done
 unset _b
 
+# Menu files from enabled plugins (upstream #22733, 2026-12-11): expose
+# { id, path, dir } to menu plugins through the shell API.
+step "Exposing enabled plugin menu files to menu plugins"
+_PY_OUT="$(mktemp)"
+python3 "$UNIT_DIR/edits/block05.py" "$FORK_OUT" >"$_PY_OUT" 2>&1 || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; unit_die "$UNIT_ID" "edits/block05.py failed"; }
+cat "$_PY_OUT"
+CHANGED=$((CHANGED + $(grep -c '^patched: ' "$_PY_OUT" || true)))
+rm -f "$_PY_OUT"
+
 # Syntax-check the installed engine files. They are JS, not bash, so
 # bash -n would fail on them by construction and is deliberately not
 # used here (patch 15's pattern).
