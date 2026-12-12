@@ -1,0 +1,41 @@
+#!/bin/bash
+
+# hexciri:summary=Check whether this CPU supports the instruction set required by a packaged coding agent
+# hexciri:args=<agent>
+# hexciri:hidden=true
+
+# Packaged Bun x64 executables target Nehalem (SSE4.2 + POPCNT). A pre-SSE4.2
+# x86-64 CPU such as Core 2 Duo Penryn dies with SIGILL instead of a message.
+# Only agents Hexciri actually ships or can install are checked; a non-Bun
+# agent, a user-installed binary outside /usr/bin (the caller decides that),
+# and a non-x86 host all pass unchanged.
+
+set -euo pipefail
+
+agent=${1:-}
+[[ -n $agent ]] || exit 2
+
+machine="${HEXCIRI_MACHINE:-$(uname -m)}"
+case "$machine" in
+  x86_64 | amd64) ;;
+  *) exit 0 ;;
+esac
+
+case "$agent" in
+  # The Bun-packaged agents in Hexciri's agent table (upstream #22795's list
+  # intersected with what Hexciri can select or launch). opencode is the one
+  # Hexciri installs from pacman; the rest arrive through mise.
+  pi | local | claude | opencode | omp | kilo | freebuff | amp | ori) ;;
+  *) exit 0 ;;
+esac
+
+cpuinfo="${HEXCIRI_CPUINFO_PATH:-/proc/cpuinfo}"
+[[ -r $cpuinfo ]] || exit 0
+
+flags=$(awk -F: '/^flags[[:space:]]*:/ { print " " $2 " "; exit }' "$cpuinfo")
+[[ -n $flags ]] || exit 0
+
+if [[ $flags != *" sse4_2 "* || $flags != *" popcnt "* ]]; then
+  echo "$agent requires an x86-64 CPU with SSE4.2 and POPCNT support." >&2
+  exit 1
+fi

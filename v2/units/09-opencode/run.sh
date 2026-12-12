@@ -43,3 +43,20 @@ python3 "$UNIT_DIR/edits/block01.py" "$PANEL_QML" >>"$_patch_log" || unit_die "$
 else
   warn "  opencode: agents Panel.qml not in fork output, panel patch skipped"
 fi
+
+# CPU-support helper for packaged Bun agents (upstream #22795, 2026-12-11).
+# The source lives at v2/hexciri-agent-cpu-supported so install.sh can make the
+# same decision before pacman runs; this unit owns its delivery into the fork.
+CPU_HELPER="$FORK_OUT/bin/hexciri-agent-cpu-supported"
+if [ -f "$HEXCIRI_REPO_ROOT/v2/hexciri-agent-cpu-supported" ]; then
+  cp -a "$HEXCIRI_REPO_ROOT/v2/hexciri-agent-cpu-supported" "$CPU_HELPER"
+  chmod +x "$CPU_HELPER"
+  bash -n "$CPU_HELPER" || die "bash -n failed on $CPU_HELPER"
+  python3 "$UNIT_DIR/edits/block02.py" "$FORK_OUT" >>"$_patch_log" || unit_die "$UNIT_ID" "Bun CPU guard edit failed"
+  bash -n "$FORK_OUT/bin/hexciri-default-agent" || die "bash -n failed on patched hexciri-default-agent"
+  bash -n "$FORK_OUT/bin/hexciri-agent" || die "bash -n failed on patched hexciri-agent"
+  info "  agents: packaged Bun agents are CPU-guarded (SSE4.2 + POPCNT), user installs untouched"
+else
+  warn "  agents: v2/hexciri-agent-cpu-supported not in the installer tree, Bun CPU guard skipped"
+fi
+unset CPU_HELPER

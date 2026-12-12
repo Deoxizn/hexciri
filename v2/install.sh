@@ -1241,13 +1241,24 @@ APP_PKGS=(
   cliphist libqalculate libreoffice-fresh gnome-disk-utility
   lazygit yt-dlp gvfs zbar qrencode imv
   gnome-calculator
-  opencode # v1 pacman install (2026-11-24, Devi): Hexciri v1 shipped
-  # opencode in its pacman wants list, install and start using, no setup.
-  # Arch extra has opencode 2.4.1-1 (2026-11-23). Its free models
-  # (Big Pickle et al) need no account: the TUI opens straight to the
-  # prompt. Do NOT move it to mise: hexciri-tools.toml excludes AI CLIs
-  # on purpose, and default-agent must see the pacman binary as present.
 )
+# opencode is a Bun x64 binary (confirmed Bun v1.4.5 here), so a pre-SSE4.2
+# x86-64 CPU such as Core 2 Duo Penryn dies with SIGILL. Skip the package
+# instead of installing a crashing default; unit 09's guards explain it at
+# select and launch time. A user-installed opencode outside /usr/bin is left
+# alone by those guards. On an existing install this never uninstalls one.
+if [ -r "$INSTALLER_DIR/hexciri-agent-cpu-supported" ] &&
+  ! bash "$INSTALLER_DIR/hexciri-agent-cpu-supported" opencode; then
+  warn "Skipping opencode: this CPU lacks SSE4.2/POPCNT, so the packaged Bun binary would crash. Pick a non-Bun agent, or install your own opencode build."
+else
+  # v1 pacman install (2026-11-24, Devi): Hexciri v1 shipped opencode in its
+  # pacman wants list, install and start using, no setup. Arch extra has
+  # opencode 2.4.1-1 (2026-11-23). Its free models (Big Pickle et al) need no
+  # account: the TUI opens straight to the prompt. Do NOT move it to mise:
+  # hexciri-tools.toml excludes AI CLIs on purpose, and default-agent must see
+  # the pacman binary as present.
+  APP_PKGS+=(opencode)
+fi
 if ! run_pacman "Default apps" -S --needed --noconfirm "${APP_PKGS[@]}"; then
   warn "Bulk default-apps install failed, retrying per package (best-effort)."
   _app_ok=0; _app_bad=0
