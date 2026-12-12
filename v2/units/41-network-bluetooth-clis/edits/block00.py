@@ -8,6 +8,12 @@ REPLACEMENTS = [
      'GROUP_DESCRIPTIONS[network]="Network status helpers"',
      'GROUP_DESCRIPTIONS[network]="Network, Wi-Fi, and Ethernet controls"',
      "router: network group description (PR #20331)"),
+    # The dispatcher's help listed hexciri-debug, which is neither a bin nor a
+    # subcommand. Removed rather than porting upstream's debug/upload.
+    ("bin/hexciri",
+     "  hexciri-debug               Print debugging information\n",
+     "",
+     "help: drop the stale hexciri-debug line"),
 ]
 for rel, old, new, label in REPLACEMENTS:
     fp = root + "/" + rel
@@ -17,7 +23,8 @@ for rel, old, new, label in REPLACEMENTS:
     except FileNotFoundError:
         print("WARN: %s not in fork output, skipping (%s)" % (rel, label))
         continue
-    if new in s:
+    # new == "" is a deletion: old absent means it is already done.
+    if (new == "" and old not in s) or (new != "" and new in s):
         print("%s: already present, skipping" % label)
         continue
     if s.count(old) != 1:

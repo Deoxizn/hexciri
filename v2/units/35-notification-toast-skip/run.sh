@@ -28,6 +28,6 @@ unset _b
 if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/notifications/Service.qml" || warn "qmllint reported issues on patched Service.qml (missing Quickshell imports also trip it; see output above)"
 else
-  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
+  info_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 info "  notification-toast-skip: IPC invokeAction skips a leaving toast (PR #20145)"

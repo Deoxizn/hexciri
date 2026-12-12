@@ -28,7 +28,7 @@ unset _b
 if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/shell.qml" 2>&1 | head -5 || warn "qmllint reported on shell.qml"
 else
-  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
+  info_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 printf 'qml defer unplaced patch: %d file edits applied\n' "$CHANGED"
 info "  patch 83: unplaced bar widgets defer QML compilation under the stock bar (PR #20244)"

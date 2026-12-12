@@ -30,4 +30,10 @@ for _f in hexciri-install-gaming-heroic hexciri-install-service-1password hexcir
   fi
 done
 unset _f
+for _f in hexciri-setup-security-sudoless-docker hexciri-launch-docker-tui; do
+  if [ -f "$FORK_OUT/bin/$_f" ]; then
+    bash -n "$FORK_OUT/bin/$_f" || die "bash -n failed on patched $_f"
+  fi
+done
+unset _f
 info "  pkg-aur: AUR-only installers now use pkg-aur-add (Heroic + 31 more), generic installers fall back repo -> AUR"

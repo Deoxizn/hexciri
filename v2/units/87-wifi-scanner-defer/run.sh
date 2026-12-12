@@ -26,7 +26,7 @@ unset _b
 if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/panels/network/Panel.qml" || warn "qmllint reported issues on patched network Panel.qml (missing Quickshell imports also trip it; see output above)"
 else
-  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
+  info_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 
 printf 'wifi scanner defer patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"

@@ -24,6 +24,10 @@ done
 unset _b
 # --- 4. The edited shell files must still parse ---
 bash -n "$FORK_OUT/install/helpers/browser-policy.sh" || die "browser-policy.sh fails bash -n after the low-memory edit"
+# The bundled-extension installer is a files/ payload of this unit (the
+# browser-extensions port). It is invoked directly by hexciri-default-browser,
+# so a syntax error here breaks setting any browser.
+bash -n "$FORK_OUT/bin/hexciri-install-browser-extensions" || die "hexciri-install-browser-extensions fails bash -n"
 
 printf 'browser memory saver patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"
 info "  patch 86: browser Memory Saver policy on <=8 GiB machines (PR #20421)"

@@ -31,6 +31,6 @@ if command -v qmllint >/dev/null 2>&1; then
     qmllint "$FORK_OUT/$_f" || warn "qmllint reported issues on patched $_f (warning-only)"
   done
 else
-  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
+  info_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 info "  dock-window + lock-pam-hardening: dock restores minimized windows in-process with no_anim unset (#20126 helper + #20344 bringForward + #19970 hex validation); PAM password attempts settle once (#19970; merged: 23's bringForward validation is folded into 20's bringForward, so the pair is bare-probe idempotent)"

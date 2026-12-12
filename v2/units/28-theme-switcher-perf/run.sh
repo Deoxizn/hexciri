@@ -36,6 +36,6 @@ if command -v qmllint >/dev/null 2>&1; then
   done
   unset _f
 else
-  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
+  info_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 info "  theme-switcher-perf: icon scan dedups in awk, two-field icons.revision, batched theme signature, cached max brightness, queued plugin rescans"

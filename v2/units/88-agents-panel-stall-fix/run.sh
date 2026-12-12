@@ -23,12 +23,18 @@ for _b in "$UNIT_DIR"/edits/block*.py; do
 done
 unset _b
 # --- 4. The edited files must still parse ---
+for _f in bin/hexciri-agent bin/hexciri-default-agent; do
+  if [ -f "$FORK_OUT/$_f" ]; then
+    bash -n "$FORK_OUT/$_f" || die "bash -n failed on patched $_f"
+  fi
+done
+unset _f
 if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/agents/Agent.qml" || warn "qmllint reported issues on patched Agent.qml (missing Quickshell imports also trip it; see output above)"
   qmllint "$FORK_OUT/shell/plugins/agents/Main.qml" || warn "qmllint reported issues on patched Main.qml (missing Quickshell imports also trip it; see output above)"
   qmllint "$FORK_OUT/shell/plugins/agents/Panel.qml" || warn "qmllint reported issues on patched Panel.qml (missing Quickshell imports also trip it; see output above)"
 else
-  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
+  info_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 
 printf 'agents panel stall fix patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"

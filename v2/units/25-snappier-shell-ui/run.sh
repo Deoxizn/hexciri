@@ -27,6 +27,6 @@ if command -v qmllint >/dev/null 2>&1; then
     qmllint "$FORK_OUT/$_f" || warn "qmllint reported issues on patched $_f (warning-only)"
   done
 else
-  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
+  info_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 info "  snappier-shell-ui: in-process shell.toggle / Hyprland.dispatch, faster tray, bluez sinks (#20126)"

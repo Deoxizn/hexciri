@@ -33,6 +33,18 @@ warn_once() {
   : > "$dir/$key" 2>/dev/null || true
   warn "$*"
 }
+
+# info_once <key> <msg>: same dedupe, but an informational line. For a
+# deliberately skipped check (qmllint is intentionally not in PATH), the
+# fact belongs in the detail log without counting as a warning.
+info_once() {
+  local key="$1"; shift
+  local dir="${HEXCIRI_ONCE_DIR:-${TMPDIR:-/tmp}/hexciri-unit-once-${HEXCIRI_RUN_ID:-$PPID}}"
+  [ -e "$dir/$key" ] && return 0
+  mkdir -p "$dir" 2>/dev/null || true
+  : > "$dir/$key" 2>/dev/null || true
+  info "$*"
+}
 die() { printf 'ERROR: %s\n' "$1" >&2; exit 1; }
 
 # unit_die <unit-id> <msg>: die naming the unit (design §2.6: a unit

@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# hexciri:summary=Show real memory usage and what is available for local models
+# hexciri:summary=Show real memory usage
 
 set -euo pipefail
 
@@ -17,45 +17,6 @@ zoneinfo=${HEXCIRI_ZONEINFO:-/proc/zoneinfo}
 proc_root=${HEXCIRI_PROC_ROOT:-/proc}
 page_kib=$(( $(getconf PAGESIZE) / 1024 ))
 watermark_scale=$(cat /proc/sys/vm/watermark_scale_factor 2>/dev/null || true)
-
-# Query hexciri-models first so /proc/*/status, /proc/zoneinfo, and /proc/meminfo are sampled back-to-back.
-gpu_vendor="" gpu_unified="" gpu_cap_kib=0 gpu_used_kib=0 gpu_free_kib="" models_kib=0 models_note=""
-IFS='|' read -r gpu_vendor gpu_unified gpu_cap_kib gpu_sysfs gpu_nv_id < <(
-  hexciri-models profile 2>/dev/null | jq -r '
-    [.gpus // [] | .[] | select((.nodes // 1) == 1)]
-    | sort_by([(if .unified then 0 else 1 end), (.memory_gib // 0)]) | last // empty
-    | [.vendor, (.unified | tostring), ((.memory_gib * 1048576) | floor | tostring), (.sysfs // ""), ((.nvidia_uuid // .nvidia_index // "") | tostring)] | join("|")
-  ' 2>/dev/null || true
-) || true
-
-if [[ -n $gpu_sysfs && -r $gpu_sysfs/mem_info_vram_used ]]; then
-  vram_used=$(<"$gpu_sysfs/mem_info_vram_used")
-  gtt_used=0
-  if [[ $gpu_unified == "true" && -r $gpu_sysfs/mem_info_gtt_used ]]; then
-    gtt_used=$(<"$gpu_sysfs/mem_info_gtt_used")
-  fi
-  gpu_used_kib=$(( (vram_used + gtt_used) / 1024 ))
-elif [[ $gpu_vendor == "nvidia" && $gpu_unified == "false" ]] && hexciri-cmd-present nvidia-smi; then
-  nv_args=(--query-gpu=memory.used,memory.free --format=csv,noheader,nounits)
-  [[ -n $gpu_nv_id ]] && nv_args+=(-i "$gpu_nv_id")
-  IFS=',' read -r nv_used nv_free < <(nvidia-smi "${nv_args[@]}" 2>/dev/null | head -n 1 || true) || true
-  if [[ -n ${nv_free:-} ]]; then
-    gpu_used_kib=$(( ${nv_used// /} * 1024 ))
-    gpu_free_kib=$(( ${nv_free// /} * 1024 ))
-  fi
-fi
-
-IFS='|' read -r models_kib models_note < <(
-  hexciri-models memory --json 2>/dev/null | jq -r '
-    to_entries | map(select(.value > 0)) | sort_by(-.value, .key)
-    | if length == 0 then empty else
-        [
-          ((map(.value) | add) * 1048576 | floor | tostring),
-          (.[0:3] | map("\(.key) " + (if .value >= 1 then "\((.value * 10 | round) / 10) GiB" else "\((.value * 1024) | round) MiB" end)) | join(", "))
-        ] | join("|")
-      end
-  ' 2>/dev/null || true
-) || true
 
 # Classify processes into Apps (launched app scopes), Shell (compositor, desktop shell, portals, session services),
 # and System (/system.slice, /init.scope) using systemd cgroups, summing RssAnon per process name.
@@ -120,13 +81,7 @@ LC_ALL=C awk \
   -v sys_kib="$sys_kib" \
   -v sys_top="$sys_top" \
   -v scale="$watermark_scale" \
-  -v gpu_vendor="$gpu_vendor" \
-  -v gpu_unified="$gpu_unified" \
-  -v gpu_cap="$gpu_cap_kib" \
-  -v gpu_used="$gpu_used_kib" \
-  -v gpu_free_override="$gpu_free_kib" \
-  -v models_kib="$models_kib" \
-  -v models_note="$models_note" '
+  '
   function gib(k) { return sprintf("%.1f GiB", k / 1048576) }
   function compact(k) { return (k >= 1048576) ? gib(k) : sprintf("%.0f MiB", k / 1024) }
   function top3(arr,    out, i, best_n, best_v, n) {
@@ -194,23 +149,9 @@ LC_ALL=C awk \
       kern_note = "(" top3(kparts) ")"
     }
 
-    avail_models = ram_avail
     note = (gpu_reclaim > 0) ? sprintf("(%s free & cache + %s GPU reclaimable)", gib(free_cache), gib(gpu_reclaim)) : ""
 
-    if (gpu_vendor != "" && gpu_unified == "false") {
-      gpu_free = (gpu_free_override != "") ? gpu_free_override + 0 : (gpu_cap > gpu_used ? gpu_cap - gpu_used : 0)
-      avail_models = gpu_free
-      note = sprintf("VRAM (%s - %s used; %s RAM available)", gib(gpu_cap), gib(gpu_used), gib(ram_avail))
-    } else if (gpu_vendor != "" && gpu_cap > 0 && gpu_cap < total) {
-      if (gpu_vendor == "intel") gpu_used = gpu_active
-      gpu_free = (gpu_cap > gpu_used) ? gpu_cap - gpu_used : 0
-      avail_models = (gpu_free < ram_avail) ? gpu_free : ram_avail
-      cap_str = sprintf("GPU cap %s - %s active", gib(gpu_cap), gib(gpu_used))
-      note = (gpu_free < ram_avail) ? sprintf("(%s; %s RAM available)", cap_str, gib(ram_avail)) : sprintf("(RAM limited; %s)", cap_str)
-    }
-
-    row("Available for models", gib(avail_models), note)
-    if (models_kib > 0) row("  Running models", gib(models_kib), "(" models_note ")")
+    row("Available", gib(ram_avail), note)
     print ""
     row("Used", gib(used), "/ " gib(total))
 

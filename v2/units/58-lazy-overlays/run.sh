@@ -30,7 +30,7 @@ if command -v qmllint >/dev/null 2>&1; then
     [ -f "$_q" ] && qmllint "$_q" 2>&1 | head -5 || warn "qmllint reported on $_q"
   done
 else
-  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
+  info_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 printf 'lazy overlays patch: %d file edits applied\n' "$CHANGED"
 info "  patch 58: lazy overlays + unplaced bar widgets (PR #20410)"

@@ -29,6 +29,6 @@ node --check "$FORK_OUT/shell/plugins/panels/monitor/Model.js" || die "node --ch
 if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/panels/monitor/Panel.qml" || warn "qmllint reported issues on patched Panel.qml (missing Quickshell imports also trip it; see output above)"
 else
-  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
+  info_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 info "  5k2k-monitor-panel: 5120x2160 labeled 5K2K, rapid text-size steps queue instead of dropping (PRs #20026, #20143)"

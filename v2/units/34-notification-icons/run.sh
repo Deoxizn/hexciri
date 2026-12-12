@@ -34,6 +34,6 @@ node --check "$_tmp_icons" || die "node --check failed on patched Icons.js (QML 
 if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/notifications/Toast.qml" || warn "qmllint reported issues on patched Toast.qml (missing Quickshell imports also trip it; see output above)"
 else
-  warn_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
+  info_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
 info "  notification-icons: newly installed app icons appear without a shell restart (PR #20038)"
