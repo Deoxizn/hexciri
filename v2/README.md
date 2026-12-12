@@ -54,6 +54,7 @@ System packages first (pacman, yay for AUR, mise), then Hexciri self-update. The
 
 - EndeavourOS no-DE base: Hyprland, uwsm, SDDM, portals, polkit, Qt6, fonts, CLI helpers.
 - GPU branching: AMD Mesa/Vulkan, Nvidia Turing+ `nvidia-open`, Nvidia Pascal GTX 1080 Ti `nvidia-580xx-dkms` from AUR, never `nvidia-open` on Pascal.
+- Intel VAAPI by PCI ID, not marketing name: Broadwell and newer (except CherryView/Braswell) get `intel-media-driver` + `libvpl` + `vpl-gpu-rt`; GM45 through Haswell, Bay Trail, and CherryView/Braswell get `libva-intel-driver`; pre-GM45 gets neither. A hybrid machine that needs both drivers gets both, and neither is ever uninstalled automatically.
 - Dracut, not mkinitcpio. No Limine, no snap/btrfs, no Plymouth, no LUKS scripts.
 - Forked Omarchy shell, verbatim then renamed: `shell/`, `default/hypr/` Lua, `config/` templates, `default/hexciri/hexciri-menu.jsonc`, `themes/` (23 themes), `default/bash/env-bootstrap`, and only the `bin/` scripts the shell actually calls.
 - No file named `omarchy` in the repo. Files, paths, and CLI are `hexciri`. Theme format (`colors.toml` + `shell.toml`) and plugin format stay Omarchy compatible. Runtime alias in code, not a file: a plugin asking for `omarchy.bar` gets `hexciri.bar`.

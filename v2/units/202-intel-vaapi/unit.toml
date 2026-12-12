@@ -1,0 +1,18 @@
+# New unit (2026-12-11): Intel VAAPI driver by PCI generation (upstream #8514).
+# Hexciri had no equivalent hardware path. This is new hardware-support
+# machinery, and no existing unit owns Intel driver installation: 100-144 is
+# the Nvidia hybrid lib32 stack, 66 is Chromium VAAPI flags. The helper reads
+# sysfs only (never lspci, so a runtime-suspended GPU is not woken), maps
+# device IDs with the upstream tables (the Intel ID space is not
+# generation-ordered), and prints one driver package per line. run.sh maps iHD
+# to intel-media-driver + libvpl + vpl-gpu-rt, i965 to libva-intel-driver,
+# deduplicates, and installs only what is missing. It never removes the other
+# Intel driver. A package failure is loud and retried, not a silent success.
+id = "202-intel-vaapi"
+kind = "fork"
+group = "hardware"
+after = ["201-repo-sync"]
+provides = ["hardware:intel-vaapi"]
+needs = []
+merges = []
+anchor_edit = false
