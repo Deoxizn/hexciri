@@ -304,7 +304,10 @@ hc_summary() {
   # passes write the same classes, hence sort -u.
   _fwarn=0
   if [ -f "$FORK_LOG" ]; then
-    _fwarn="$(grep '^WARN:' "$FORK_LOG" 2>/dev/null | sort -u | wc -l | tr -d ' ')"
+    # grep exits 1 on no matches; with set -o pipefail that would fail the
+    # whole summary (and abort the installer right after the last step)
+    # exactly when the fork log is clean. Keep the 0.
+    _fwarn="$(grep '^WARN:' "$FORK_LOG" 2>/dev/null | sort -u | wc -l | tr -d ' ' || true)"
   fi
   _fwarn="${_fwarn:-0}"
   if [ "${IS_RERUN:-0}" = "1" ]; then
