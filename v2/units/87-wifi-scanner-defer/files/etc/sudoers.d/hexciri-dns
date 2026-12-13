@@ -1,0 +1,7 @@
+# Flushing the resolver cache changes no configuration, and the network
+# panel's Flush button has no terminal to carry a password prompt. Grant only
+# the exact flush invocation, and only for the installed copy the panel runs
+# (hexciri-dns re-execs /usr/share/hexciri/bin/hexciri-dns under sudo).
+# Provider switches are deliberately absent: Custom already runs in a terminal,
+# and the others write configuration that deserves the polkit prompt.
+%wheel ALL=(root) NOPASSWD: /usr/share/hexciri/bin/hexciri-dns flush

@@ -4772,6 +4772,22 @@ if [ -f "$FORK_OUT/etc/sudoers.d/hexciri-network-speedtest" ]; then
 else
   warn "fork etc/sudoers.d/hexciri-network-speedtest not found, the speed test skips the scan abort"
 fi
+# DNS cache flush (network panel Flush button): the exact hexciri-dns flush
+# invocation only, visudo-checked like the rules above. The command itself
+# refuses when systemd-resolved is not the active resolver, so the rule can
+# never turn a NetworkManager restart into a pretend cache flush.
+if [ -f "$FORK_OUT/etc/sudoers.d/hexciri-dns" ]; then
+  TMP_SUDOERS="$(mktemp)"
+  cp -a "$FORK_OUT/etc/sudoers.d/hexciri-dns" "$TMP_SUDOERS"
+  if visudo -cf "$TMP_SUDOERS" >/dev/null 2>&1; then
+    sudo install -Dm440 "$TMP_SUDOERS" /etc/sudoers.d/hexciri-dns && info "Installed: /etc/sudoers.d/hexciri-dns (resolver cache flush for the network panel)" || warn "could not install /etc/sudoers.d/hexciri-dns, the network panel flush asks through polkit"
+  else
+    warn "sudoers hexciri-dns failed visudo -cf, NOT installed (the network panel flush asks through polkit)"
+  fi
+  rm -f "$TMP_SUDOERS"
+else
+  warn "fork etc/sudoers.d/hexciri-dns not found, the network panel flush asks through polkit"
+fi
 if command -v brave-origin >/dev/null 2>&1; then
   sudo install -d -m 0755 -o root -g root /etc/brave /etc/brave/policies /etc/brave/policies/managed 2>/dev/null && info "Created: /etc/brave/policies/managed (Brave Origin theme color.json goes here)" || warn "could not create /etc/brave/policies/managed, theme-set-browser will skip Brave Origin"
 else
