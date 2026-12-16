@@ -4055,6 +4055,11 @@ place_staged_system_file "etc/systemd/system/user@.service.d/20-hexciri-memory.c
 # Patch 146: high-memory cap unit (upstream #20437). Placed with the
 # 20- conf above so the daemon-reload below loads it before enable.
 place_staged_system_file "default/systemd/system/hexciri-high-memory.service" "$_SYSROOT/etc/systemd/system/hexciri-high-memory.service" 644 _SYSTEMD_CHANGED
+# Unit 203: the hibernation swapfile is noauto, turned on only around hibernate
+# (upstream #22995). The service and its logind drop-in must land before setup
+# enables the service.
+place_staged_system_file "etc/systemd/system/hexciri-hibernate-swap.service" "$_SYSROOT/etc/systemd/system/hexciri-hibernate-swap.service" 644 _SYSTEMD_CHANGED
+place_staged_system_file "etc/systemd/system/systemd-logind.service.d/10-hexciri-hibernate-swap.conf" "$_SYSROOT/etc/systemd/system/systemd-logind.service.d/10-hexciri-hibernate-swap.conf" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/user/session.slice.d/10-hexciri.conf" "$_SYSROOT/etc/systemd/user/session.slice.d/10-hexciri.conf" 644 _USER_CHANGED
 # Patch 63: THP madvise + journal cap 100M.
 place_staged_system_file "etc/systemd/journald.conf.d/10-hexciri.conf" "$_SYSROOT/etc/systemd/journald.conf.d/10-hexciri.conf" 644 _JOURNALD_CHANGED

@@ -1,0 +1,16 @@
+# New feature unit (2026-12-16): the hibernation swapfile is kept for
+# hibernating only (upstream PR #22995). No earlier unit owns the hibernation
+# bins or the two new systemd units, so this is a new feature unit rather than a
+# fold-in.
+# Own-vs-upstream: Upstream #22995 port adapted to Hexciri's dracut resume path
+# and HEXCIRI_* names. Ships hexciri-hibernate-swap.service and its logind
+# drop-in as files/ payload, edits the setup/remove/available/encrypted bins by
+# anchor. install.sh placement is the 203 block in the staged system-config step.
+id = "203-hibernate-swap-only"
+kind = "fork"
+group = "power"
+after = ["101-plain-repack.sh"]
+provides = ["power:hibernate-swap-only"]
+needs = []
+merges = []
+anchor_edit = true
