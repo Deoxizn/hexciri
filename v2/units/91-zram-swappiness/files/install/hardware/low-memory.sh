@@ -11,6 +11,7 @@
 meminfo=${HEXCIRI_MEMINFO:-/proc/meminfo}
 sysctl_dir=${HEXCIRI_SYSCTL_DIR:-/etc/sysctl.d}
 zram_dir=${HEXCIRI_ZRAM_DIR:-/etc/systemd/zram-generator.conf.d}
+systemd_dir=${HEXCIRI_SYSTEMD_DIR:-/etc/systemd}
 zram_generator=${HEXCIRI_ZRAM_GENERATOR:-/usr/lib/systemd/zram-generator}
 # 9 GiB catches 8 GiB machines (whose MemTotal reads ~7.3-7.9 GiB) while
 # leaving 12 GiB and larger machines on the default profile.
@@ -56,6 +57,20 @@ CONF
 vm.swappiness=100
 CONF
 
+  # The desktop's MemoryMin=1G floors are sized for 8 GiB. On less, 1G shields
+  # most or all of RAM from reclaim and the kernel OOM-kills the session itself,
+  # so the floors become an eighth of RAM, which is 1G at 8 GiB (#23174).
+  for unit in user.slice user-.slice user@.service session.slice; do
+    case $unit in
+      session.slice) dir=$systemd_dir/user/$unit.d section=Slice ;;
+      *.service) dir=$systemd_dir/system/$unit.d section=Service ;;
+      *) dir=$systemd_dir/system/$unit.d section=Slice ;;
+    esac
+    mkdir -p "$dir"
+    printf '# <=8 GiB machines: see install/hardware/low-memory.sh.\n[%s]\nMemoryMin=12.5%%\n' "$section" |
+      write_atomic "$dir/zz-hexciri-low-memory.conf"
+  done
+
   # An image's first boot runs this after systemd-sysctl and zram-generator
   # have already run, and its migration is already marked done, so apply now.
   if [[ ${HEXCIRI_IMAGE_DEFERRED_HARDWARE:-} == "1" ]]; then
@@ -72,5 +87,7 @@ CONF
     fi
   fi
 else
-  rm -f "$zram_dir/95-hexciri-low-memory.conf" "$sysctl_dir/zz-hexciri-low-memory.conf"
+  rm -f "$zram_dir/95-hexciri-low-memory.conf" "$sysctl_dir/zz-hexciri-low-memory.conf" \
+    "$systemd_dir"/system/{user.slice,user-.slice,user@.service}.d/zz-hexciri-low-memory.conf \
+    "$systemd_dir/user/session.slice.d/zz-hexciri-low-memory.conf"
 fi

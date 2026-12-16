@@ -28,6 +28,24 @@ grep -q '^compression-algorithm = zstd$' "$FORK_OUT/etc/systemd/zram-generator.c
 grep -q '^vm.swappiness=100$' "$FORK_OUT/etc/sysctl.d/zz-hexciri-low-memory.conf" || die "staged sysctl conf lost vm.swappiness=100"
 
 
+# Focused RAM-tier test: <=8 GiB scales the desktop's MemoryMin floors to
+# 12.5%, 32 GiB removes them again (#23174).
+_tmp=$(mktemp -d)
+trap 'rm -rf "$_tmp"' EXIT
+printf 'MemTotal: 8000000 kB\n' >"$_tmp/meminfo"
+HEXCIRI_MEMINFO="$_tmp/meminfo" HEXCIRI_SYSCTL_DIR="$_tmp/sysctl" HEXCIRI_ZRAM_DIR="$_tmp/zram" \
+  HEXCIRI_SYSTEMD_DIR="$_tmp/systemd" HEXCIRI_ZRAM_GENERATOR=/bin/true \
+  bash "$FORK_OUT/install/hardware/low-memory.sh"
+grep -Fqx 'MemoryMin=12.5%' "$_tmp/systemd/system/user.slice.d/zz-hexciri-low-memory.conf" || die "8 GiB did not scale user.slice MemoryMin"
+grep -Fqx '[Service]' "$_tmp/systemd/system/user@.service.d/zz-hexciri-low-memory.conf" || die "user@.service floor is not a Service section"
+grep -Fqx '[Slice]' "$_tmp/systemd/user/session.slice.d/zz-hexciri-low-memory.conf" || die "session.slice floor is not a Slice section"
+printf 'MemTotal: 32000000 kB\n' >"$_tmp/meminfo"
+HEXCIRI_MEMINFO="$_tmp/meminfo" HEXCIRI_SYSCTL_DIR="$_tmp/sysctl" HEXCIRI_ZRAM_DIR="$_tmp/zram" \
+  HEXCIRI_SYSTEMD_DIR="$_tmp/systemd" HEXCIRI_ZRAM_GENERATOR=/bin/true \
+  bash "$FORK_OUT/install/hardware/low-memory.sh"
+[ ! -e "$_tmp/systemd/system/user.slice.d/zz-hexciri-low-memory.conf" ] || die "32 GiB kept the scaled MemoryMin floor"
+rm -rf "$_tmp"
+
 # No numeric summary: new files are mirrored from files/ by the runner
 # before run.sh, so their "patched: created" lines are already in the
 # fork log and CHANGED here counts only the anchor edits (Wave 2's 120
