@@ -1,0 +1,17 @@
+# New feature unit (2026-12-16): camera privacy LED/OSD sync (upstream PR
+# #22379). No earlier unit owns the camera privacy helper, OSD camera glyphs,
+# webcam key binds or their i18n strings, so this is a new feature unit rather
+# than a fold-in.
+# Own-vs-upstream: Upstream #22379 port. The 188-line helper ships whole under
+# files/ (Hexciri command names, Hexciri state dir); the small wiring edits
+# (autostart, media binds, OSD glyphs, English strings) are anchor edits in
+# block00. Fires only on hardware that has a privacy LED or the verified ASUS
+# device tree.
+id = "204-camera-privacy"
+kind = "fork"
+group = "hardware"
+after = ["101-plain-repack.sh"]
+provides = ["hardware:camera-privacy"]
+needs = []
+merges = []
+anchor_edit = true
