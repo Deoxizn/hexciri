@@ -4072,6 +4072,9 @@ place_staged_system_file "etc/sysctl.d/99-hexciri-nmi-watchdog.conf" "$_SYSROOT/
 # Motorcomm YT6801 Ethernet: runtime PM so the NIC and its root port can reach
 # D3cold when unplugged (upstream #23247).
 place_staged_system_file "etc/udev/rules.d/60-hexciri-motorcomm-pm.rules" "$_SYSROOT/etc/udev/rules.d/60-hexciri-motorcomm-pm.rules" 644
+# Captive-portal DNS fallback dispatcher (Group B, upstream #23240). Must be
+# executable: NetworkManager runs it directly on connectivity/dns/down events.
+place_staged_system_file "etc/NetworkManager/dispatcher.d/95-hexciri-captive-dns" "$_SYSROOT/etc/NetworkManager/dispatcher.d/95-hexciri-captive-dns" 755
 # Patch 143: desktop VM/split-lock/network sysctl (upstream #20729 as corrected by #20749).
 place_staged_system_file "etc/sysctl.d/99-hexciri-desktop.conf" "$_SYSROOT/etc/sysctl.d/99-hexciri-desktop.conf" 644 _DESKTOP_SYSCTL_CHANGED
 # Patch 65: balanced profile stays on balance_performance on battery.

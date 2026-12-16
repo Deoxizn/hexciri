@@ -1,0 +1,17 @@
+#!/bin/bash
+
+# When hexciri-dns pins global DNS, a captive portal blocking outbound 53/853
+# leaves NetworkManager stuck in LIMITED. Delegate to the helper only on events
+# where a transient DHCP DNS fallback or cleanup is needed.
+
+iface=${1:-}
+action=${2:-}
+
+case "$action" in
+down | connectivity-change | dns-change) ;;
+*) exit 0 ;;
+esac
+
+helper=/usr/share/hexciri/bin/hexciri-network-captive-dns
+[[ -x $helper ]] || exit 0
+exec "$helper" "$iface" "$action"
