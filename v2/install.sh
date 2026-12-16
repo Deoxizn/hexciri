@@ -4061,6 +4061,9 @@ place_staged_system_file "default/systemd/system/hexciri-high-memory.service" "$
 place_staged_system_file "etc/systemd/system/hexciri-hibernate-swap.service" "$_SYSROOT/etc/systemd/system/hexciri-hibernate-swap.service" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/system/systemd-logind.service.d/10-hexciri-hibernate-swap.conf" "$_SYSROOT/etc/systemd/system/systemd-logind.service.d/10-hexciri-hibernate-swap.conf" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/user/session.slice.d/10-hexciri.conf" "$_SYSROOT/etc/systemd/user/session.slice.d/10-hexciri.conf" 644 _USER_CHANGED
+# Upstream #23399: the screen-sharing portal follows PipeWire, so it restarts
+# with it instead of holding a stale connection.
+place_staged_system_file "etc/systemd/user/xdg-desktop-portal-hyprland.service.d/10-hexciri-pipewire.conf" "$_SYSROOT/etc/systemd/user/xdg-desktop-portal-hyprland.service.d/10-hexciri-pipewire.conf" 644 _USER_CHANGED
 # Patch 63: THP madvise + journal cap 100M.
 place_staged_system_file "etc/systemd/journald.conf.d/10-hexciri.conf" "$_SYSROOT/etc/systemd/journald.conf.d/10-hexciri.conf" 644 _JOURNALD_CHANGED
 place_staged_system_file "etc/tmpfiles.d/hexciri-thp.conf" "$_SYSROOT/etc/tmpfiles.d/hexciri-thp.conf" 644 _THP_CHANGED
