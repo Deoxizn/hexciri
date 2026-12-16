@@ -53,5 +53,6 @@ if hl.get_config("misc.startup_hold_layer") ~= nil then
 end
 
 hl.on("hyprland.start", function()
-  hl.exec_cmd("quickshell --path /usr/share/hexciri/default/splash/ui/greeter.qml; hyprctl dispatch 'hl.dsp.exit()'")
+  -- Force Wayland: the greeter is a Quickshell layer surface, never X11.
+  hl.exec_cmd("QT_QPA_PLATFORM=wayland quickshell --path /usr/share/hexciri/default/splash/ui/greeter.qml; hyprctl dispatch 'hl.dsp.exit()'")
 end)
