@@ -513,6 +513,9 @@ cat > "$FORK_OUT/bin/hexciri-update-available" <<'AVAIL_EOF'
 set -euo pipefail
 
 updates=()
+# A failed dev fetch with nothing known from the cached ref is a failed check,
+# not "up to date": the shared poller keeps its state and retries.
+check_failed=0
 # Hexciri (2026-11-24, Devi: stock system-update icon stayed on after an
 # update): upstream omarchy-update-available fetched before rev-list, this
 # rewrite did not, so behind was counted against a stale upstream ref.
@@ -529,7 +532,9 @@ for _checkout in "${_checkouts[@]}"; do
   if [[ -d $_checkout/.git ]]; then
     upstream="$(git -C "$_checkout" rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null || true)"
     if [[ -n $upstream ]]; then
-      GIT_TERMINAL_PROMPT=0 timeout 10 git -C "$_checkout" fetch --quiet 2>/dev/null || true
+      if ! GIT_TERMINAL_PROMPT=0 timeout 10 git -C "$_checkout" fetch --quiet 2>/dev/null; then
+        check_failed=1
+      fi
       behind="$(git -C "$_checkout" rev-list --count "HEAD..$upstream" 2>/dev/null || echo 0)"
       if (( behind > 0 )); then
         commit_label=commits
@@ -543,7 +548,6 @@ unset _checkout _checkouts
 
 # checkupdates exits 2 when there is nothing to update; any other failure is a
 # failed check, not "up to date". Git-behind updates found above still win.
-check_failed=0
 check_status=0
 check_output=$(checkupdates --nocolor 2>/dev/null) || check_status=$?
 

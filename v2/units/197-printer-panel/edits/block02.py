@@ -30,15 +30,15 @@ changed = []
 REPLACEMENTS = [
     # pluginFirstPartyServiceFor gate: printer + battery may be looked up.
     ("shell/shell.qml",
-     '    var allowed = ["hexciri.idle", "hexciri.media", "hexciri.nightlight", "hexciri.notifications", "hexciri.remote-session"]\n',
-     '    var allowed = ["hexciri.idle", "hexciri.media", "hexciri.nightlight", "hexciri.notifications", "hexciri.remote-session", "hexciri.printer", "hexciri.battery"]\n',
+     '    var allowed = ["hexciri.system-update", "hexciri.idle", "hexciri.media", "hexciri.nightlight", "hexciri.notifications", "hexciri.remote-session"]\n',
+     '    var allowed = ["hexciri.system-update", "hexciri.idle", "hexciri.media", "hexciri.nightlight", "hexciri.notifications", "hexciri.remote-session", "hexciri.printer", "hexciri.battery"]\n',
      "facade allowed: printer + battery",
      None),
     # createScopedPluginShell: pre-construct the narrow proxies for the
     # two new services when the bar has bar capabilities.
     ("shell/shell.qml",
-     '      var serviceIds = ["hexciri.idle", "hexciri.media", "hexciri.nightlight", "hexciri.notifications", "hexciri.remote-session"]\n',
-     '      var serviceIds = ["hexciri.idle", "hexciri.media", "hexciri.nightlight", "hexciri.notifications", "hexciri.remote-session", "hexciri.printer", "hexciri.battery"]\n',
+     '      var serviceIds = ["hexciri.system-update", "hexciri.idle", "hexciri.media", "hexciri.nightlight", "hexciri.notifications", "hexciri.remote-session"]\n',
+     '      var serviceIds = ["hexciri.system-update", "hexciri.idle", "hexciri.media", "hexciri.nightlight", "hexciri.notifications", "hexciri.remote-session", "hexciri.printer", "hexciri.battery"]\n',
      "facade serviceIds: printer + battery",
      None),
     # pluginFirstPartyServiceFor: forward the printer/battery methods to
@@ -131,6 +131,7 @@ REPLACEMENTS = [
     ("shell/services/PluginFirstPartyServiceApi.qml",
      '  property bool stayAwake: false\n'
      '  property bool enabled: false\n'
+     '  property bool updateAvailable: false\n'
      '  property bool doNotDisturb: false\n'
      '  property var activePlayer: null\n'
      '  property var sourcePlayers: []\n'
@@ -138,6 +139,7 @@ REPLACEMENTS = [
      '  property var peers: []\n',
      '  property bool stayAwake: false\n'
      '  property bool enabled: false\n'
+     '  property bool updateAvailable: false\n'
      '  property bool doNotDisturb: false\n'
      '  property var activePlayer: null\n'
      '  property var sourcePlayers: []\n'

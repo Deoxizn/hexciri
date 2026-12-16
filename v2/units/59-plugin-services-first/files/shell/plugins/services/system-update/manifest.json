@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "hexciri.system-update",
+  "name": "Hexciri update",
+  "version": "1.0.0",
+  "author": "Hexciri",
+  "description": "Indicates available Hexciri updates",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Hexciri update",
+    "description": "Indicates available Hexciri updates",
+    "category": "System",
+    "allowMultiple": false
+  }
+}

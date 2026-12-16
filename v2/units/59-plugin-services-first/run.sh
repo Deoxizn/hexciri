@@ -32,5 +32,10 @@ if command -v qmllint >/dev/null 2>&1; then
 else
   info_once qmllint-missing "qmllint not found (intentionally not in PATH), skipping QML parse checks"
 fi
+# The system-update widget is one shared service now, not a per-monitor bar
+# widget (upstream #23121): drop the old widget and its manifest.
+rm -f "$FORK_OUT/shell/plugins/bar/widgets/SystemUpdate.qml" \
+  "$FORK_OUT/shell/plugins/bar/widgets/SystemUpdate.manifest.json"
+
 printf 'plugin services first patch: %d file edits applied\n' "$CHANGED"
 info "  patch 59: plugin services before panels/widgets (PR #20396)"
