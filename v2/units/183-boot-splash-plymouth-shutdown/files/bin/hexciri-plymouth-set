@@ -1,0 +1,13 @@
+#!/bin/bash
+
+# omarchy:summary=Keep legacy Plymouth theme hooks working without changing the splash
+# omarchy:args=[background foreground logo.png]
+# omarchy:hidden=true
+
+# A custom theme-set hook may still call the old command with a background, a
+# foreground and a logo PNG. It must not break the hook, and it must not change
+# the splash either: theme switches apply colors from colors.toml now.
+printf '%s\n' \
+  'hexciri plymouth set is deprecated and does nothing. Remove it from your theme-set hook.' \
+  'Theme switches now apply splash colors from colors.toml (splash_background and splash_foreground override the defaults). The old logo PNG is ignored.' >&2
+exit 0
