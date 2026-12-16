@@ -4069,6 +4069,9 @@ place_staged_system_file "etc/systemd/journald.conf.d/10-hexciri.conf" "$_SYSROO
 place_staged_system_file "etc/tmpfiles.d/hexciri-thp.conf" "$_SYSROOT/etc/tmpfiles.d/hexciri-thp.conf" 644 _THP_CHANGED
 # Patch 64: NMI watchdog off.
 place_staged_system_file "etc/sysctl.d/99-hexciri-nmi-watchdog.conf" "$_SYSROOT/etc/sysctl.d/99-hexciri-nmi-watchdog.conf" 644 _SYSCTL_CHANGED
+# Motorcomm YT6801 Ethernet: runtime PM so the NIC and its root port can reach
+# D3cold when unplugged (upstream #23247).
+place_staged_system_file "etc/udev/rules.d/60-hexciri-motorcomm-pm.rules" "$_SYSROOT/etc/udev/rules.d/60-hexciri-motorcomm-pm.rules" 644
 # Patch 143: desktop VM/split-lock/network sysctl (upstream #20729 as corrected by #20749).
 place_staged_system_file "etc/sysctl.d/99-hexciri-desktop.conf" "$_SYSROOT/etc/sysctl.d/99-hexciri-desktop.conf" 644 _DESKTOP_SYSCTL_CHANGED
 # Patch 65: balanced profile stays on balance_performance on battery.
