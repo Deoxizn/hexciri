@@ -4126,6 +4126,25 @@ else
 fi
 unset _LOWMEM_MEMINFO _LOWMEM_GENERATOR _LOWMEM_TOTAL_KIB
 
+# The RAM-tiered tuning is computed by the staged script itself: the zram
+# profile, swappiness and kswapd watermark by MemTotal, plus the <=8 GiB
+# MemoryMin floors. Nothing ran it before, so >16 GiB machines never got
+# their watermark and stayed at the kernel default of 10. It is idempotent
+# and writes only under /etc, so run it on every install and update re-run,
+# after the placement above (which otherwise removes 12/16 GiB confs).
+if [ -f "$HEXCIRI_PATH/install/hardware/low-memory.sh" ]; then
+  if sudo env HEXCIRI_SYSCTL_DIR="$_SYSROOT/etc/sysctl.d" \
+    HEXCIRI_ZRAM_DIR="$_SYSROOT/etc/systemd/zram-generator.conf.d" \
+    HEXCIRI_SYSTEMD_DIR="$_SYSROOT/etc/systemd" \
+    bash "$HEXCIRI_PATH/install/hardware/low-memory.sh"; then
+    info "Applied RAM-tiered memory tuning (zram, swappiness, watermark)"
+  else
+    warn "RAM-tiered memory tuning failed; confs it wrote apply at the next boot"
+  fi
+else
+  warn "install/hardware/low-memory.sh missing, RAM-tiered memory tuning skipped"
+fi
+
 # Patch 81: Intel HWP dynamic boost (PR #20377). Boot-only tmpfiles
 # write of 1 to hwp_dynamic_boost; a silent no-op where the sysfs
 # node does not exist (AMD, ARM, older Intel).
@@ -4232,6 +4251,15 @@ if [ "$_LOWMEM_ZRAM_CHANGED" = "1" ] && [ -f "$_SYSROOT/etc/systemd/zram-generat
     warn "zram0 is in use, new zram sizing applies on next boot"
   fi
   unset _LOWMEM_ZRAM_USED
+fi
+# low-memory.sh writes the RAM-tiered kswapd watermark directly; apply it now
+# instead of waiting for the next boot.
+if [ -f "$_SYSROOT/etc/sysctl.d/99-hexciri-watermark.conf" ]; then
+  if [ -x /usr/lib/systemd/systemd-sysctl ]; then
+    sudo /usr/lib/systemd/systemd-sysctl --prefix=vm.watermark_scale_factor 2>/dev/null && info "Applied kswapd watermark scale" || warn "could not apply the kswapd watermark, it applies at the next boot"
+  else
+    sudo sysctl -q -p "$_SYSROOT/etc/sysctl.d/99-hexciri-watermark.conf" 2>/dev/null && info "Applied kswapd watermark scale" || warn "could not apply the kswapd watermark, it applies at the next boot"
+  fi
 fi
 # THP madvise + power-profiles seed: tmpfiles --create is idempotent
 # by nature (creates what is missing, rewrites the sysfs value to the
