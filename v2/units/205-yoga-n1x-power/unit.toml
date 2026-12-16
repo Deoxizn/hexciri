@@ -1,0 +1,15 @@
+# New feature unit (2026-12-16): Lenovo Yoga Pro 9 15N1X11 boot power limit on
+# AC (upstream PR #23418). No earlier unit owns the UCSI renegotiation helper or
+# its service, so this is a new feature unit.
+# Own-vs-upstream: Upstream #23418 port. The helper and service ship whole under
+# files/ (Hexciri command name and service name); the service placement is the
+# 205 block in install.sh. It runs only on the Yoga Pro 9 by DMI match (enable)
+# and is harmless elsewhere.
+id = "205-yoga-n1x-power"
+kind = "fork"
+group = "hardware"
+after = ["101-plain-repack.sh"]
+provides = ["hardware:yoga-n1x-power"]
+needs = []
+merges = []
+anchor_edit = true

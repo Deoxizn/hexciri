@@ -4060,6 +4060,9 @@ place_staged_system_file "default/systemd/system/hexciri-high-memory.service" "$
 # enables the service.
 place_staged_system_file "etc/systemd/system/hexciri-hibernate-swap.service" "$_SYSROOT/etc/systemd/system/hexciri-hibernate-swap.service" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/system/systemd-logind.service.d/10-hexciri-hibernate-swap.conf" "$_SYSROOT/etc/systemd/system/systemd-logind.service.d/10-hexciri-hibernate-swap.conf" 644 _SYSTEMD_CHANGED
+# Yoga Pro 9 N1X (upstream #23418): renegotiate the USB-C contract on AC
+# so firmware lifts its boot-time power budget. Enabled only on that model.
+place_staged_system_file "etc/systemd/system/hexciri-yoga-pro9-n1x-power.service" "$_SYSROOT/etc/systemd/system/hexciri-yoga-pro9-n1x-power.service" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/user/session.slice.d/10-hexciri.conf" "$_SYSROOT/etc/systemd/user/session.slice.d/10-hexciri.conf" 644 _USER_CHANGED
 # Upstream #23399: the screen-sharing portal follows PipeWire, so it restarts
 # with it instead of holding a stale connection.
