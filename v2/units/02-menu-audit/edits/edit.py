@@ -110,8 +110,9 @@ _lean = {
     "appearance.top-bar.position.right",
     "appearance.windows.corners", "appearance.windows.corners.theme",
     "appearance.windows.corners.sharp", "appearance.windows.corners.rounded",
-    "appearance.windows.transparency", "appearance.windows.transparency.opaque",
-    "appearance.windows.transparency.transparent", "appearance.windows.transparency.glassy",
+    # Window Opacity (opaque/transparent/glassy) stays in the menu: Glassy is
+    # the only place to turn it on for a whole session from the keyboard, and
+    # it still applies opacity with animations off (unit 116 only gates blur).
     "appearance.dock.autohide", "appearance.dock.always-on",
     "appearance.dock.position", "appearance.dock.position.top",
     "appearance.dock.position.bottom", "appearance.dock.position.left",
