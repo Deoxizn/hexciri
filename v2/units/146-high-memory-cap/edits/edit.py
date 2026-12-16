@@ -60,20 +60,20 @@ mem = _read(mem_path)
 mem = _once(
     mem,
     "Wants=hexciri-high-memory.service",
-    "# Delegate cgroup v2 memory.low down to session.slice; see\n"
+    "# Delegate cgroup v2 memory.min down to session.slice; see\n"
     "# /etc/systemd/system/user.slice.d/10-hexciri-memory.conf.\n"
     "[Service]\n"
-    "MemoryLow=768M\n",
+    "MemoryMin=1G\n",
     "# Pull in boot-time app-graphical.slice MemoryMax generation before any\n"
     "# user@<uid>.service starts (no-op below 56 GiB via ConditionMemory), and\n"
-    "# delegate cgroup v2 memory.low down to session.slice; see\n"
+    "# delegate cgroup v2 memory.min down to session.slice; see\n"
     "# /etc/systemd/system/user.slice.d/10-hexciri-memory.conf.\n"
     "[Unit]\n"
     "Wants=hexciri-high-memory.service\n"
     "After=hexciri-high-memory.service\n"
     "\n"
     "[Service]\n"
-    "MemoryLow=768M\n",
+    "MemoryMin=1G\n",
     "20-hexciri-memory.conf Wants/After hexciri-high-memory.service",
 )
 if mem != _read(mem_path):

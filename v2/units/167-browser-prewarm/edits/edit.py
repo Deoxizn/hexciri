@@ -27,6 +27,14 @@ REPLACEMENTS = [
      '  -- it starts after the D-Bus import above, out of the way of the first frame.\n'
      '  hl.exec_cmd("sleep 2; systemctl --user start hexciri-browser-prewarm.service")\n',
      "autostart: start the hidden browser after the D-Bus import"),
+    ("etc/systemd/user/hexciri-browser-prewarm.service",
+     "[Service]\nType=exec\nExecStart=/usr/share/hexciri/bin/hexciri-launch-browser-prewarm\n",
+     "[Service]\nType=exec\n"
+     "# On 64 GB machines app-graphical.slice is capped; the hidden browser belongs\n"
+     "# with every other app under that cap instead of escaping it in app.slice.\n"
+     "Slice=app-graphical.slice\n"
+     "ExecStart=/usr/share/hexciri/bin/hexciri-launch-browser-prewarm\n",
+     "prewarm: the hidden browser joins app-graphical.slice"),
     ("default/i18n/en/cli.json",
      '  "browser.notFoundHint": "Install a browser or set one with: hexciri default browser <browser>",\n',
      '  "browser.notFoundHint": "Install a browser or set one with: hexciri default browser <browser>",\n'

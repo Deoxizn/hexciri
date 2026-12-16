@@ -23,7 +23,7 @@ bash -n "$FORK_OUT/bin/hexciri-apply-high-memory" || die "bash -n failed on hexc
 grep -q '^ExecStart=/usr/share/hexciri/bin/hexciri-apply-high-memory$' "$FORK_OUT/default/systemd/system/hexciri-high-memory.service" || die "high-memory unit ExecStart is not /usr/share/hexciri/bin/hexciri-apply-high-memory"
 grep -q '^ConditionMemory=>=56G$' "$FORK_OUT/default/systemd/system/hexciri-high-memory.service" || die "high-memory unit lost ConditionMemory>=56G"
 grep -q '^Wants=hexciri-high-memory.service$' "$FORK_OUT/etc/systemd/system/user@.service.d/20-hexciri-memory.conf" || die "20-hexciri-memory.conf lost Wants=hexciri-high-memory.service"
-grep -q '^MemoryLow=768M$' "$FORK_OUT/etc/systemd/system/user@.service.d/20-hexciri-memory.conf" || die "20-hexciri-memory.conf lost MemoryLow=768M (patch 62)"
+grep -q '^MemoryMin=1G$' "$FORK_OUT/etc/systemd/system/user@.service.d/20-hexciri-memory.conf" || die "20-hexciri-memory.conf lost MemoryMin=1G (patch 62)"
 bash -n "$INSTALLER_DIR/install.sh" || die "bash -n failed on patched install.sh"
 if grep -r 'omarchy' "$FORK_OUT/bin/hexciri-apply-high-memory" "$FORK_OUT/default/systemd/system/hexciri-high-memory.service" 2>/dev/null; then
   die "upstream 'omarchy' reference survived in the high-memory files"

@@ -39,11 +39,19 @@ HEXCIRI_MEMINFO="$_tmp/meminfo" HEXCIRI_SYSCTL_DIR="$_tmp/sysctl" HEXCIRI_ZRAM_D
 grep -Fqx 'MemoryMin=12.5%' "$_tmp/systemd/system/user.slice.d/zz-hexciri-low-memory.conf" || die "8 GiB did not scale user.slice MemoryMin"
 grep -Fqx '[Service]' "$_tmp/systemd/system/user@.service.d/zz-hexciri-low-memory.conf" || die "user@.service floor is not a Service section"
 grep -Fqx '[Slice]' "$_tmp/systemd/user/session.slice.d/zz-hexciri-low-memory.conf" || die "session.slice floor is not a Slice section"
+printf 'MemTotal: 16000000 kB\n' >"$_tmp/meminfo"
+HEXCIRI_MEMINFO="$_tmp/meminfo" HEXCIRI_SYSCTL_DIR="$_tmp/sysctl" HEXCIRI_ZRAM_DIR="$_tmp/zram" \
+  HEXCIRI_SYSTEMD_DIR="$_tmp/systemd" HEXCIRI_ZRAM_GENERATOR=/bin/true \
+  bash "$FORK_OUT/install/hardware/low-memory.sh"
+[ -e "$_tmp/zram/95-hexciri-low-memory.conf" ] || die "16 GiB did not get the compressed-swap profile"
+[ ! -e "$_tmp/sysctl/99-hexciri-watermark.conf" ] || die "16 GiB wrote a watermark override"
 printf 'MemTotal: 32000000 kB\n' >"$_tmp/meminfo"
 HEXCIRI_MEMINFO="$_tmp/meminfo" HEXCIRI_SYSCTL_DIR="$_tmp/sysctl" HEXCIRI_ZRAM_DIR="$_tmp/zram" \
   HEXCIRI_SYSTEMD_DIR="$_tmp/systemd" HEXCIRI_ZRAM_GENERATOR=/bin/true \
   bash "$FORK_OUT/install/hardware/low-memory.sh"
 [ ! -e "$_tmp/systemd/system/user.slice.d/zz-hexciri-low-memory.conf" ] || die "32 GiB kept the scaled MemoryMin floor"
+[ ! -e "$_tmp/zram/95-hexciri-low-memory.conf" ] || die "32 GiB kept the compressed-swap profile"
+grep -Fqx 'vm.watermark_scale_factor=50' "$_tmp/sysctl/99-hexciri-watermark.conf" || die "32 GiB did not scale the watermark to 50"
 rm -rf "$_tmp"
 
 # No numeric summary: new files are mirrored from files/ by the runner
