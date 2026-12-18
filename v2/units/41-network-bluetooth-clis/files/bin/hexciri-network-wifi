@@ -910,6 +910,7 @@ def cmd_connect(args: list[str], as_json: bool) -> int:
                     check=True,
                     timeout=30,
                 )
+                run_cmd(["nmcli", "connection", "modify", "uuid", con_uuid, "connection.autoconnect", "yes"], check=True)
             except BaseException:
                 cleanup_cancelled_connection(con_uuid)
                 raise
