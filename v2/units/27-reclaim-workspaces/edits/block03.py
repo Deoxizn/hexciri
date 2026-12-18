@@ -30,3 +30,8 @@ edit('\n  if changed then\n    if focused_window and hl.get_window("address:" ..
      'monitor-workspaces hunk 2')
 
 print("monitor focus return: %d edits applied" % changed)
+
+# The lock-focus hint is Hexciri's; no omarchy-named path in the placed tree.
+edit('local lock_focus_file = runtime and signature and runtime .. "/hypr/" .. signature .. "/omarchy-lock-focus"',
+     'local lock_focus_file = runtime and signature and runtime .. "/hypr/" .. signature .. "/hexciri-lock-focus"',
+     "lock focus hint uses the Hexciri name")
