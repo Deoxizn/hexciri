@@ -317,17 +317,12 @@ cat > "$FORK_OUT/bin/hexciri-update-system-pkgs" <<'SYSPKGS_EOF'
 # then one closing line. A .pacnew in /etc gets one warning line.
 set -e
 
-# Arch split .NET 10 out of dotnet-runtime when 11 took the name, and pacman
-# won't pull it in for Pinta by itself.
-also=()
-pacman -Q pinta &>/dev/null && also=(--needed dotnet-runtime-10.0)
-
 # The conflict handler's last resort: pacman puts its questions to the person
 # running the update instead of answering them itself. Nothing here may capture
 # a stream, because an upgrade without --noconfirm prompts on stderr. The
 # handler has already said why, so no heading here either.
 if [[ ${HEXCIRI_UPDATE_CONFLICT:-} == 1 && ${HEXCIRI_UPDATE_INTERACTIVE:-} == 1 ]]; then
-  exec hexciri-update-pacman -Syu --overwrite '/usr/share/hexciri/*' "${also[@]}"
+  exec hexciri-update-pacman -Syu --overwrite '/usr/share/hexciri/*'
 fi
 
 # Standalone interactive run only: eos-update --aur. In a normal
@@ -405,7 +400,7 @@ fi
 # pacman skips). Never claim "updated (1)" when nothing was upgraded.
 _su_log="$(mktemp /tmp/hexciri-syspkgs-su.XXXXXX)"
 LC_ALL=C hexciri-update-pacman -Su --noconfirm \
-  --overwrite '/usr/share/hexciri/*' "${also[@]}" 2>"$errors" | tee "$_su_log"
+  --overwrite '/usr/share/hexciri/*' 2>"$errors" | tee "$_su_log"
 _su_status="${PIPESTATUS[0]}"
 if [[ "$_su_status" == "0" ]]; then
   cat "$errors" >&2
@@ -438,7 +433,7 @@ if [[ "$_su_status" == "0" ]]; then
       if [[ "$_requ" != "0" ]]; then
         _su_log2="$(mktemp /tmp/hexciri-syspkgs-su2.XXXXXX)"
         LC_ALL=C hexciri-update-pacman -Su --noconfirm \
-          --overwrite '/usr/share/hexciri/*' "${also[@]}" 2>"$errors" | tee "$_su_log2"
+          --overwrite '/usr/share/hexciri/*' 2>"$errors" | tee "$_su_log2"
         _su2_status="${PIPESTATUS[0]}"
         if [[ "$_su2_status" == "0" ]]; then
           _upgraded="$(grep -cE '(\\([0-9]+/[0-9]+\\) )?upgrading ' "$_su_log2" 2>/dev/null || true)"

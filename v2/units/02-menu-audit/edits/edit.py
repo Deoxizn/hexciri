@@ -703,3 +703,13 @@ if "share.pathMissing" not in _catalog:
         with open(catalog, "w") as f:
             f.write(_catalog.replace(_anchor, _anchor + '  "share.pathMissing": "Path does not exist: %1",\n', 1))
         changed.append("cli.json share.pathMissing")
+
+# 6. Pinta is no longer shipped (upstream #23644): drop it from the media tip.
+with open(catalog) as f:
+    _catalog2 = f.read()
+_tip_old = '"ownerSetup.tip.media": "Edit images with Pinta, trim videos with Omacut, docs with LibreOffice",'
+_tip_new = '"ownerSetup.tip.media": "Edit images, trim videos with Omacut, docs with LibreOffice",'
+if _tip_old in _catalog2:
+    with open(catalog, "w") as f:
+        f.write(_catalog2.replace(_tip_old, _tip_new, 1))
+    changed.append("cli.json media tip without Pinta")
