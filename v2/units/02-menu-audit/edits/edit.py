@@ -663,3 +663,43 @@ for c in changed:
     print("menu audit: " + c)
 if not changed:
     print("menu audit: no changes needed")
+
+# 5. Share menu: validate paths before launching LocalSend (upstream
+# #19492). A missing path is named in a notification and nothing launches;
+# relative paths become absolute while symlink names are kept.
+share = root + "/bin/hexciri-menu-share"
+with open(share) as f:
+    _share = f.read()
+_share_old = '''elif (($# > 0)); then
+  FILE_ARRAY=("$@")
+'''
+_share_new = '''elif (($# > 0)); then
+  FILE_ARRAY=()
+  for path in "$@"; do
+    if [[ ! -e $path ]]; then
+      message=$(hexciri-i18n share.pathMissing "$path")
+      echo "$message" >&2
+      hexciri-notification-send -g "" -u critical "$(hexciri-i18n share.couldNot)" "$message"
+      exit 1
+    fi
+    # Keep symlink names while making paths absolute for the user service.
+    if [[ $path != /* ]]; then
+      path=$PWD/$path
+    fi
+    FILE_ARRAY+=("$path")
+  done
+'''
+if _share_old in _share:
+    with open(share, "w") as f:
+        f.write(_share.replace(_share_old, _share_new, 1))
+    changed.append("menu-share validates paths before LocalSend")
+
+catalog = root + "/default/i18n/en/cli.json"
+with open(catalog) as f:
+    _catalog = f.read()
+if "share.pathMissing" not in _catalog:
+    _anchor = '  "share.folderTitle": "Share folder",\n'
+    if _anchor in _catalog:
+        with open(catalog, "w") as f:
+            f.write(_catalog.replace(_anchor, _anchor + '  "share.pathMissing": "Path does not exist: %1",\n', 1))
+        changed.append("cli.json share.pathMissing")
