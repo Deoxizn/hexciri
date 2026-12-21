@@ -1,0 +1,39 @@
+#!/bin/bash
+
+# omarchy:summary=Remove mise from an earlier Hexciri install (config, PATH, package)
+# omarchy:hidden=true
+
+# Non-fatal and logged. Never touches ~/.local/share/mise or a user's mise config.
+set -uo pipefail
+root=${HEXCIRI_MISE_ROOT:-}
+pacman_bin=${HEXCIRI_PACMAN_BIN:-pacman}
+sudo_bin=${HEXCIRI_SUDO_BIN:-sudo}
+home=${HEXCIRI_MISE_HOME:-$HOME}
+
+conf="$root/etc/mise/conf.d/hexciri-tools.toml"
+if [ -f "$conf" ]; then
+  "$sudo_bin" rm -f "$conf" && echo "Removed: $conf" || echo "could not remove $conf" >&2
+fi
+
+for env_file in "$root/etc/profile.d/hexciri.sh" "$root/usr/share/uwsm/env.d/10-hexciri"; do
+  [ -f "$env_file" ] || continue
+  grep -q 'mise/shims' "$env_file" || continue
+  "$sudo_bin" sed -i "s|:${home}/.local/share/mise/shims||g; s|${home}/.local/share/mise/shims:||g" "$env_file" &&
+    echo "Removed mise shims from $env_file" || echo "could not clean $env_file" >&2
+done
+
+for pkg in nodejs github-cli; do
+  if ! "$pacman_bin" -Q "$pkg" >/dev/null 2>&1; then
+    "$sudo_bin" "$pacman_bin" -S --needed --noconfirm "$pkg" && echo "Installed $pkg" || echo "could not install $pkg" >&2
+  fi
+done
+
+if "$pacman_bin" -Qi mise >/dev/null 2>&1; then
+  required=$("$pacman_bin" -Qi mise | awk -F': *' '/^Required By/{print $2; exit}')
+  if [ "$required" = "None" ] || [ -z "$required" ]; then
+    "$sudo_bin" "$pacman_bin" -Rns --noconfirm mise >/dev/null 2>&1 && echo "Removed mise" || echo "could not remove mise" >&2
+  else
+    echo "mise stays installed: $required"
+  fi
+fi
+exit 0

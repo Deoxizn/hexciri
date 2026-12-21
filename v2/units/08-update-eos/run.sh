@@ -574,3 +574,9 @@ info "  update: hexciri-update patched (eos-update --aur, no snapshot, Hexciri s
 # "  update: ..." lines and the legacy patch prints no numeric
 # summary; CHANGED here counts only "patched: " lines (none in
 # this unit's blocks), so there is nothing to total.
+
+# mise cleanup on a real update only. The sim sets no patch-count file, so the
+# host running the sim is never touched; the helper has its own fixture.
+if [ -n "${HEXCIRI_PATCH_COUNT_FILE:-}" ] && [ -f "$FORK_OUT/bin/hexciri-mise-cleanup" ]; then
+  bash "$FORK_OUT/bin/hexciri-mise-cleanup" || true
+fi
