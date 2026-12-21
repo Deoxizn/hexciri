@@ -3442,7 +3442,19 @@ TMP_UWSM="$(mktemp)"
 {
   printf 'HEXCIRI_PATH=/usr/share/hexciri\n'
   printf 'OMARCHY_PATH=/usr/share/hexciri\n'
-  printf 'PATH=/usr/share/hexciri/bin:%s/.local/bin:%s\n' "$HOME" "$PATH"
+  # Deterministic PATH: drop mise shims and duplicates, so repeated updates
+  # cannot stack entries.
+  _clean_path=""
+  _old_ifs=$IFS; IFS=:
+  for _dir in $PATH; do
+    case $_dir in ""|*/.local/share/mise/shims) continue ;; esac
+    case ":$_clean_path:" in *":$_dir:"*) continue ;; esac
+    _clean_path="${_clean_path:+$_clean_path:}$_dir"
+  done
+  IFS=$_old_ifs
+  unset _dir
+  printf 'PATH=/usr/share/hexciri/bin:%s/.local/bin:%s\n' "$HOME" "$_clean_path"
+  unset _clean_path _old_ifs
   # Patch 147: shader cache caps (upstream #20731). Raise Mesa and NVIDIA
   # shader cache caps from their 1 GiB defaults to 4 GiB to avoid shader
   # eviction and recompile stutters. ${VAR:-...} lets a user override win.
@@ -3635,7 +3647,7 @@ info "PASS: GlobalShortcut appid omarchy agrees with helpers.lua omarchy: dispat
 
 # Menu / dock / terminal / file manager essentials: Super+Space, Super+Alt+Space,
 # Super+Return and Super+Shift+F all go through these.
-for _bin in hexciri hexciri-menu hexciri-shell hexciri-launch-terminal hexciri-launch-files hexciri-launch-files-cwd hexciri-done hexciri-restart-terminal hexciri-update hexciri-update-hexciri hexciri-update-system-pkgs hexciri-mise-install hexciri-mise-default-tools hexciri-update-available; do
+for _bin in hexciri hexciri-menu hexciri-shell hexciri-launch-terminal hexciri-launch-files hexciri-launch-files-cwd hexciri-done hexciri-restart-terminal hexciri-update hexciri-update-hexciri hexciri-update-system-pkgs hexciri-update-available; do
   [ -x "$HEXCIRI_PATH/bin/$_bin" ] || die "missing bin (Super+Space apps / Super+Alt+Space menu / update will fail): $_bin"
 done
 unset _bin
