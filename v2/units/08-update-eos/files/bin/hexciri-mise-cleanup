@@ -31,16 +31,17 @@ done
 if "$pacman_bin" -Qi mise >/dev/null 2>&1; then
   required=$("$pacman_bin" -Qi mise | awk -F': *' '/^Required By/{print $2; exit}')
   if [ "$required" = "None" ] || [ -z "$required" ]; then
-    if "$sudo_bin" "$pacman_bin" -Rns --noconfirm mise >/dev/null 2>&1; then
-      echo "Removed mise"
-      # The data dir is regenerated if mise is ever reinstalled. The user's
-      # own ~/.config/mise is kept whatever happens.
-      rm -rf -- "$home/.local/share/mise" && echo "Removed $home/.local/share/mise"
-    else
-      echo "could not remove mise" >&2
-    fi
+    "$sudo_bin" "$pacman_bin" -Rns --noconfirm mise >/dev/null 2>&1 && echo "Removed mise" || echo "could not remove mise" >&2
   else
     echo "mise stays installed: $required"
   fi
+fi
+
+# The data dir is regenerated if mise is ever reinstalled. Drop it whenever the
+# package is absent at the end, whether this run removed it or it was already
+# gone; keep it only while mise remains installed. The user's own
+# ~/.config/mise is never touched.
+if ! "$pacman_bin" -Qi mise >/dev/null 2>&1; then
+  rm -rf -- "$home/.local/share/mise" && echo "Removed $home/.local/share/mise"
 fi
 exit 0
