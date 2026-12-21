@@ -531,7 +531,6 @@ installer_tree_sha() {
     done
     _hash_tree_rel v2/lib
     _hash_rel_file v2/hexciri-update-hexciri
-    _hash_rel_file v2/hexciri-tools.toml
   } | LC_ALL=C sort | sha256sum | cut -d' ' -f1 | { read -r _s; printf 'hexciri-tree-v2:%s\n' "$_s"; }
 }
 # installer_tree_sha_legacy(): the pre-Phase-2 (fec3b46^) installer tree
@@ -649,7 +648,6 @@ system_fingerprint() {
     sed -n '/^# --- Preflight ---/,/^# --- Fork cache check/p' <(_synced_file v2/install.sh)
     sed -n '/^# --- mise + Hexciri tools config/,/^# --- Place the forked tree to its install targets ---/p' <(_synced_file v2/install.sh) | grep -vF 'binds_chain_ok "$FORK_OUT"'
     _hash_rel_file v2/hexciri-base.packages
-    _hash_rel_file v2/hexciri-tools.toml
   } | sha256sum | cut -d' ' -f1
 }
 # --print-fingerprints: no side effects, used by hexciri-update-hexciri
@@ -1153,7 +1151,6 @@ CORE_PKGS=(
   # is the Hexciri system monitor instead. fastfetch's Hexciri config is
   # placed in the default apps step below (config/fastfetch/config.jsonc).
   python python-gobject lua51 luarocks
-  mise # Phase 2 2026-11-24: reinstall mise so the rest of the Omarchy scripts work (mise up, lazy tools from /etc/mise/conf.d/hexciri-tools.toml)
   kitty
   udisks2
   noto-fonts noto-fonts-cjk noto-fonts-emoji ttf-jetbrains-mono-nerd woff2-font-awesome terminus-font
@@ -2910,23 +2907,6 @@ else
   fi
 fi # end patch guard: compat wiring + all fork patches
 
-# --- mise + Hexciri tools config (Phase 2, 2026-11-24) ---
-# mise was out of scope in the Phase 1 base; reinstall it so the rest of the
-# Omarchy scripts work. /etc/mise/conf.d/hexciri-tools.toml is the trimmed
-# upstream tools config: node, uv, gh, lazy, no AI agent CLIs, no Herdr.
-step "Installing mise + Hexciri tools config (/etc/mise/conf.d/hexciri-tools.toml)"
-if [ -f "$HEXCIRI_REPO_ROOT/v2/hexciri-tools.toml" ]; then
-  sudo install -Dm644 "$HEXCIRI_REPO_ROOT/v2/hexciri-tools.toml" /etc/mise/conf.d/hexciri-tools.toml && info "  mise tools config installed: /etc/mise/conf.d/hexciri-tools.toml (node, uv, gh, lazy; no AI agents, no Herdr)" || warn "  could not install /etc/mise/conf.d/hexciri-tools.toml, mise tools config missing"
-else
-  warn "  v2/hexciri-tools.toml not in the installer tree, mise tools config not installed"
-fi
-if command -v mise >/dev/null 2>&1; then
-  MISE_OFFLINE=true MISE_LOG_LEVEL=error mise reshim --system 2>/dev/null || warn "  mise reshim --system failed, lazy shims may be stale"
-  MISE_OFFLINE=true MISE_LOG_LEVEL=error mise reshim 2>/dev/null || warn "  mise reshim failed"
-  info "  mise: $(mise --version 2>/dev/null || echo present)"
-else
-  warn "  mise not installed, Omarchy scripts that call mise will fail (pacman: mise)"
-fi
 
 # --- THPM + steam-adwaita (Phase 2, 2026-11-24, Devi: THPM in the theme hook) ---
 # THPM (Theme Hook Plugin Manager, OldJobobo/thpm) was kicked off AUR:
@@ -3449,12 +3429,6 @@ case ":$PATH:" in
   *:"$HOME"/.local/bin:*) ;;
   *) export PATH="$HOME/.local/bin:$PATH" ;;
 esac
-# mise lazy shims live here (upstream env-bootstrap already adds this dir to
-# the interactive PATH; profile.d adds it for logins and uwsm sessions too).
-case ":$PATH:" in
-  *:"$HOME"/.local/share/mise/shims:*) ;;
-  *) export PATH="$HOME/.local/share/mise/shims:$PATH" ;;
-esac
 EOF
 sudo install -Dm644 "$TMP_PROFILE" /etc/profile.d/hexciri.sh
 rm -f "$TMP_PROFILE"
@@ -3468,7 +3442,7 @@ TMP_UWSM="$(mktemp)"
 {
   printf 'HEXCIRI_PATH=/usr/share/hexciri\n'
   printf 'OMARCHY_PATH=/usr/share/hexciri\n'
-  printf 'PATH=/usr/share/hexciri/bin:%s/.local/bin:%s/.local/share/mise/shims:%s\n' "$HOME" "$HOME" "$PATH"
+  printf 'PATH=/usr/share/hexciri/bin:%s/.local/bin:%s\n' "$HOME" "$PATH"
   # Patch 147: shader cache caps (upstream #20731). Raise Mesa and NVIDIA
   # shader cache caps from their 1 GiB defaults to 4 GiB to avoid shader
   # eviction and recompile stutters. ${VAR:-...} lets a user override win.
@@ -3851,7 +3825,6 @@ grep -q 'hexciri-update-hexciri' "$HEXCIRI_PATH/bin/hexciri-update" || die "hexc
 grep -q 'hexciri-update-pkg-prune' "$HEXCIRI_PATH/bin/hexciri-update" || die "hexciri-update does not call hexciri-update-pkg-prune (Prune package cache, dropped with the snapshot step 2026-11-24)"
 grep -q 'paccache -rk2' "$HEXCIRI_PATH/bin/hexciri-update-pkg-prune" || die "hexciri-update-pkg-prune does not run paccache -rk2"
 grep -q 'No orphaned packages' "$HEXCIRI_PATH/bin/hexciri-update-orphan-pkgs" || die "hexciri-update-orphan-pkgs has no section when there are no orphans"
-grep -q 'All tools are up to date' "$HEXCIRI_PATH/bin/hexciri-update-mise" || die "hexciri-update-mise has no quiet one-line status"
 grep -q 'Packages not in AUR: thpm' "$HEXCIRI_PATH/bin/hexciri-update-aur-pkgs" || die "hexciri-update-aur-pkgs does not suppress the thpm AUR warning"
 grep -q 'Updating Hexciri' "$HEXCIRI_PATH/bin/hexciri-update-hexciri" || die "hexciri-update-hexciri has no themed Updating Hexciri header"
 grep -q 'Hexciri installer sha: installed' "$HEXCIRI_PATH/bin/hexciri-update-hexciri" && die "hexciri-update-hexciri still prints full installer shas on screen"
@@ -3860,7 +3833,7 @@ grep -q 'Hexciri is up to date' "$HEXCIRI_PATH/bin/hexciri-update-hexciri" || di
 grep -q 'HEXCIRI_UPDATE_UNATTENDED=1' "$HEXCIRI_PATH/bin/hexciri-update" || die "hexciri-update does not go unattended after the start confirm (yay inside eos-update would prompt [Y/n])"
 grep -q 'System packages are up to date' "$HEXCIRI_PATH/bin/hexciri-update-system-pkgs" || die "hexciri-update-system-pkgs has no quiet up-to-date status line"
 grep -q 'AUR packages are up to date' "$HEXCIRI_PATH/bin/hexciri-update-aur-pkgs" || die "hexciri-update-aur-pkgs has no quiet up-to-date status line"
-for _sp in hexciri-update-pkg-prune hexciri-update-orphan-pkgs hexciri-update-mise hexciri-update-aur-pkgs hexciri-update-restart; do grep -qx 'echo' "$HEXCIRI_PATH/bin/$_sp" && die "$_sp still prints a bare blank line (update section spacing, 2026-11-24: the header's leading newline is the only separator)"; done
+for _sp in hexciri-update-pkg-prune hexciri-update-orphan-pkgs hexciri-update-aur-pkgs hexciri-update-restart; do grep -qx 'echo' "$HEXCIRI_PATH/bin/$_sp" && die "$_sp still prints a bare blank line (update section spacing, 2026-11-24: the header's leading newline is the only separator)"; done
 grep -q '_restart_needs_blank' "$HEXCIRI_PATH/bin/hexciri-update-restart" || die "hexciri-update-restart has no conditional top blank (update section spacing, 2026-11-24)"
 grep -q 'Hyprland config reloaded (hyprctl reload)' "$HEXCIRI_PATH/bin/hexciri-update-restart" || die "hexciri-update-restart does not reload Hyprland after the shell restart (emergency mode returns after every update, 2026-11-24)"
 grep -q 'hexciri-shell hexciri.system-update refresh' "$HEXCIRI_PATH/bin/hexciri-update-restart" || die "hexciri-update-restart does not refresh the system-update widget after an update (stock icon stays on up to 6h, 2026-11-24)"
@@ -3890,9 +3863,8 @@ grep -q "printf '.*hexciri-theme-ansi" "$HEXCIRI_PATH/bin/hexciri-show-done" && 
 head -1 "$HEXCIRI_PATH/logo.txt" | grep -q '▄███▄' || die "logo.txt is not the HEXCIRI v2 art (Devi's art, first line has ▄███▄)"
 grep -q '^ILoveCandy' /etc/pacman.conf || warn "  pacman bars: ILoveCandy NOT set in /etc/pacman.conf, pacman shows the plain bar"
 [ -f "$HEXCIRI_PATH/.installer-sha" ] || die "installer sha marker missing, hexciri-update-hexciri cannot tell if the installer changed"
-[ -f /etc/mise/conf.d/hexciri-tools.toml ] || warn "  mise tools config missing at /etc/mise/conf.d/hexciri-tools.toml (node/uv/gh lazy declarations)"
 info "PASS: menu audit verified (dead rows gone, audit bins present, shell IPC paths absolute)"
-info "PASS: update pipeline verified (Update > Hexciri row live, eos-update --aur engine, no snapshot, Hexciri self-update wired, mise tools config present)"
+info "PASS: update pipeline verified (Update > Hexciri row live, eos-update --aur engine, no snapshot, Hexciri self-update wired, no mise dependency)"
 # Dock pinned list (Devi 2026-11-23): Strata, Spotify, Brave Origin, Zed,
 # Kitty. hexciri-browser / hexciri-terminal are deliberately NOT pinned,
 # they are wrappers for Brave Origin / Kitty and would duplicate them.
@@ -4143,6 +4115,29 @@ if [ -f "$HEXCIRI_PATH/install/hardware/low-memory.sh" ]; then
   fi
 else
   warn "install/hardware/low-memory.sh missing, RAM-tiered memory tuning skipped"
+fi
+
+# mise is no longer Hexciri's tool manager (2026-12-21). Clean up what earlier
+# installs added: the tools config, the shims PATH, and the package if nothing
+# depends on it. User data under ~/.local/share/mise and a user's own mise
+# config are never touched.
+if [ -f /etc/mise/conf.d/hexciri-tools.toml ]; then
+  sudo rm -f /etc/mise/conf.d/hexciri-tools.toml && info "Removed: /etc/mise/conf.d/hexciri-tools.toml (mise is no longer used)" || warn "could not remove /etc/mise/conf.d/hexciri-tools.toml"
+fi
+for _mise_env in /etc/profile.d/hexciri.sh /usr/share/uwsm/env.d/10-hexciri; do
+  [ -f "$_mise_env" ] || continue
+  if grep -q 'mise/shims' "$_mise_env"; then
+    sudo sed -i "s|:${HOME}/.local/share/mise/shims||g; s|${HOME}/.local/share/mise/shims:||g" "$_mise_env" &&
+      info "Removed the mise shims from $_mise_env" || warn "could not clean mise shims from $_mise_env"
+  fi
+done
+unset _mise_env
+if command -v mise >/dev/null 2>&1 && pacman -Qi mise >/dev/null 2>&1; then
+  if [ "$(pacman -Qi mise | awk -F': *' '/^Required By/{print $2; exit}')" = "None" ]; then
+    sudo pacman -Rns --noconfirm mise >/dev/null 2>&1 && info "Removed the mise package (nothing depends on it)" || warn "could not remove the mise package, leaving it installed"
+  else
+    info "mise stays installed: another package depends on it"
+  fi
 fi
 
 # Patch 81: Intel HWP dynamic boost (PR #20377). Boot-only tmpfiles
@@ -6899,8 +6894,6 @@ command -v hexciri >/dev/null 2>&1 && hc_info "  cli: hexciri present" || warn "
 command -v checkupdates >/dev/null 2>&1 && hc_info "  update check: checkupdates present (update icon)" || warn "  update check: checkupdates NOT installed, update icon never shows"
 command -v eos-update >/dev/null 2>&1 && hc_info "  update engine: eos-update present (interactive standalone runs use it for repo + AUR)" || hc_info "  update engine: eos-update not installed, hexciri update uses pacman -Syu --noconfirm (EOS repo packages included, no snapshot)"
 grep -q '^ILoveCandy' /etc/pacman.conf 2>/dev/null && hc_info "  pacman bars: ILoveCandy on (Pac-Man eating dots)" || warn "  pacman bars: ILoveCandy NOT set in /etc/pacman.conf, pacman shows the plain bar"
-command -v mise >/dev/null 2>&1 && hc_info "  mise: $(mise --version 2>/dev/null || echo present)" || warn "  mise: NOT installed, Omarchy scripts that call mise will fail"
-[ -f /etc/mise/conf.d/hexciri-tools.toml ] && hc_info "  mise tools: /etc/mise/conf.d/hexciri-tools.toml present (node, uv, gh, lazy; no AI agents, no Herdr)" || warn "  mise tools: /etc/mise/conf.d/hexciri-tools.toml missing"
 [ -f "$HOME/.config/kitty/kitty.conf" ] && hc_info "  kitty config: ~/.config/kitty/kitty.conf present (theme include)" || warn "  kitty config: not placed, Kitty will not load theme colours"
 [ -d "$HEXCIRI_PATH/default/themed" ] && hc_info "  theme templates: default/themed present" || warn "  theme templates: default/themed missing, theme-set generates nothing"
 [ -f "$HEXCIRI_PATH/default/hypr/bindings/hexciri.lua" ] && [ -f "$HEXCIRI_PATH/default/hypr/apps/hexciri.lua" ] && hc_info "  hexciri lua: bindings/hexciri.lua + apps/hexciri.lua present (custom binds/rules only, Omarchy binds not duplicated)" || warn "  hexciri lua: custom binds/apps Lua missing, monocle cycle / TUI float / mpv+imv opacity will not load"

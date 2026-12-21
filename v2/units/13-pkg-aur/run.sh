@@ -37,3 +37,11 @@ for _f in hexciri-setup-security-sudoless-docker hexciri-launch-docker-tui; do
 done
 unset _f
 info "  pkg-aur: AUR-only installers now use pkg-aur-add (Heroic + 31 more), generic installers fall back repo -> AUR"
+
+# mise is gone from Hexciri (2026-12-21). The dev-env menu rows are removed by
+# unit 02, and these installers have no remaining caller in the fork.
+for _f in hexciri-install-dev-env hexciri-remove-dev-env hexciri-mise-install hexciri-mise-default-tools; do
+  rm -f "$FORK_OUT/bin/$_f"
+done
+unset _f
+info "  pkg-aur: removed the mise-based dev-env and mise helpers"

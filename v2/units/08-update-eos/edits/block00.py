@@ -259,7 +259,7 @@ print("  update: locales.json manual sites (%d) point at the repo, not hexciri.o
 # helper prints a truecolor escape, which echo -e / printf interpret.
 # Scope is the update presentation path only: update-* bins, show-logo,
 # show-done. Other bins keep their own colours.
-for _name in ["hexciri-update", "hexciri-update-system-pkgs", "hexciri-update-keyring", "hexciri-update-aur-pkgs", "hexciri-update-mise", "hexciri-update-dev", "hexciri-update-firmware", "hexciri-update-orphan-pkgs", "hexciri-update-pkg-prune", "hexciri-update-restart", "hexciri-update-analyze-logs", "hexciri-show-logo", "hexciri-show-done"]:
+for _name in ["hexciri-update", "hexciri-update-system-pkgs", "hexciri-update-keyring", "hexciri-update-aur-pkgs", "hexciri-update-dev", "hexciri-update-firmware", "hexciri-update-orphan-pkgs", "hexciri-update-pkg-prune", "hexciri-update-restart", "hexciri-update-analyze-logs", "hexciri-show-logo", "hexciri-show-done"]:
     _p = fork + "/bin/" + _name
     _t = read(_p)
     _t = _t.replace("\\e[32m", "$(hexciri-theme-ansi green)")

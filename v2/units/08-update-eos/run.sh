@@ -218,38 +218,6 @@ hexciri-pkg-drop "${orphans[@]}"
 ORPHAN_EOF
 info "  update: hexciri-update-orphan-pkgs rewritten (always a section, one line when none)"
 
-cat > "$FORK_OUT/bin/hexciri-update-mise" <<'MISE_EOF'
-#!/bin/bash
-
-# omarchy:summary=Update mise-managed tools
-
-if hexciri-cmd-present mise; then
-  echo -e "$(hexciri-theme-ansi green)\n$(hexciri-i18n update.mise)\e[0m"
-
-  # mise withholds releases younger than its cooldown, so tools stay behind for
-  # days after they ship. Running hexciri update is the user asking for current
-  # versions now, which is the same call the mup alias makes by hand.
-  # Quiet (2026-11-24, Devi): capture `mise up`, show one status line only,
-  # like the other sections. Failure still exits non-zero so hexciri-update
-  # sets mise_updated=0 and prints the retry hint at the end.
-  _mise_log="$(mktemp /tmp/hexciri-mise.XXXXXX)"
-  if MISE_MINIMUM_RELEASE_AGE=0 mise up >"$_mise_log" 2>&1; then
-    if grep -qi "up to date" "$_mise_log"; then
-      echo "All tools are up to date"
-    else
-      echo "Mise tools updated"
-      grep -iE "updated|installed" "$_mise_log" | sed 's/^/  /' || true
-    fi
-    rm -f "$_mise_log"
-  else
-    echo "ERROR: mise update failed, output:" >&2
-    cat "$_mise_log" >&2
-    rm -f "$_mise_log"
-    exit 1
-  fi
-fi
-MISE_EOF
-info "  update: hexciri-update-mise rewritten (quiet: one status line)"
 
 # Whole-file rewrites: keyring, system-pkgs, pacman guard, available.
 # The keyring file: Arch + EndeavourOS keyrings only. No Hexciri keyring
@@ -596,11 +564,11 @@ else
 fi
 
 # Every patched update script must still parse.
-for _f in hexciri-update hexciri-update-system-pkgs hexciri-update-keyring hexciri-update-aur-pkgs hexciri-update-mise hexciri-update-available hexciri-update-boot hexciri-update-analyze-logs hexciri-update-hexciri hexciri-update-pacman-guard hexciri-update-confirm hexciri-theme-ansi; do
+for _f in hexciri-update hexciri-update-system-pkgs hexciri-update-keyring hexciri-update-aur-pkgs hexciri-update-available hexciri-update-boot hexciri-update-analyze-logs hexciri-update-hexciri hexciri-update-pacman-guard hexciri-update-confirm hexciri-theme-ansi; do
   bash -n "$FORK_OUT/bin/$_f" || die "bash -n failed on patched $_f"
 done
 unset _f
-info "  update: hexciri-update patched (eos-update --aur, no snapshot, Hexciri self-update, mise, dracut log scan)"
+info "  update: hexciri-update patched (eos-update --aur, no snapshot, Hexciri self-update, dracut log scan)"
 
 # No numeric summary: 08's blocks print their own per-step
 # "  update: ..." lines and the legacy patch prints no numeric

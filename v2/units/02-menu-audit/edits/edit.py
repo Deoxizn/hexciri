@@ -97,7 +97,8 @@ else:
     print("menu: no dead rows found (already patched?)")
 
 # 1b. Menu lean (2026-11-24, Devi): Hexciri Settings now covers these
-# rows, so they leave Super+Alt+Space. Bar position/background, dock
+# rows, so they leave Super+Alt+Space. The dev-env rows go too: mise is gone
+# from Hexciri and nobody needs a menu to pacman -S go. Bar position/background, dock
 # position/autohide, window corners/transparency and DNS choices live
 # in Settings (Bar / Dock / Appearance / System tabs); the parents go
 # too, or they would be empty submenus. Install/Remove/Update/Learn/
@@ -118,6 +119,17 @@ _lean = {
     "appearance.dock.position.bottom", "appearance.dock.position.left",
     "appearance.dock.position.right",
     "setup.network.dns", "setup.network.dns.dhcp", "setup.network.dns.cloudflare",
+    "install.development.clojure", "install.development.dotnet", "install.development.elixir.elixir",
+    "install.development.go", "install.development.java", "install.development.javascript.bun",
+    "install.development.javascript.deno", "install.development.javascript.node",
+    "install.development.php.php", "install.development.python", "install.development.rails",
+    "install.development.scala", "install.development.zig",
+    "remove.development.clojure", "remove.development.dotnet", "remove.development.elixir.elixir",
+    "remove.development.elixir.phoenix", "remove.development.go", "remove.development.java",
+    "remove.development.javascript.bun", "remove.development.javascript.deno",
+    "remove.development.javascript.node", "remove.development.php.php",
+    "remove.development.python", "remove.development.rails", "remove.development.scala",
+    "remove.development.zig",
     "setup.network.dns.google", "setup.network.dns.alidns", "setup.network.dns.custom",
 }
 with open(menu) as _mf:
