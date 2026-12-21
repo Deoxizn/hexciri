@@ -40,7 +40,7 @@ info "  pkg-aur: AUR-only installers now use pkg-aur-add (Heroic + 31 more), gen
 
 # mise is gone from Hexciri (2026-12-21). The dev-env menu rows are removed by
 # unit 02, and these installers have no remaining caller in the fork.
-for _f in hexciri-install-dev-env hexciri-remove-dev-env hexciri-mise-install hexciri-mise-default-tools hexciri-install-hermes-cli hexciri-install-openclaw-cli hexciri-update-mise; do
+for _f in hexciri-install-dev-env hexciri-remove-dev-env hexciri-mise-install hexciri-mise-default-tools hexciri-update-mise; do
   rm -f "$FORK_OUT/bin/$_f"
 done
 unset _f
