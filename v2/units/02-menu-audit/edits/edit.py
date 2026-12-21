@@ -130,6 +130,10 @@ _lean = {
     "remove.development.javascript.node", "remove.development.php.php",
     "remove.development.python", "remove.development.rails", "remove.development.scala",
     "remove.development.zig",
+    "install.development.rust", "install.development.ocaml", "install.development.php.laravel",
+    "install.development.php.symfony", "install.development.elixir.phoenix",
+    "remove.development.rust", "remove.development.ocaml", "remove.development.php.laravel",
+    "remove.development.php.symfony", "remove.development.elixir.phoenix",
     "setup.network.dns.google", "setup.network.dns.alidns", "setup.network.dns.custom",
 }
 with open(menu) as _mf:
