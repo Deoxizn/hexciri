@@ -194,3 +194,34 @@ PY
 else
   die "default/hypr/bootstrap.lua not found in fork output, cannot wire the legacy module preload alias. Refusing to continue with a broken fork."
 fi
+
+# mise is gone from Hexciri (2026-12-21): its command wrappers and shims must
+# not stay on PATH, where they would shadow pacman's node/gh.
+python3 - "$FORK_OUT/default/bash/env-bootstrap" <<'PYEOF'
+import sys
+path = sys.argv[1]
+with open(path) as f:
+    s = f.read()
+start = s.find("# mise's command wrappers must precede")
+end_marker = "unset omarchy_wrapper_dir omarchy_wrapper_path omarchy_remaining_path omarchy_path_entry\n"
+if start != -1:
+    end = s.find(end_marker, start)
+    if end == -1:
+        sys.exit("env-bootstrap: mise wrapper block has no end")
+    s = s[:start] + s[end + len(end_marker):]
+    with open(path, "w") as f:
+        f.write(s)
+shim = ('case ":$PATH:" in\n'
+        '  *":$HOME/.local/share/mise/shims:"*) ;;\n'
+        '  *) PATH="${PATH:+$PATH:}$HOME/.local/share/mise/shims" ;;\n'
+        'esac\n')
+if shim in s:
+    s = s.replace(shim, "", 1)
+    s = s.replace("# what lets login shells (ssh, bash -lc) and the uwsm session find mise-managed\n"
+                  "# tools without an interactive rc. Keep these directories in sync with the PAM\n",
+                  "# what lets login shells (ssh, bash -lc) and the uwsm session find user tools\n"
+                  "# without an interactive rc. Keep these directories in sync with the PAM\n", 1)
+    with open(path, "w") as f:
+        f.write(s)
+print("env-bootstrap: mise wrappers and shims removed")
+PYEOF
