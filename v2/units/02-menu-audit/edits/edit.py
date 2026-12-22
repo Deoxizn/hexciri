@@ -837,3 +837,24 @@ for _path, _old, _new in _LAUNCHERS:
     with open(_fp, "w") as _f:
         _f.write(_s.replace(_old, _new, 1))
     changed.append("launcher symlink guard: " + _path)
+
+# 10. Pointer speed (upstream #23653): the toggle loads the saved sensitivity.
+_POINTER = [
+    ('default/hypr/toggles.lua',
+     '-- chosen in the display panel win over a rule written there.\nrequire("default.hypr.monitor-settings")\n',
+     '-- chosen in the display panel win over a rule written there.\nrequire("default.hypr.monitor-settings")\n\n-- After hypr/input.lua, so a pointer speed picked in the menu wins over the\n-- file.\nrequire("default.hypr.pointer-speed")\n'),
+    ('default/i18n/en/menu.json',
+     '  "setup.input": {\n    "label": "Input"\n  },\n  "setup.region": {\n',
+     '  "setup.input": {\n    "label": "Input"\n  },\n  "setup.pointer-speed": {\n    "label": "Pointer Speed"\n  },\n  "setup.pointer-speed.slowest": {\n    "label": "Slowest"\n  },\n  "setup.pointer-speed.slow": {\n    "label": "Slow"\n  },\n  "setup.pointer-speed.normal": {\n    "label": "Normal"\n  },\n  "setup.pointer-speed.fast": {\n    "label": "Fast"\n  },\n  "setup.pointer-speed.fastest": {\n    "label": "Fastest"\n  },\n  "setup.region": {\n'),
+]
+for _path, _old, _new in _POINTER:
+    _fp = root + "/" + _path
+    with open(_fp) as _f:
+        _s = _f.read()
+    if _old not in _s and _new in _s:
+        continue
+    if _s.count(_old) != 1:
+        raise SystemExit("menu audit: pointer anchor not once in " + _fp)
+    with open(_fp, "w") as _f:
+        _f.write(_s.replace(_old, _new, 1))
+    changed.append("pointer speed: " + _path)
