@@ -763,3 +763,38 @@ for _path, _old, _new in _LAUNCH:
     with open(_fp, "w") as _f:
         _f.write(_s.replace(_old, _new, 1))
     changed.append("launcher guard: " + _path)
+
+# 8. Menu dimensions must be positive integers (upstream #20843): a bad
+#    --width/--maxheight would otherwise summon the menu shell at a nonsense
+#    size.
+_DIMENSIONS = [
+    ("bin/hexciri-menu-input", '      menu_width="$1"\n',
+     '      if [[ ! $1 =~ ^[1-9][0-9]*$ ]]; then\n'
+     '        echo "hexciri-menu-input: --width requires a positive integer" >&2\n'
+     '        exit 1\n'
+     '      fi\n'
+     '      menu_width="$1"\n'),
+    ("bin/hexciri-menu-select", '          menu_width="$1"\n',
+     '          if [[ ! $1 =~ ^[1-9][0-9]*$ ]]; then\n'
+     '            echo "hexciri-menu-select: --width requires a positive integer" >&2\n'
+     '            exit 1\n'
+     '          fi\n'
+     '          menu_width="$1"\n'),
+    ("bin/hexciri-menu-select", '          menu_maxheight="$1"\n',
+     '          if [[ ! $1 =~ ^[1-9][0-9]*$ ]]; then\n'
+     '            echo "hexciri-menu-select: $arg requires a positive integer" >&2\n'
+     '            exit 1\n'
+     '          fi\n'
+     '          menu_maxheight="$1"\n'),
+]
+for _path, _old, _new in _DIMENSIONS:
+    _fp = root + "/" + _path
+    with open(_fp) as _f:
+        _s = _f.read()
+    if _old not in _s and _new in _s:
+        continue
+    if _s.count(_old) != 1:
+        raise SystemExit("menu audit: dimension anchor not once in " + _fp)
+    with open(_fp, "w") as _f:
+        _f.write(_s.replace(_old, _new, 1))
+    changed.append("menu dimension guard: " + _path)
