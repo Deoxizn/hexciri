@@ -316,7 +316,6 @@ installer_tree_sha() {
     fi
     _hash_tree_rel v2/lib
     _hash_rel_file v2/hexciri-update-hexciri
-    _hash_rel_file v2/hexciri-tools.toml
   } | LC_ALL=C sort | sha256sum | cut -d' ' -f1 | { read -r _s; printf 'hexciri-tree-v2:%s\n' "$_s"; }
 }
 

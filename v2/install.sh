@@ -394,7 +394,7 @@ FORK_FP=""
 #     Phase 4: the legacy patch list is gone.)
 #   installer_tree_sha(): install.sh + v2/units/* +
 #     v2/repacks/*/* + v2/lib/* +
-#     v2/hexciri-update-hexciri + v2/hexciri-tools.toml, same
+#     v2/hexciri-update-hexciri, same
 #     sorted-relative-path scheme, output "hexciri-tree-v2:<sha>".
 #     What hexciri-update-hexciri compares against
 #     /usr/share/hexciri/.installer-sha-v2. The v2 prefix means an old
