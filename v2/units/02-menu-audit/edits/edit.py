@@ -858,3 +858,24 @@ for _path, _old, _new in _POINTER:
     with open(_fp, "w") as _f:
         _f.write(_s.replace(_old, _new, 1))
     changed.append("pointer speed: " + _path)
+
+# 11. Pointer speed rows from the menu (upstream #23653).
+_POINTER_ROWS = [
+    ('default/hexciri/hexciri-menu.jsonc',
+     '  "setup.keyboard.input-methods": {"icon":"\uf11c","label":"Input Methods","action":"hexciri-setup-input"},\n  "setup.input": {"icon":"\uefba","label":"Input","when":"[[ -f ~/.config/hypr/input.lua ]]","action":"hexciri-launch-editor \\"$HOME/.config/hypr/input.lua\\""},\n  "setup.region": {"icon":"\U000f01e7","label":"Region"},\n  "setup.region.language": {"icon":"\uf1ab","label":"Language","provider":"languages"},\n',
+     '  "setup.keyboard.input-methods": {"icon":"\uf11c","label":"Input Methods","action":"hexciri-setup-input"},\n  "setup.input": {"icon":"\uefba","label":"Input","when":"[[ -f ~/.config/hypr/input.lua ]]","action":"hexciri-launch-editor \\"$HOME/.config/hypr/input.lua\\""},\n  "setup.pointer-speed": {"icon":"\U000f037d","label":"Pointer Speed"},\n  "setup.pointer-speed.slowest": {"icon":"\U000f037d","label":"Slowest","checked":"[[ $(hexciri-hyprland-pointer-speed) == \\"slowest\\" ]]","action":"hexciri-hyprland-pointer-speed slowest"},\n  "setup.pointer-speed.slow": {"icon":"\U000f037d","label":"Slow","checked":"[[ $(hexciri-hyprland-pointer-speed) == \\"slow\\" ]]","action":"hexciri-hyprland-pointer-speed slow"},\n  "setup.pointer-speed.normal": {"icon":"\U000f037d","label":"Normal","checked":"[[ $(hexciri-hyprland-pointer-speed) == \\"normal\\" ]]","action":"hexciri-hyprland-pointer-speed normal"},\n  "setup.pointer-speed.fast": {"icon":"\U000f037d","label":"Fast","checked":"[[ $(hexciri-hyprland-pointer-speed) == \\"fast\\" ]]","action":"hexciri-hyprland-pointer-speed fast"},\n  "setup.pointer-speed.fastest": {"icon":"\U000f037d","label":"Fastest","checked":"[[ $(hexciri-hyprland-pointer-speed) == \\"fastest\\" ]]","action":"hexciri-hyprland-pointer-speed fastest"},\n  "setup.region": {"icon":"\U000f01e7","label":"Region"},\n  "setup.region.language": {"icon":"\uf1ab","label":"Language","provider":"languages"},\n'),
+    ('default/i18n/en/cli.json',
+     '  "ownerSetup.tipLine": "Tip: %1",\n  "perplexity.deleteData": "Also delete your Perplexity data (%1: logins, settings, secret vault and device identity)?",\n  "plugin.barSection": "Place %1 in which bar section?",\n  "plugin.cloneTitle": "Clone plugin",\n',
+     '  "ownerSetup.tipLine": "Tip: %1",\n  "perplexity.deleteData": "Also delete your Perplexity data (%1: logins, settings, secret vault and device identity)?",\n  "pointerSpeed.fast": "Pointer speed: fast",\n  "pointerSpeed.fastest": "Pointer speed: fastest",\n  "pointerSpeed.normal": "Pointer speed: normal",\n  "pointerSpeed.slow": "Pointer speed: slow",\n  "pointerSpeed.slowest": "Pointer speed: slowest",\n  "plugin.barSection": "Place %1 in which bar section?",\n  "plugin.cloneTitle": "Clone plugin",\n'),
+]
+for _path, _old, _new in _POINTER_ROWS:
+    _fp = root + "/" + _path
+    with open(_fp) as _f:
+        _s = _f.read()
+    if _old not in _s and _new in _s:
+        continue
+    if _s.count(_old) != 1:
+        raise SystemExit("menu audit: pointer anchor not once in " + _fp)
+    with open(_fp, "w") as _f:
+        _f.write(_s.replace(_old, _new, 1))
+    changed.append("pointer speed row: " + _path)
