@@ -1143,7 +1143,6 @@ CORE_PKGS=(
   xdg-user-dirs xdg-utils xdg-terminal-exec xorg-xwayland # xdg-terminal-exec: Arch Extra stable 0.14.4-1, verified live 2026-11-25 (was extra-testing at install time, Devi 20:37 MST). Every terminal-with-args launch needs it: launch-terminal with args, launch-tui, floating-terminal-with-presentation, TUI desktop entries, Quickshell Terminal=true entries. Without it the grid shows "App failure: Command not found: xdg-terminal-exec".
   qt6-base qt6-declarative qt6-wayland qt6-svg qt6-5compat qt6-multimedia qt6-imageformats squashfs-tools # squashfs-tools: Hexciri Settings AppImages pane (reads AppImage name/icon without running it)
   polkit rtkit gnome-keyring libsecret
-  plymouth # Plymouth shutdown splash (patch 183): plymouthd + the hexciri theme for the shutdown screen; the boot splash is the dracut one (181), this package is shutdown only.
   pamixer brightnessctl jq bc curl wget git base-devel pacman-contrib socat # checkupdates, for hexciri-update-available (update icon); socat is hexciri-shell's IPC transport (socket fast path), upstream omarchy-base.packages line 145, without it every hexciri-shell call fails "not responding"
   fprintd usbutils # fprintd + usbutils: Setup > Security > Fingerprint needs fprintd-enroll/verify, hw-fingerprint probes USB readers
   imagemagick inotify-tools grim slurp wl-clipboard hyprpicker hyprsunset ffmpeg unzip libvips ffmpegthumbnailer librsvg zenity # libvips (vipsthumbnail) + ffmpegthumbnailer: hexciri-menu-images needs both to draw image-picker thumbnails (Appearance > Icons, background picker); upstream omarchy-base.packages ships both (lines 82, 46) and the fork lacked them, so every row was dropped and the picker loaded nothing. librsvg (rsvg-convert): hexciri-icons-preview draws set previews with it. zenity: GTK file dialog, LocalSend's file picker falls back to it when the portal is unavailable.
@@ -1530,15 +1529,6 @@ if command -v quickshell >/dev/null 2>&1; then
 else
   warn "quickshell binary not found after install. Fallback: yay -S quickshell-git"
 fi
-
-# --- Boot splash (sway + seatd, Omarchy 4.6, patch 180) ---
-# The boot splash draws with sway + seatd + Quickshell in the initramfs
-# (dracut module 50hexciri-splash). Quickshell is installed above; sway
-# and seatd come here, plus the Adwaita cursor the splash draws the
-# pointer with. Without them the module's check() skips the splash and
-# the boot stays on the console.
-step "Installing boot splash packages (sway, seatd, Adwaita cursor)"
-run_pacman "Boot splash" -S --needed --noconfirm sway seatd adwaita-cursors || warn "Boot splash packages failed to install; the boot splash will be skipped (check() in 50hexciri-splash) until they are installed"
 
 # --- GPU detection and drivers ---
 
@@ -2238,9 +2228,7 @@ HEXCIRI_LOGO_EOF
   fi
   chmod +x "$FORK_OUT"/bin/* 2>/dev/null || true
 
-  # Patch 183: plymouth left the banned list: the shutdown splash installs
-  # the plymouth package and stages default/plymouth/ plus its units.
-  for banned in apps limine snapper docker; do
+  for banned in apps limine snapper plymouth docker; do
     if [ -e "$FORK_OUT/$banned" ]; then
       die "banned subset leaked into output: $FORK_OUT/$banned"
     fi
@@ -4038,35 +4026,6 @@ place_staged_system_file "etc/systemd/system/systemd-suspend.service.d/10-hexcir
 place_staged_system_file "etc/systemd/system/systemd-hibernate.service.d/10-hexciri-login-recover.conf" "$_SYSROOT/etc/systemd/system/systemd-hibernate.service.d/10-hexciri-login-recover.conf" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/system/systemd-suspend-then-hibernate.service.d/10-hexciri-login-recover.conf" "$_SYSROOT/etc/systemd/system/systemd-suspend-then-hibernate.service.d/10-hexciri-login-recover.conf" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/system/systemd-hybrid-sleep.service.d/10-hexciri-login-recover.conf" "$_SYSROOT/etc/systemd/system/systemd-hybrid-sleep.service.d/10-hexciri-login-recover.conf" 644 _SYSTEMD_CHANGED
-# Patch 180: Omarchy 4.6 boot splash (dracut). The dracut conf enables
-# the 50hexciri-splash module; the hold service keeps the splash's last
-# picture until a compositor takes the displays; the pacman hook
-# rebuilds the image when sway/seatd/quickshell/libwlroots upgrade.
-place_staged_system_file "etc/dracut.conf.d/hexciri-splash.conf" "$_SYSROOT/etc/dracut.conf.d/hexciri-splash.conf" 644
-place_staged_system_file "etc/systemd/system/hexciri-splash-hold.service" "$_SYSROOT/etc/systemd/system/hexciri-splash-hold.service" 644 _SYSTEMD_CHANGED
-place_staged_system_file "usr/share/libalpm/hooks/90-hexciri-boot-splash.hook" "$_SYSROOT/usr/share/libalpm/hooks/90-hexciri-boot-splash.hook" 644
-# Patch 183: Plymouth shutdown splash. plymouthd.conf names the hexciri
-# theme; the hold service keeps sessions alive until Plymouth takes over;
-# the four plymouth-*.service files are full overrides (handoff first,
-# then plymouthd on tty63); the drop-ins pull the hold service in from
-# greetd, user managers and login sessions. The four dracut-module files
-# are placed here too: patch 181 staged them but nothing ever copied
-# FORK_OUT/usr/lib/dracut/ to the live system, so the module (and the
-# boot mask its start hook gains) never landed.
-place_staged_system_file "etc/plymouth/plymouthd.conf" "$_SYSROOT/etc/plymouth/plymouthd.conf" 644
-place_staged_system_file "etc/systemd/system/hexciri-shutdown-splash.service" "$_SYSROOT/etc/systemd/system/hexciri-shutdown-splash.service" 644 _SYSTEMD_CHANGED
-place_staged_system_file "etc/systemd/system/plymouth-reboot.service" "$_SYSROOT/etc/systemd/system/plymouth-reboot.service" 644 _SYSTEMD_CHANGED
-place_staged_system_file "etc/systemd/system/plymouth-poweroff.service" "$_SYSROOT/etc/systemd/system/plymouth-poweroff.service" 644 _SYSTEMD_CHANGED
-place_staged_system_file "etc/systemd/system/plymouth-halt.service" "$_SYSROOT/etc/systemd/system/plymouth-halt.service" 644 _SYSTEMD_CHANGED
-place_staged_system_file "etc/systemd/system/plymouth-kexec.service" "$_SYSROOT/etc/systemd/system/plymouth-kexec.service" 644 _SYSTEMD_CHANGED
-place_staged_system_file "etc/systemd/system/greetd.service.d/20-hexciri-shutdown-splash.conf" "$_SYSROOT/etc/systemd/system/greetd.service.d/20-hexciri-shutdown-splash.conf" 644 _SYSTEMD_CHANGED
-place_staged_system_file "etc/systemd/system/user@.service.d/30-hexciri-shutdown-splash.conf" "$_SYSROOT/etc/systemd/system/user@.service.d/30-hexciri-shutdown-splash.conf" 644 _SYSTEMD_CHANGED
-place_staged_system_file "etc/systemd/system/session-.scope.d/10-hexciri-shutdown-splash.conf" "$_SYSROOT/etc/systemd/system/session-.scope.d/10-hexciri-shutdown-splash.conf" 644 _SYSTEMD_CHANGED
-place_staged_system_file "usr/lib/dracut/modules.d/50hexciri-splash/module-setup.sh" "$_SYSROOT/usr/lib/dracut/modules.d/50hexciri-splash/module-setup.sh" 755
-place_staged_system_file "usr/lib/dracut/modules.d/50hexciri-splash/runpath-fix.py" "$_SYSROOT/usr/lib/dracut/modules.d/50hexciri-splash/runpath-fix.py" 644
-place_staged_system_file "usr/lib/dracut/modules.d/50hexciri-splash/hexciri-splash-start.sh" "$_SYSROOT/usr/lib/dracut/modules.d/50hexciri-splash/hexciri-splash-start.sh" 755
-place_staged_system_file "usr/lib/dracut/modules.d/50hexciri-splash/hexciri-splash-late.sh" "$_SYSROOT/usr/lib/dracut/modules.d/50hexciri-splash/hexciri-splash-late.sh" 755
-place_staged_system_file "usr/lib/dracut/modules.d/50hexciri-splash/hexciri-splash-emergency.sh" "$_SYSROOT/usr/lib/dracut/modules.d/50hexciri-splash/hexciri-splash-emergency.sh" 755
 # Patch 39: a closed laptop on external power does not suspend.
 place_staged_system_file "etc/systemd/logind.conf.d/30-lid-external-power.conf" "$_SYSROOT/etc/systemd/logind.conf.d/30-lid-external-power.conf" 644 _LOGIND_CHANGED
 # Patch 62: session MemoryLow 768M + oomd 60%/10s. All five land
@@ -4085,9 +4044,6 @@ place_staged_system_file "default/systemd/system/hexciri-high-memory.service" "$
 # enables the service.
 place_staged_system_file "etc/systemd/system/hexciri-hibernate-swap.service" "$_SYSROOT/etc/systemd/system/hexciri-hibernate-swap.service" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/system/systemd-logind.service.d/10-hexciri-hibernate-swap.conf" "$_SYSROOT/etc/systemd/system/systemd-logind.service.d/10-hexciri-hibernate-swap.conf" 644 _SYSTEMD_CHANGED
-# Yoga Pro 9 N1X (upstream #23418): renegotiate the USB-C contract on AC
-# so firmware lifts its boot-time power budget. Enabled only on that model.
-place_staged_system_file "etc/systemd/system/hexciri-yoga-pro9-n1x-power.service" "$_SYSROOT/etc/systemd/system/hexciri-yoga-pro9-n1x-power.service" 644 _SYSTEMD_CHANGED
 # Yoga Pro 9 N1X (upstream #23418): renegotiate the USB-C contract on AC
 # so firmware lifts its boot-time power budget. Enabled only on that model.
 place_staged_system_file "etc/systemd/system/hexciri-yoga-pro9-n1x-power.service" "$_SYSROOT/etc/systemd/system/hexciri-yoga-pro9-n1x-power.service" 644 _SYSTEMD_CHANGED
@@ -4783,96 +4739,6 @@ else
 fi
 unset _gtk_buttons_current
 
-# --- Plymouth shutdown splash (Omarchy 4.6, patch 183) ---
-# Inside the fork+placement guard on purpose: a patch-only `hexciri
-# update` runs --re-apply, which skips system provisioning (CORE_PKGS)
-# and the post-placement provision region, so the package, the theme
-# copy, the icon render and the initramfs sync would never run on the
-# update that delivers this patch. Everything here is best-effort and
-# idempotent: --needed skips an installed plymouth, the theme copy
-# replaces the same files, the icon render no-ops when colors + icon
-# are current, and the sync rebuilds only when its input hash changed.
-# A failure warns, it never fails the update.
-step "Setting up the Plymouth shutdown splash (plymouth + theme + icon)"
-if [ -x /usr/bin/plymouthd ]; then
-  info "  shutdown splash: plymouth already installed"
-elif sudo pacman -S --needed --noconfirm plymouth >/dev/null 2>&1; then
-  info "  shutdown splash: plymouth installed"
-else
-  warn "  shutdown splash: could not install plymouth (install by hand: sudo pacman -S plymouth); the shutdown screen stays black until it is installed"
-fi
-if [ -d "$HEXCIRI_PATH/default/plymouth" ] && [ -x /usr/bin/plymouthd ]; then
-  if sudo rm -rf /usr/share/plymouth/themes/hexciri && sudo cp -a "$HEXCIRI_PATH/default/plymouth" /usr/share/plymouth/themes/hexciri; then
-    info "  shutdown splash: theme installed to /usr/share/plymouth/themes/hexciri"
-  else
-    warn "  shutdown splash: could not install the plymouth theme (copy by hand: sudo cp -a $HEXCIRI_PATH/default/plymouth /usr/share/plymouth/themes/hexciri)"
-  fi
-else
-  warn "  shutdown splash: theme source $HEXCIRI_PATH/default/plymouth missing or plymouth not installed, theme not installed"
-fi
-if [ -x "$HEXCIRI_PATH/bin/hexciri-theme-set-splash" ]; then
-  "$HEXCIRI_PATH/bin/hexciri-theme-set-splash" 2>/dev/null && info "  shutdown splash: shutdown icon rendered to /var/lib/hexciri/login/shutdown.png" || info "  shutdown splash: could not render the shutdown icon (next theme change retries)"
-fi
-if [ -x "$HEXCIRI_PATH/bin/hexciri-boot-sync-dracut" ] && command -v dracut-rebuild >/dev/null 2>&1; then
-  sudo "$HEXCIRI_PATH/bin/hexciri-boot-sync-dracut" 2>/dev/null && info "  shutdown splash: initramfs in sync (dracut module + boot mask)" || warn "  shutdown splash: initramfs sync failed (run hexciri-boot-sync-dracut by hand)"
-fi
-
-# Patch 197: printer widget in the tray's drawer (upstream PR #21769
-# migration, ported inline: the fork runs no upstream migrations, so the
-# migration file itself is not staged). The widget shows only while a
-# printer is set up and starts nothing before that, so adding it to
-# every existing bar is free. A bar that carries the community Printer
-# plugin this widget grew out of (navjottomer.printer) gets the widget
-# in its place, keeping its position and settings, and no bar ends up
-# with two, which would announce every print twice. Runs on every
-# update, guarded by the layout check so a second run changes nothing.
-# Best-effort throughout: without a graphical session the shell calls
-# are quiet no-ops and the layout edit still lands, and nothing here
-# ever fails the install.
-step "Putting the printer widget in the tray's drawer (patch 197, upstream #21769)"
-# Runtime deps the panel needs that Hexciri does not otherwise install:
-# system-config-printer (the panel's Settings button), cups-filters
-# (the test-page PDF), avahi (network-printer discovery) and cups
-# itself (ipptool, the scheduler socket). --needed makes this a no-op
-# where they are already present; EOS base already ships CUPS.
-run_pacman "Printer panel" -S --needed --noconfirm cups cups-filters avahi system-config-printer || warn "printer panel packages failed to install; the widget still appears once a printer is set up, but Settings / test page may not work"
-_printer_config="$HOME/.config/hexciri/shell.json"
-_printer_on_bar() {
-  [[ -s $_printer_config ]] && jq -e --arg id "$1" '[.bar.layout[]?[]? | if type == "object" then .id else . end] | index($id)' "$_printer_config" >/dev/null 2>&1
-}
-_printer_already=false
-_printer_on_bar hexciri.printer && _printer_already=true
-if _printer_on_bar navjottomer.printer; then
-  _printer_target="$(realpath -e -- "$_printer_config" 2>/dev/null || true)"
-  _printer_tmp=""
-  if [ -n "$_printer_target" ]; then _printer_tmp="$(mktemp "$(dirname "$_printer_target")/.hexciri-printer.XXXXXX" 2>/dev/null || true)"; fi
-  if [ -n "$_printer_tmp" ] && jq --argjson already_placed "$_printer_already" '
-    def migrate:
-      if . == "navjottomer.printer" or (type == "object" and .id == "navjottomer.printer") then
-        if $already_placed then empty
-        elif type == "object" then .id = "hexciri.printer"
-        else "hexciri.printer"
-        end
-      else .
-      end;
-
-    .bar.layout |= map_values(if type == "array" then map(migrate) else . end)
-  ' "$_printer_target" >"$_printer_tmp" && chmod --reference="$_printer_target" "$_printer_tmp" && mv -- "$_printer_tmp" "$_printer_target"; then
-    hexciri-shell -q shell reloadConfig
-    if $_printer_already; then info "  patch 197: community Printer plugin entry removed (printer widget already on the bar)"; else info "  patch 197: community Printer plugin entry replaced with the printer widget (kept its place)"; fi
-  else
-    rm -f -- "$_printer_tmp"
-    warn "could not update the printer widget in $_printer_config; the printer widget was not added"
-  fi
-  unset _printer_target _printer_tmp
-elif ! $_printer_already; then
-  hexciri-shell -q shell rescanPlugins
-  hexciri bar put hexciri.printer --section tray >/dev/null 2>&1 && info "  patch 197: printer widget put in the tray's drawer" || warn "could not put the printer widget in the tray's drawer (no graphical session?); add it from the bar menu or with: hexciri bar put hexciri.printer --section tray"
-else
-  info "  patch 197: printer widget already on the bar (kept)"
-fi
-unset _printer_config _printer_already
-
 fi # end fork + placement guard (minimal re-apply: skipped in provision-only mode)
 # Minimal re-apply: system-config steps (browser sudoers, lock PAM,
 # SDDM fingerprint/keyring, locale, boot timeout, theme, GTK, EOS
@@ -4926,22 +4792,6 @@ if [ -f "$FORK_OUT/etc/sudoers.d/hexciri-theme-splash" ]; then
   rm -f "$TMP_SUDOERS"
 else
   warn "fork etc/sudoers.d/hexciri-theme-splash not found, theme switch falls back to pkexec"
-fi
-# Patch 180: passwordless boot-image rebuild (boot splash).
-# Same visudo-checked pattern as theme-splash above. The theme hook runs
-# the sync helper in the background with sudo -n, where no terminal can
-# carry a password prompt.
-if [ -f "$FORK_OUT/etc/sudoers.d/hexciri-boot-splash" ]; then
-  TMP_SUDOERS="$(mktemp)"
-  cp -a "$FORK_OUT/etc/sudoers.d/hexciri-boot-splash" "$TMP_SUDOERS"
-  if visudo -cf "$TMP_SUDOERS" >/dev/null 2>&1; then
-    sudo install -Dm440 "$TMP_SUDOERS" /etc/sudoers.d/hexciri-boot-splash && info "Installed: /etc/sudoers.d/hexciri-boot-splash (passwordless boot-image rebuild)" || warn "could not install /etc/sudoers.d/hexciri-boot-splash, theme change will not rebuild the boot image"
-  else
-    warn "sudoers hexciri-boot-splash failed visudo -cf, NOT installed (theme change will not rebuild the boot image)"
-  fi
-  rm -f "$TMP_SUDOERS"
-else
-  warn "fork etc/sudoers.d/hexciri-boot-splash not found, theme change will not rebuild the boot image"
 fi
 # Patch 170: disable the sudo first-time lecture (upstream #20531).
 # The fork carries no other etc/sudoers.d files from upstream (only
@@ -5102,98 +4952,6 @@ else
   fi
   sudo systemctl enable greetd.service
   info "Login screen set to greetd for ${USER:-the first account}; reboot to use it"
-fi
-# --- Boot splash (Omarchy 4.6, patch 180) ---
-# The boot splash runs when `splash` is on the kernel command line. The
-# command line lives in /etc/kernel/cmdline (kernel-install reads it when
-# it writes the boot entries); append `splash` there once, then rebuild
-# the initramfs (dracut, with the 50hexciri-splash module) and regenerate
-# the entries so the new command line takes effect. Later updates only
-# rebuild when the splash inputs changed (hexciri-boot-sync-dracut hashes
-# them). Best-effort throughout: a failure warns, it never fails the update.
-# Disable it with plymouth.enable=0 on the kernel command line.
-# Quiet boot (post-conversion fix): `quiet loglevel=3` rides the same
-# command line so boot shows the splash instead of the kernel log.
-# Same once-only appends below; kernel-install re-reads the file on
-# every kernel update, so quiet survives kernel updates.
-step "Setting up the boot splash (splash cmdline + initramfs rebuild)"
-if [ -x "$HEXCIRI_PATH/bin/hexciri-boot-sync-dracut" ] && command -v dracut-rebuild >/dev/null 2>&1; then
-  _CMDLINE_FILE=/etc/kernel/cmdline
-  _CMDLINE_CHANGED=0
-  if [ -f "$_CMDLINE_FILE" ]; then
-    if ! grep -qE '(^|[[:space:]])splash([[:space:]]|$|=1|=yes|=y|=true|=on)' "$_CMDLINE_FILE" 2>/dev/null; then
-      _CMDLINE_NOW=$(tr -s ' \t\n' ' ' <"$_CMDLINE_FILE" 2>/dev/null | sed 's/^ *//;s/ *$//')
-      _CMDLINE_TMP=$(mktemp)
-      printf '%s splash\n' "$_CMDLINE_NOW" >"$_CMDLINE_TMP"
-      if sudo install -m 644 "$_CMDLINE_TMP" "$_CMDLINE_FILE" 2>/dev/null; then
-        _CMDLINE_CHANGED=1
-        info "  boot splash: added splash to /etc/kernel/cmdline"
-      else
-        warn "  boot splash: could not add splash to /etc/kernel/cmdline (add it by hand and run reinstall-kernels)"
-      fi
-      rm -f "$_CMDLINE_TMP"
-    fi
-    # Quiet boot: `quiet` hides most kernel messages, loglevel=3 hides
-    # warnings too, leaving only errors, so the splash stays up instead
-    # of the kernel log. Same once-only pattern as splash above.
-    if ! grep -qE '(^|[[:space:]])quiet([[:space:]]|$)' "$_CMDLINE_FILE" 2>/dev/null; then
-      _CMDLINE_NOW=$(tr -s ' \t\n' ' ' <"$_CMDLINE_FILE" 2>/dev/null | sed 's/^ *//;s/ *$//')
-      _CMDLINE_TMP=$(mktemp)
-      printf '%s quiet\n' "$_CMDLINE_NOW" >"$_CMDLINE_TMP"
-      if sudo install -m 644 "$_CMDLINE_TMP" "$_CMDLINE_FILE" 2>/dev/null; then
-        _CMDLINE_CHANGED=1
-        info "  boot splash: added quiet to /etc/kernel/cmdline"
-      else
-        warn "  boot splash: could not add quiet to /etc/kernel/cmdline (add it by hand and run reinstall-kernels)"
-      fi
-      rm -f "$_CMDLINE_TMP"
-    fi
-    # Any loglevel already set wins: only add loglevel=3 when no
-    # loglevel= is on the line at all (a later loglevel= would win
-    # over an earlier one, so appending blindly is still safe).
-    if ! grep -qE '(^|[[:space:]])loglevel=[0-9]+([[:space:]]|$)' "$_CMDLINE_FILE" 2>/dev/null; then
-      _CMDLINE_NOW=$(tr -s ' \t\n' ' ' <"$_CMDLINE_FILE" 2>/dev/null | sed 's/^ *//;s/ *$//')
-      _CMDLINE_TMP=$(mktemp)
-      printf '%s loglevel=3\n' "$_CMDLINE_NOW" >"$_CMDLINE_TMP"
-      if sudo install -m 644 "$_CMDLINE_TMP" "$_CMDLINE_FILE" 2>/dev/null; then
-        _CMDLINE_CHANGED=1
-        info "  boot splash: added loglevel=3 to /etc/kernel/cmdline"
-      else
-        warn "  boot splash: could not add loglevel=3 to /etc/kernel/cmdline (add it by hand and run reinstall-kernels)"
-      fi
-      rm -f "$_CMDLINE_TMP"
-    fi
-  else
-    # No cmdline file: kernel-install falls back to /proc/cmdline, so seed
-    # the file from the running command line plus splash, quiet, loglevel=3.
-    _CMDLINE_SEED=$(tr '\0' ' ' </proc/cmdline 2>/dev/null | sed 's/ *$//')
-    _CMDLINE_TMP=$(mktemp)
-    printf '%s splash quiet loglevel=3\n' "$_CMDLINE_SEED" >"$_CMDLINE_TMP"
-    if sudo install -m 644 "$_CMDLINE_TMP" "$_CMDLINE_FILE" 2>/dev/null; then
-      _CMDLINE_CHANGED=1
-      info "  boot splash: wrote /etc/kernel/cmdline from the running command line + splash, quiet, loglevel=3"
-    else
-      warn "  boot splash: could not write /etc/kernel/cmdline (add splash by hand and run reinstall-kernels)"
-    fi
-    rm -f "$_CMDLINE_TMP"
-  fi
-  if [ "$_CMDLINE_CHANGED" = 1 ]; then
-    # New command line: regenerate the entries (which rebuilds the
-    # initramfs too) so the splash is in the image and the entries.
-    if sudo reinstall-kernels >/dev/null 2>&1; then
-      info "  boot splash: boot entries regenerated (splash cmdline + initramfs)"
-    elif sudo dracut-rebuild >/dev/null 2>&1; then
-      info "  boot splash: initramfs rebuilt (dracut-rebuild); run reinstall-kernels by hand for the new cmdline"
-    else
-      warn "  boot splash: reinstall-kernels and dracut-rebuild both failed; run one by hand and reboot"
-    fi
-    sudo "$HEXCIRI_PATH/bin/hexciri-boot-sync-dracut" --record 2>/dev/null || true
-  else
-    # Command line already has splash: rebuild only if the splash inputs changed.
-    sudo "$HEXCIRI_PATH/bin/hexciri-boot-sync-dracut" 2>/dev/null || warn "  boot splash: initramfs sync failed (run hexciri-boot-sync-dracut by hand)"
-  fi
-else
-  warn "  boot splash: dracut or hexciri-boot-sync-dracut missing; the boot splash is not built (install dracut and re-run)"
 fi
 # --- SDDM fingerprint (login unlock, 2026-11-23) ---
 # hexciri_has_fingerprint_reader / hexciri_finger_enrolled (2026-11-24,
