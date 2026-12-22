@@ -337,6 +337,21 @@ if [[ $SYNC_METHOD == "git" && $NEW_COMMIT != "none" ]]; then
   SHORT="$NEW_COMMIT"
 fi
 
+# Agent skills are managed copies: refresh them on every update path,
+# including light-sync and up-to-date, where the installer does not run.
+_place_agent_skills() {
+  local _src _dst _name
+  for _src in "$SOURCE_ROOT"/v2/agents/skills/*/SKILL.md; do
+    [ -f "$_src" ] || continue
+    _name=${_src%/SKILL.md}; _name=${_name##*/}
+    _dst="$HOME/.agents/skills/$_name"
+    mkdir -p "$_dst" || continue
+    cmp -s "$_src" "$_dst/SKILL.md" || install -m644 "$_src" "$_dst/SKILL.md" || true
+  done
+}
+_place_agent_skills
+unset -f _place_agent_skills
+
 # Light sync: installer changed but the fork did not. Compare the
 # fingerprints of the new installer against the installed markers;
 # on a match, --light-sync updates the marker + repo bins and exits,
