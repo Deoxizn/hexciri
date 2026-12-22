@@ -1,12 +1,12 @@
 import sys
 
 root = sys.argv[1]
+fp = root + "/bin/hexciri-restart-shell"
 changed = 0
 
 
-def edit(path, old, new, label):
+def edit(old, new, label):
     global changed
-    fp = root + "/" + path
     with open(fp) as f:
         s = f.read()
     if old not in s and new in s:
@@ -21,14 +21,8 @@ def edit(path, old, new, label):
     print("patched: %s" % label)
 
 
-edit('shell/Ui/OverlayWindow.qml',
-     '    return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null\n  }\n',
-     '    return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null\n  }\n\n  // Whether a showing overlay sits on another output than the focused one.\n  // Until it reveals, the compositor has just placed it on the focused output\n  // and Qt may still report the previous screen.\n  function awayFromFocus() {\n    var focused = Hyprland.focusedMonitor\n    return shown && !remapping && hasRevealed && !!targetMonitor && !!focused\n      && targetMonitor.name !== focused.name\n  }\n\n  // Move a showing overlay to the focused output, as a fresh open would, for\n  // content that is about that output (an OSD for the monitor just adjusted).\n  // The compositor still places the new surface.\n  function followFocus() {\n    if (awayFromFocus()) remap()\n  }\n',
-     'shell/Ui/OverlayWindow.qml hunk 1')
+edit('  sleep 0.1\ndone\n\n# Spawn from Hyprland so the shell inherits the canonical session environment,\n# not transient variables from a terminal, SSH connection, or development tool.\nhyprctl dispatch \'hl.dsp.exec_cmd("hexciri-launch-shell")\' >/dev/null\n',
+     '  sleep 0.1\ndone\n\n# A frozen shell never answers those kills, and the fresh one refuses to start\n# beside it. Stand its launcher down first, or it relaunches what is killed.\nreap_remaining_shells() {\n  local pid launcher\n  for pid in $(omarchy_shell_pids); do\n    (( pid > 1 )) || continue\n    launcher=$(awk \'/^PPid:/ { print $2 }\' "/proc/$pid/status")\n    [[ $(tr \'\\0\' \' \' <"/proc/$launcher/cmdline") == *"/hexciri-launch-shell "* ]] && kill -TERM "$launcher"\n    kill -KILL "$pid"\n  done 2>/dev/null\n}\nreap_remaining_shells\n\ndeadline=$((SECONDS + 5))\nwhile (( SECONDS < deadline )) && [[ -n $(omarchy_shell_pids) ]]; do\n  sleep 0.1\ndone\n\n# Spawn from Hyprland so the shell inherits the canonical session environment,\n# not transient variables from a terminal, SSH connection, or development tool.\nhyprctl dispatch \'hl.dsp.exec_cmd("hexciri-launch-shell")\' >/dev/null\n',
+     'frozen shell hunk 1')
 
-edit('shell/plugins/osd/Osd.qml',
-     '    duration = next.duration\n    opened = true\n',
-     '    duration = next.duration\n    // An update while open is about the focused output: a brightness key\n    // pressed on another monitor moves the OSD there, as a fresh one opens.\n    if (opened) panel.followFocus()\n    opened = true\n',
-     'shell/plugins/osd/Osd.qml hunk 2')
-
-print("OSD follows focus: %d edits applied" % changed)
+print("frozen shell reap: %d edits applied" % changed)
