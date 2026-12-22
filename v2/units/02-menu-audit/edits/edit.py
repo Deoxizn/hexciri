@@ -798,3 +798,42 @@ for _path, _old, _new in _DIMENSIONS:
     with open(_fp, "w") as _f:
         _f.write(_s.replace(_old, _new, 1))
     changed.append("menu dimension guard: " + _path)
+
+# 9. Launcher guards (upstream #24008): a dot name would create a hidden
+#    launcher, and a symlink at the target may point at a launcher Hexciri does
+#    not own. The empty-name guards already existed in the fork.
+_LAUNCHERS = [
+    ("bin/hexciri-webapp-install",
+     'DESKTOP_FILE="$DESKTOP_DIR/$APP_NAME.desktop"\n'
+     'mkdir -p "$DESKTOP_DIR"\n',
+     'DESKTOP_FILE="$DESKTOP_DIR/$APP_NAME.desktop"\n'
+     'mkdir -p "$DESKTOP_DIR"\n'
+     '# A dot name makes a hidden launcher the app grid cannot show.\n'
+     'case $APP_NAME in\n'
+     '  .*) echo "App name cannot start with a dot: $APP_NAME" >&2; exit 1 ;;\n'
+     'esac\n'
+     '# A symlink here may point at a launcher Hexciri does not own.\n'
+     'if [[ -L $DESKTOP_FILE ]]; then\n'
+     '  echo "Error: Refusing to overwrite a symlink: $DESKTOP_FILE" >&2\n'
+     '  exit 1\n'
+     'fi\n'),
+    ("bin/hexciri-tui-install",
+     'DESKTOP_FILE="$HOME/.local/share/applications/$APP_NAME.desktop"\n',
+     'DESKTOP_FILE="$HOME/.local/share/applications/$APP_NAME.desktop"\n'
+     '# A symlink here may point at a launcher Hexciri does not own.\n'
+     'if [[ -L $DESKTOP_FILE ]]; then\n'
+     '  echo "Error: Refusing to overwrite a symlink: $DESKTOP_FILE" >&2\n'
+     '  exit 1\n'
+     'fi\n'),
+]
+for _path, _old, _new in _LAUNCHERS:
+    _fp = root + "/" + _path
+    with open(_fp) as _f:
+        _s = _f.read()
+    if _old not in _s and _new in _s:
+        continue
+    if _s.count(_old) != 1:
+        raise SystemExit("menu audit: launcher anchor not once in " + _fp)
+    with open(_fp, "w") as _f:
+        _f.write(_s.replace(_old, _new, 1))
+    changed.append("launcher symlink guard: " + _path)
