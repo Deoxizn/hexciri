@@ -729,3 +729,37 @@ if _tip_old in _catalog2:
     with open(catalog, "w") as f:
         f.write(_catalog2.replace(_tip_old, _tip_new, 1))
     changed.append("cli.json media tip without Pinta")
+
+# 7. Launcher guards (upstream #20950): install/remove rows only act on a real
+#    app, and a failed picker exits instead of launching something else.
+_LAUNCH = [
+    ("bin/hexciri-tui-install",
+     '\nset -e\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n',
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy tui install --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
+    ("bin/hexciri-tui-remove",
+     '\nset -e\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n',
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy tui remove --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
+    ("bin/hexciri-tui-remove-all",
+     '\nset -e\n\nAPP_DIR="${1:-$HOME/.local/share/applications}"\n',
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy tui remove all --help\n\nAPP_DIR="${1:-$HOME/.local/share/applications}"\n'),
+    ("bin/hexciri-webapp-install",
+     '\nset -e\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n',
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy webapp install --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
+    ("bin/hexciri-webapp-remove",
+     '\nset -e\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n',
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy webapp remove --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
+    ("bin/hexciri-webapp-remove-all",
+     '\nset -e\n\nAPP_DIR="${1:-$HOME/.local/share/applications}"\n',
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy webapp remove all --help\n\nAPP_DIR="${1:-$HOME/.local/share/applications}"\n'),
+]
+for _path, _old, _new in _LAUNCH:
+    _fp = root + "/" + _path
+    with open(_fp) as _f:
+        _s = _f.read()
+    if _old not in _s and _new in _s:
+        continue
+    if _s.count(_old) != 1:
+        raise SystemExit("menu audit: launcher anchor not once in " + _fp)
+    with open(_fp, "w") as _f:
+        _f.write(_s.replace(_old, _new, 1))
+    changed.append("launcher guard: " + _path)
