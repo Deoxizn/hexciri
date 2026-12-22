@@ -31,7 +31,12 @@ jq -e '.["camera.enabled"] and .["camera.disabled"]' "$FORK_OUT/default/i18n/en/
 # this machine's hardware is touched (status never writes an LED).
 _privacy_out=$(HEXCIRI_VIDEO_GLOB=/nonexistent-video* HEXCIRI_LEDS_DIR=/nonexistent-leds \
   bash "$FORK_OUT/bin/hexciri-camera-privacy" status)
-[[ $_privacy_out == "unsupported" ]] || die "camera privacy status without a camera read '$_privacy_out'"
+# dokoz has no camera (unsupported); a laptop with a real privacy switch
+# answers on/off. Any of the three is honest; anything else is a bug.
+case $_privacy_out in
+  on | off | unsupported) ;;
+  *) die "camera privacy status read '$_privacy_out'" ;;
+esac
 unset _privacy_out
 
 info "  patch 204: camera privacy LED/OSD sync (PR #22379)"
