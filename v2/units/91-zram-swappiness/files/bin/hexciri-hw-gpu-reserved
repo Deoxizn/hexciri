@@ -1,0 +1,26 @@
+#!/bin/bash
+
+# omarchy:summary=Print the RAM the firmware reserves for integrated graphics, in MiB
+# omarchy:hidden=true
+
+# A BIOS/UEFI graphics aperture (UMA frame buffer, DVMT, "iGPU memory") is taken
+# from RAM before Linux starts, so it is invisible to MemTotal and cannot be
+# reclaimed. Only integrated vendors on the boot GPU are read, and anything
+# above 4 GiB is a discrete card's VRAM, not a carve-out.
+drm=${HEXCIRI_DRM_CLASS_PATH:-/sys/class/drm}
+for card in "$drm"/card[0-9]*; do
+  device=$card/device
+  [ -r "$device/vendor" ] && [ -r "$device/mem_info_vram_total" ] || continue
+  case $(<"$device/vendor") in
+    0x1002 | 0x8086) ;;
+    *) continue ;;
+  esac
+  [ "$(cat "$device/boot_vga" 2>/dev/null)" = 1 ] || continue
+  bytes=$(<"$device/mem_info_vram_total")
+  [[ $bytes =~ ^[0-9]+$ ]] || continue
+  mib=$(( bytes / 1048576 ))
+  (( mib > 4096 )) && continue
+  printf '%s\n' "$mib"
+  exit 0
+done
+exit 1

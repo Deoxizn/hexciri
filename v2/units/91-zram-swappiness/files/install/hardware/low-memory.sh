@@ -42,6 +42,14 @@ if [[ ! $total_kib =~ ^[0-9]+$ ]] || (( total_kib == 0 )); then
   return 0 2>/dev/null || exit 0
 fi
 
+# A firmware graphics aperture is taken from RAM before Linux starts, so it is
+# invisible to MemTotal and unreclaimable. Warn when it is a real share.
+_gpu_reserved=$("$(dirname "$0")/../../bin/hexciri-hw-gpu-reserved" 2>/dev/null || true)
+if [[ $_gpu_reserved =~ ^[0-9]+$ ]] && (( _gpu_reserved >= 512 && _gpu_reserved * 1024 >= total_kib / 8 )); then
+  echo "Warning: firmware reserves ${_gpu_reserved} MiB for integrated graphics out of $(( total_kib / 1024 )) MiB RAM. Lower the iGPU/UMA memory in the BIOS if you need that RAM." >&2
+fi
+unset _gpu_reserved
+
 if (( total_kib <= zram_profile_kib )); then
   # Without the generator the zram conf is inert and swappiness=100 would
   # push cold pages to disk swap instead of RAM zram, so write nothing.
