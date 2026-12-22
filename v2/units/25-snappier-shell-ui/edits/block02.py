@@ -7,12 +7,8 @@ changed = 0
 def edit(path, old, new, label):
     global changed
     fp = root + "/" + path
-    try:
-        with open(fp) as f:
-            s = f.read()
-    except FileNotFoundError:
-        print("WARN: %s not in fork output, skipping (%s)" % (path, label))
-        return
+    with open(fp) as f:
+        s = f.read()
     if old not in s and new in s:
         print("%s: already present, skipping" % label)
         return
@@ -22,76 +18,21 @@ def edit(path, old, new, label):
     with open(fp, "w") as f:
         f.write(s.replace(old, new, 1))
     changed += 1
-    print("patched: %s" % label)
 
 
-SET = "bin/hexciri-powerprofiles-set"
+edit('shell/plugins/bar/widgets/Tray.qml',
+     'import Quickshell\nimport QtQuick\nimport QtQuick.Controls\nimport QtQuick.Effects\n',
+     'import Quickshell\nimport Quickshell.Io\nimport QtQuick\nimport QtQuick.Controls\nimport QtQuick.Effects\n',
+     'shell/plugins/bar/widgets/Tray.qml hunk 1')
 
-# Upstream #22773: the cycle command and the setter must share one lock, and
-# the shell refresh must happen after the preference is written.
-edit(SET,
-     """(( $# <= 2 )) || usage
+edit('shell/plugins/bar/widgets/Tray.qml',
+     '  implicitWidth: root.vertical ? root.barSize : trayContent.implicitWidth\n  implicitHeight: root.vertical ? trayContent.implicitHeight : root.barSize\n\n  Component.onCompleted: revealProgress = drawerOpen ? 1 : 0\n\n  onDrawerOpenChanged: {\n    revealAnimation.stop()\n',
+     '  implicitWidth: root.vertical ? root.barSize : trayContent.implicitWidth\n  implicitHeight: root.vertical ? trayContent.implicitHeight : root.barSize\n\n  Component.onCompleted: {\n    revealProgress = drawerOpen ? 1 : 0\n    refreshRegisteredTrayItems()\n  }\n\n  onDrawerOpenChanged: {\n    revealAnimation.stop()\n',
+     'shell/plugins/bar/widgets/Tray.qml hunk 2')
 
-case "$action" in
-  autodetect)
-""",
-     """(( $# <= 2 )) || usage
-[[ $action == "autodetect" || $action == "ac" || $action == "battery" ]] || usage
+edit('shell/plugins/bar/widgets/TrayModel.js',
+     '  return !!item && !item.onlyMenu && String(item.id || "").indexOf("wine-") === 0\n}\n\n// The stretch of the tray section, from `start` and `length` long along the\n// bar, that the drawer\'s clip, from `clipStart` and `clipLength` long, shows:\n// { start, length }, or null while it shows none of it. An empty section\n',
+     '  return !!item && !item.onlyMenu && String(item.id || "").indexOf("wine-") === 0\n}\n\n// Quickshell can keep a StatusNotifierItem after the watcher has already\n// dropped it, which happens when an app with two tray items on one connection\n// exits and only the last unregister is signalled. An item whose id or title\n// is absent from the watcher\'s current list is stale.\nfunction itemStillRegistered(item, registered) {\n  if (!registered || registered.length === 0) return true\n  var id = String(item && item.id || "")\n  var title = String(item && (item.title || item.tooltipTitle) || "")\n  for (var i = 0; i < registered.length; i++) {\n    var entry = String(registered[i] || "")\n    if (id && entry.indexOf(id) !== -1) return true\n    if (title && entry.toLowerCase().indexOf(title.toLowerCase()) !== -1) return true\n  }\n  return false\n}\n\nfunction parseRegisteredItems(text) {\n  var matches = String(text || "").match(/"[^"]+"/g) || []\n  var items = []\n  for (var i = 0; i < matches.length; i++) {\n    items.push(matches[i].slice(1, -1))\n  }\n  return items\n}\n\n// The stretch of the tray section, from `start` and `length` long along the\n// bar, that the drawer\'s clip, from `clipStart` and `clipLength` long, shows:\n// { start, length }, or null while it shows none of it. An empty section\n',
+     'shell/plugins/bar/widgets/TrayModel.js hunk 3')
 
-state_dir="${HEXCIRI_POWERPROFILES_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/hexciri/powerprofiles}"
-if [[ ${HEXCIRI_POWERPROFILES_LOCKED:-0} != "1" ]]; then
-  mkdir -p "$state_dir" || exit
-  exec {lock_fd}>"$state_dir/.lock" || exit
-  flock "$lock_fd" || exit
-fi
-
-# Read UPower.onBattery after waiting for the lock in case the source changed.
-case "$action" in
-  autodetect)
-""",
-     "powerprofiles: validate the action and take the lock")
-
-edit(SET,
-     """state_dir="${HEXCIRI_POWERPROFILES_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/hexciri/powerprofiles}"
-state_file="$state_dir/$action"
-
-""",
-     """state_file="$state_dir/$action"
-
-""",
-     "powerprofiles: state dir is already set")
-
-edit(SET,
-     """powerprofilesctl set "$profile" || exit
-hexciri-shell -q battery refreshPowerProfile >/dev/null 2>&1 || true
-
-if [[ -n $requested_profile ]]; then
-  mkdir -p "$state_dir"
-  printf '%s\\n' "$requested_profile" >"$state_file"
-fi
-""",
-     """powerprofilesctl set "$profile" || exit
-
-if [[ -n $requested_profile ]]; then
-  printf '%s\\n' "$requested_profile" >"$state_file" || exit
-fi
-
-HEXCIRI_POWERPROFILES_LOCKED=0 hexciri-shell -q battery refreshPowerProfile >/dev/null 2>&1 || true
-""",
-     "powerprofiles: save the preference before refreshing the shell")
-
-edit("default/hypr/bindings/media.lua",
-     'o.bind("XF86KbdLightOnOff", "Keyboard backlight cycle", "hexciri-brightness-keyboard cycle", { locked = true })\n',
-     'o.bind("XF86KbdLightOnOff", "Keyboard backlight cycle", "hexciri-brightness-keyboard cycle", { locked = true })\n'
-     'o.bind("XF86PerformanceMode", "Cycle power profile", "hexciri-powerprofiles-cycle", { locked = true })\n',
-     "media: XF86PerformanceMode cycles the power profile")
-
-edit("shell/plugins/osd/OsdModel.js",
-     '  if (n === "shutdown" || n === "power" || n === "poweroff") return "󰐥"\n',
-     '  if (n === "shutdown" || n === "power" || n === "poweroff") return "󰐥"\n'
-     '  if (n === "power-profile-power-saver") return "󰌪"\n'
-     '  if (n === "power-profile-balanced") return "󰊚"\n'
-     '  if (n === "power-profile-performance") return "󰓅"\n',
-     "OSD: power profile icons")
-
-print("power profile cycle: %d edits applied" % changed)
+print("23858: %d edits applied" % changed)
