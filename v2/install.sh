@@ -4751,6 +4751,24 @@ if sudo mkdir -p /var/lib/hexciri/login 2>/dev/null; then
   fi
 fi
 
+# Agent skills ship with Hexciri: managed copies, refreshed on every update
+# including a patch-only re-apply that skips the provision region.
+_agents_skills_dir=${HEXCIRI_AGENTS_SKILLS_DIR:-$HOME/.agents/skills}
+for _skill_src in "$HEXCIRI_REPO_ROOT"/v2/agents/skills/*/SKILL.md; do
+  [ -f "$_skill_src" ] || continue
+  _skill_name=${_skill_src%/SKILL.md}; _skill_name=${_skill_name##*/}
+  _skill_dst="$_agents_skills_dir/$_skill_name"
+  mkdir -p "$_skill_dst"
+  if cmp -s "$_skill_src" "$_skill_dst/SKILL.md"; then
+    :
+  elif install -m644 "$_skill_src" "$_skill_dst/SKILL.md"; then
+    info "  agent skill updated: $_skill_name"
+  else
+    warn "could not install the $_skill_name agent skill"
+  fi
+done
+unset _skill_src _skill_name _skill_dst
+
 fi # end fork + placement guard (minimal re-apply: skipped in provision-only mode)
 # Minimal re-apply: system-config steps (browser sudoers, lock PAM,
 # SDDM fingerprint/keyring, locale, boot timeout, theme, GTK, EOS
