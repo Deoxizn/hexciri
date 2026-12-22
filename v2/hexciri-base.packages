@@ -101,3 +101,7 @@ terminus-font
 # spicetify-cli is AUR too: yay -S spicetify-cli.
 gnome-calculator
 tesseract
+
+# HEIC images decode through these (upstream #23867)
+kimageformats
+libheif
