@@ -259,6 +259,11 @@ keyring_trusted() {
   trusted=$(cat "$trusted_file" 2>/dev/null) || return 1
   ownertrust=$("${keyring_gpg[@]}" --export-ownertrust 2>/dev/null) || return 1
   while IFS=: read -r fingerprint trust _; do
+    # EndeavourOS ships its trusted file with mixed-case fingerprints, while
+    # gpg --export-ownertrust always prints uppercase. Normalise only the
+    # spelling; the exact fingerprint:trust: match is still required.
+    fingerprint=${fingerprint^^}
+    fingerprint=${fingerprint//[[:space:]]/}
     [[ -n $fingerprint && $fingerprint != \#* ]] || continue
     found=1
     [[ $'\n'$ownertrust$'\n' == *$'\n'"$fingerprint:$trust:"$'\n'* ]] || return 1
