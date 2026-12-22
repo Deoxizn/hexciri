@@ -237,6 +237,45 @@ if pacman -Qq endeavouros-keyring >/dev/null 2>&1; then
   keyrings+=(endeavouros-keyring)
 fi
 
+gnupg_dir=/etc/pacman.d/gnupg
+keyrings_dir=/usr/share/pacman/keyrings
+keyring_gpg=(sudo gpg --homedir "$gnupg_dir" --no-permission-warning --batch)
+
+key_trusted() {
+  [[ $("${keyring_gpg[@]}" --with-colons --list-keys "$1" 2>/dev/null) =~ (^|$'\n')pub:[fu]: ]]
+}
+
+ensure_local_master_key() {
+  if ! sudo test -d "$gnupg_dir" ||
+    { ! sudo test -s "$gnupg_dir/pubring.gpg" && ! sudo test -s "$gnupg_dir/pubring.kbx"; } ||
+    [[ ! $("${keyring_gpg[@]}" --with-colons --list-secret-keys 2>/dev/null) =~ (^|$'\n')sec: ]]; then
+    sudo pacman-key --init
+  fi
+}
+
+keyring_trusted() {
+  local trusted_file="$keyrings_dir/$1-trusted"
+  local trusted ownertrust fingerprint trust found=0
+  trusted=$(cat "$trusted_file" 2>/dev/null) || return 1
+  ownertrust=$("${keyring_gpg[@]}" --export-ownertrust 2>/dev/null) || return 1
+  while IFS=: read -r fingerprint trust _; do
+    [[ -n $fingerprint && $fingerprint != \#* ]] || continue
+    found=1
+    [[ $'\n'$ownertrust$'\n' == *$'\n'"$fingerprint:$trust:"$'\n'* ]] || return 1
+    key_trusted "$fingerprint" || return 1
+  done <<<"$trusted"
+  (( found ))
+}
+
+repopulate_keyring() {
+  # pacman-key skips importing ownertrust when every master key is already
+  # locally signed, and its updatedb runs before a follow-up import.
+  ensure_local_master_key
+  sudo pacman-key --populate "$1" &&
+    "${keyring_gpg[@]}" --import-ownertrust "$keyrings_dir/$1-trusted" &&
+    sudo pacman-key --updatedb
+}
+
 echo -e "$(hexciri-theme-ansi green)\n$(hexciri-i18n update.signingKeys)\e[0m"
 # Quiet on purpose (2026-11-24, Devi): pacman-key --populate prints
 # "Appending keys..." / "Updating trust database..." and `pacman -Sy
@@ -244,7 +283,14 @@ echo -e "$(hexciri-theme-ansi green)\n$(hexciri-i18n update.signingKeys)\e[0m"
 # date -- skipping" twice and "there is nothing to do". All of that
 # reads as errors to a new person when it is really nothing. Capture
 # everything, show it only if something actually fails.
-sudo pacman-key --populate archlinux endeavouros >/dev/null 2>&1 || sudo pacman-key --populate archlinux >/dev/null 2>&1 || true
+ensure_local_master_key
+for keyring in archlinux endeavouros; do
+  pacman -Qq "$keyring-keyring" >/dev/null 2>&1 || continue
+  if ! keyring_trusted "$keyring"; then
+    # The signed refresh below can replace a stale keyring that fails to populate.
+    repopulate_keyring "$keyring" || true
+  fi
+done
 _keyring_log="$(mktemp /tmp/hexciri-keyring.XXXXXX)"
 if sudo pacman -Sy --needed --noconfirm "${keyrings[@]}" >"$_keyring_log" 2>&1; then
   if grep -qE "upgrading|installing|reinstalling" "$_keyring_log"; then
@@ -252,6 +298,13 @@ if sudo pacman -Sy --needed --noconfirm "${keyrings[@]}" >"$_keyring_log" 2>&1; 
   else
     echo "$(hexciri-i18n update.keysCorrect)"
   fi
+  for keyring in archlinux endeavouros; do
+    pacman -Qq "$keyring-keyring" >/dev/null 2>&1 || continue
+    if ! keyring_trusted "$keyring" && { ! repopulate_keyring "$keyring" || ! keyring_trusted "$keyring"; }; then
+      echo "$keyring signing keys are still not trusted" >&2
+      exit 1
+    fi
+  done
 else
   echo "ERROR: keyring update failed, output:" >&2
   cat "$_keyring_log" >&2
