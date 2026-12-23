@@ -2,11 +2,11 @@
 
 ## What it is
 
-Base: EndeavourOS, no desktop environment. Calamares online install, pick No Desktop.
-Shell: Omarchy shell [Menu, bar, themes, plugin support]
-Compositor: Hyprland
-Boot: systemd-boot, ext4. Boot splash is dracut's 50hexciri-splash; Plymouth shutdown screen.
-Login: greetd with the Hexciri greeter (fingerprint capable).
+Base: EndeavourOS, no desktop environment. Calamares online install, pick No Desktop.  
+Shell: Omarchy shell [Menu, bar, themes, plugin support]  
+Compositor: Hyprland  
+Boot: systemd-boot, ext4. Boot splash is dracut's 50hexciri-splash; Plymouth shutdown screen.  
+Login: greetd with the Hexciri greeter (fingerprint capable).  
 
 ## Install
 
