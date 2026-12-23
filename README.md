@@ -6,8 +6,8 @@
 - Shell: Omarchy shell, forked and renamed to Hexciri. Menu, bar, themes, plugin support, all of it.
 - Pinned Omarchy source: `omacom/omarchy`, branch `quattro`, commit `94a8c3c3321129fae87a329947711355897e69fd`.
 - Compositor: Hyprland only (Lua config, 0.57 is Lua only). Quickshell only. No Niri, no Noctalia.
-- Boot: systemd-boot, ext4. No GRUB, no btrfs, no snapshots, no Limine, no Plymouth.
-- Login: SDDM, like Omarchy.
+- Boot: systemd-boot, ext4. No GRUB, no btrfs, no snapshots, no Limine. Boot splash is dracut's `50hexciri-splash`; Plymouth draws only the shutdown screen.
+- Login: greetd with the Hexciri greeter (fingerprint capable).
 - End goal: almost nothing installed, still feels like Omarchy.
 
 ## Install
@@ -34,7 +34,7 @@ Do not pipe curl into bash, stdin stays on the terminal that way. No git auth ne
 hexciri update
 ```
 
-That is the normal path now. It runs system packages (pacman, AUR via yay, mise), then Hexciri self-update (git sync of `nyx`, tarball fallback), then re-applies the installer only when something in it changed. Patch-only changes use a short re-apply, not a full installer run. First update after a system-range change is full by design, then it goes quiet again. Bootstrap is fallback only.
+That is the normal path now. It runs system packages (pacman, AUR via yay), then Hexciri self-update (git sync of `nyx`, tarball fallback), then re-applies the installer only when something in it changed. Patch-only changes use a short re-apply, not a full installer run. First update after a system-range change is full by design, then it goes quiet again. Bootstrap is fallback only.
 
 ## Keybinds
 
@@ -60,7 +60,7 @@ Full list: `Mod+K`, or Learn in the menu.
 
 Type a question into the search line of the menu (`Mod+Alt+Space`) or the dock's app menu (`Mod+Space`) and the answer shows in a small card just above: `8 + 3`, `15% of 80`, `sqrt(2)`, `5 mi in km`, `350f to c`, `1 gib to mb`, `days until christmas`, `in 3 weeks`, `time in tokyo`, `3pm london in tokyo`, `#ff8800` (with rgb/hsl and a swatch). Tab or Ctrl+Enter copies the answer and closes the menu; Enter still opens the selected row or app. All answers are computed locally, no network.
 
-Bang searches are checked before the answers. `!g query` searches Google, `!b` Brave, `!ddg` DuckDuckGo, `!yt` YouTube, `!arch` Arch Wiki, plus `!wiki`, `!gh`, `!aur`, `!man`, `!searxng`. The result opens in your default browser, a new tab if it is already open, a new window if not. Enter (or Tab) runs the bang and closes the menu. This replaces the old Super+Shift+S web search: there is no separate web search prompt anymore, the search line is the web search.
+Instant answers show in the menu and the dock search; bang searches run in the dock search only (the menu dropped them). Ctrl+V pastes into the dock search, while Super+V is Hyprland's universal clipboard paste and never reaches the widget. Bang searches are checked before the answers. `!g query` searches Google, `!b` Brave, `!ddg` DuckDuckGo, `!yt` YouTube, `!arch` Arch Wiki, plus `!wiki`, `!gh`, `!aur`, `!man`, `!searxng`, `!wh <id>` (a Wallhaven wallpaper) and `!wallhaven <query>` (its search). The result opens in your default browser, a new tab if it is already open, a new window if not. Enter (or Tab) runs the bang and closes the menu. This replaces the old Super+Shift+S web search: there is no separate web search prompt anymore, the search line is the web search.
 
 Add your own bangs in `~/.config/hexciri/search-bangs.json`:
 
