@@ -20,12 +20,18 @@ fi
 command -v fprintd-list >/dev/null 2>&1 || exit 0
 [ -n "${PAM_USER:-}" ] || exit 0
 
-# Enrolled prints for the login user? fprintd-list prints one
-# " - #N: <finger>" line per enrolled print (same shape install.sh's
-# hexciri_finger_enrolled greps for). Anything else (no device, no
-# prints, a wedged daemon) means password-only. Bounded: a stalled
-# fprintd must not hold up the login screen.
-if timeout 5 fprintd-list "$PAM_USER" 2>/dev/null | grep -qE '^[[:space:]]*-[[:space:]]*#[0-9]+:'; then
+# Enrolled prints for the login user? The root-readable print store answers
+# without fprintd, which needs the user's session and can refuse from PAM.
+FPRINT_STORE="${HEXCIRI_FPRINT_DIR:-/var/lib/fprint}"
+if [[ -n $(find "$FPRINT_STORE/$PAM_USER" -type f -print -quit 2>/dev/null) ]]; then
   exit 1
 fi
+
+# Otherwise ask fprintd, bounded to 5s. Capture its output before matching:
+# piping into grep -q lets grep exit on the first match, SIGPIPE kills the
+# writer, and pipefail turns that success into a skip.
+listing=$(timeout 5 fprintd-list "$PAM_USER" 2>/dev/null) || listing=""
+while IFS= read -r line; do
+  [[ $line =~ ^[[:space:]]*-[[:space:]]*#[0-9]+: ]] && exit 1
+done <<<"$listing"
 exit 0
