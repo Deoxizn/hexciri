@@ -31,7 +31,7 @@ o.bind("SUPER + bracketleft", "Cycle stack back (monocle)", hl.dsp.layout("cycle
 -- Brave Origin incognito, direct. Omarchy has Super+Shift+Alt+B
 -- (private via the defaults layer); this is Hexciri's explicit
 -- Ctrl+B launcher for Brave Origin, the v2 browser.
-o.bind("SUPER + CTRL + B", "Brave Origin (incognito)", "brave-origin --incognito")
+o.bind("SUPER + CTRL + SHIFT + B", "Brave Origin (incognito)", "brave-origin --incognito")
 
 -- Messenger webapp (no extra app, browser webapp via the launch-or-focus
 -- webapp helper, which is in the fork).
