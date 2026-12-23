@@ -82,3 +82,10 @@ if grep -rn '/usr/share/omarchy\|/var/lib/omarchy\|/run/omarchy\|omarchy-[a-z]' 
   die "an omarchy-named path or bin survived the rename in the staged login-screen files"
 fi
 info "  greetd-login-screen: Omarchy 4.6 login screen staged (greetd greeter + Hexciri logo + theme colors; install.sh edits folded, verified present)"
+
+# Anchor edits (block*.py), after the file payload is in place.
+for _b in "$UNIT_DIR"/edits/block*.py; do
+  [ -e "$_b" ] || continue
+  python3 "$_b" "$FORK_OUT" || die "edits/$(basename "$_b") failed"
+done
+unset _b
