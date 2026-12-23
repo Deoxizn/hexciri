@@ -20,4 +20,8 @@ def edit(old, new, label):
     changed += 1
 
 
+edit('end)\n\no.bind("SUPER + CTRL + L", "Lock system", "hexciri-system-lock")\n',
+     'end)\n\no.bind("SUPER + CTRL + L", "Lock system", "hexciri-system-lock")\n-- KEY_SCREENLOCK (evdev 152) collides with XF86Screensaver in case-insensitive keysym lookup.\no.bind("code:160", "Lock system", "hexciri-system-lock")\n',
+     'screenlock bind hunk 1')
+
 print("screenlock bind: %d edits applied" % changed)
