@@ -2,13 +2,11 @@
 
 ## What it is
 
-- Base: EndeavourOS, no desktop environment. Calamares online install, pick No Desktop.
-- Shell: Omarchy shell, forked and renamed to Hexciri. Menu, bar, themes, plugin support, all of it.
-- Pinned Omarchy source: `omacom/omarchy`, branch `quattro`, commit `94a8c3c3321129fae87a329947711355897e69fd`.
-- Compositor: Hyprland only (Lua config, 0.57 is Lua only). Quickshell only. No Niri, no Noctalia.
-- Boot: systemd-boot, ext4. No GRUB, no btrfs, no snapshots, no Limine. Boot splash is dracut's `50hexciri-splash`; Plymouth draws only the shutdown screen.
-- Login: greetd with the Hexciri greeter (fingerprint capable).
-- End goal: almost nothing installed, still feels like Omarchy.
+Base: EndeavourOS, no desktop environment. Calamares online install, pick No Desktop.
+Shell: Omarchy shell [Menu, bar, themes, plugin support]
+Compositor: Hyprland
+Boot: systemd-boot, ext4. Boot splash is dracut's 50hexciri-splash; Plymouth shutdown screen.
+Login: greetd with the Hexciri greeter (fingerprint capable).
 
 ## Install
 
