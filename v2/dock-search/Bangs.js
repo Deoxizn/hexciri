@@ -1,5 +1,6 @@
 // Bang searches for the Hexciri search line: "!g query" opens the query in
-// Google, "!b" Brave, "!ddg" DuckDuckGo, "!yt" YouTube, "!arch" Arch Wiki.
+// Google, "!b" Brave, "!ddg" DuckDuckGo, "!yt" YouTube, "!arch" Arch Wiki,
+// "!wh <id>" a Wallhaven wallpaper and "!wallhaven <query>" its search.
 // A bang is a command, not a question, so callers check it BEFORE the
 // instant answers: a bang query never lights the answer card up, and Enter
 // runs the bang instead of the selected row. Pure and synchronous: URL
@@ -33,7 +34,9 @@ var BUILTINS = {
   gh: { url: "https://github.com/search?q=%s&type=code", label: "GitHub", home: "https://github.com/" },
   aur: { url: "https://aur.archlinux.org/packages?K=%s", label: "AUR", home: "https://aur.archlinux.org/" },
   man: { url: "https://man.archlinux.org/search?q=%s", label: "Arch Man Pages", home: "https://man.archlinux.org/" },
-  searxng: { url: "https://searx.be/search?q=%s", label: "SearXNG", home: "https://searx.be/" }
+  searxng: { url: "https://searx.be/search?q=%s", label: "SearXNG", home: "https://searx.be/" },
+  wh: { url: "https://wallhaven.cc/w/%s", label: "Wallhaven", home: "https://wallhaven.cc/" },
+  wallhaven: { url: "https://wallhaven.cc/search?q=%s", label: "Wallhaven", home: "https://wallhaven.cc/" }
 }
 
 var BANG_NAME = /^[a-z0-9]+$/
@@ -44,7 +47,12 @@ var BANG_NAME = /^[a-z0-9]+$/
 function parseBang(text) {
   var m = /^!([A-Za-z0-9]+)(?:\s+(.*))?$/.exec(String(text || "").trim())
   if (!m) return null
-  return { name: m[1].toLowerCase(), query: String(m[2] || "").trim() }
+  var name = m[1].toLowerCase()
+  var query = String(m[2] || "").trim()
+  // A Wallhaven id is the only substitution that is validated: never build a
+  // URL from unvalidated input. Anything else falls through to normal search.
+  if (name === "wh" && query !== "" && !/^[A-Za-z0-9]+$/.test(query)) return null
+  return { name: name, query: query }
 }
 
 // The user file: { "bangs": { name: url | { url, label } } }. A bare top
