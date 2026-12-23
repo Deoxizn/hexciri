@@ -83,7 +83,7 @@ A user bang overrides a built-in of the same name. The file is watched, so edits
 | Image viewer | imv |
 | PDF reader | zathura |
 | System monitor | bottom (`btm`) |
-| Font | JetBrainsMono Nerd Font (default, set by a fontconfig rule). Maple Mono NF CN is optional, from the Install > Style > Font row only |
+| Font | JetBrainsMono Nerd Font |
 | Dock | Strata, Spotify, Brave Origin, Zed, Kitty |
 
 ## Themes
