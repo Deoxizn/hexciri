@@ -19,7 +19,7 @@ curl -LO https://hexciri.dirty.pizza/v2/bootstrap.sh
 bash bootstrap.sh
 ```
 
-That downloads the `nyx` branch, verifies it, and runs `v2/install.sh`. It does everything up to reboot, then you reboot and pick Hexciri at SDDM. Fallback, raw GitHub:
+That downloads the `nyx` branch, verifies it, and runs `v2/install.sh`. It does everything up to reboot, then you reboot and log in through greetd. Fallback, raw GitHub:
 
 ```bash
 curl -LO https://raw.githubusercontent.com/Deoxizn/hexciri/nyx/v2/bootstrap.sh
