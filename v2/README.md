@@ -23,7 +23,7 @@ Shell: Omarchy shell, forked and renamed to Hexciri. Hyprland + Quickshell only,
   - Your own bangs in `~/.config/hexciri/search-bangs.json` override a built-in of the same name; the file is watched.
   - Ctrl+V pastes into the dock search. Super+V does not: Hyprland binds it to the universal clipboard paste, so it never reaches the widget.
 - `hexciri-custom-binds.lua`, Hexciri-only binds. `hexciri-custom-apps.lua`, Hexciri-only window rules.
-- `hexciri-font-maple-cn-present`, Maple Mono NF CN installed check, both AUR names.
+- `hexciri-font-maple-cn-present`, Maple Mono NF CN installed check (optional, the Install > Style > Font row only), both AUR names.
 - `hexciri-speedtest-client`, curl-based speed test, used by System > Network.
 - `hexciri-settings-tabs`, `hexciri-launch-settings`, Settings plugin wiring.
 - `agents/skills/`, the hexciri, hexciri-plugin and hexciri-theme SKILL.md copies devi's agents read, refreshed on every update.
@@ -61,7 +61,7 @@ System packages first (pacman, yay for AUR), then Hexciri self-update. The insta
 - Dracut, not mkinitcpio. No Limine, no snap/btrfs, no LUKS scripts. The boot splash is dracut's `50hexciri-splash` (sway + Quickshell in the initramfs); Plymouth draws only the shutdown screen.
 - Forked Omarchy shell, verbatim then renamed: `shell/`, `default/hypr/` Lua, `config/` templates, `default/hexciri/hexciri-menu.jsonc`, `themes/` (23 themes), `default/bash/env-bootstrap`, and only the `bin/` scripts the shell actually calls.
 - No file named `omarchy` in the repo. Files, paths, and CLI are `hexciri`. Theme format (`colors.toml` + `shell.toml`) and plugin format stay Omarchy compatible. Runtime alias in code, not a file: a plugin asking for `omarchy.bar` gets `hexciri.bar`.
-- Defaults: Kitty, Strata, Brave Origin, Zed, imv, zathura, bottom (`btm`), JetBrainsMono, Maple Mono NF.
+- Defaults: Kitty, Strata, Brave Origin, Zed, imv, zathura, bottom (`btm`), JetBrainsMono Nerd Font (fontconfig rule). Maple Mono NF is not installed by default; Maple Mono NF CN is optional from Install > Style > Font.
 - Menu: full Install/Remove restored, no Omarchy specifics (no preinstalls, no Windows), AI agent options in, Herdr out, Foot as a terminal option, Kitty default.
 - Learn: Keybindings, Hexciri, Hyprland, Arch, Zed, Bash, Fish, Kitty, Quickshell, Tmux. No Neovim, no Community.
 - Settings plugin, `pizza.dirty.settings`, `Mod+Ctrl+S`. Nyxiri and wallcraft optional, `nyx` branches only.
