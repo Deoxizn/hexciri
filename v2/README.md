@@ -19,7 +19,10 @@ Shell: Omarchy shell, forked and renamed to Hexciri. Hyprland + Quickshell only,
 - `hexciri-theme-hook-gtk.sh`, `hexciri-theme-hook-adapta.sh`, `hexciri-theme-hook-thpm.sh`, `hexciri-theme-hook.toml`, `hexciri-theme-env.sh`, theme-set.d hooks. GTK/signals, Adapta opt-in, THPM.
 - `hexciri-theme-link`, trusted theme symlinks, restores theme Lua. `hexciri theme link <git-url>`.
 - `hexciri-theme-sync`, bulk themes. `hexciri theme sync`, reads `~/.config/hexciri/themes.list`.
-- `hexciri-web-search`, web search, terminal use only (bang searches `!g`, `!b`, `!ddg`, `!yt`, `!arch`, `!wh`, `!wallhaven` in the menu/dock search replaced the `Mod+Shift+S` keybind), QS prompt, Brave Origin.
+- `hexciri-web-search`, web search, terminal use only, QS prompt, Brave Origin. Bang searches in the dock search replaced the `Mod+Shift+S` keybind:
+  - Built-ins: `!g` Google, `!b` Brave, `!ddg` DuckDuckGo, `!yt` YouTube, `!arch` Arch Wiki, `!wiki` Wikipedia, `!gh` GitHub, `!aur` AUR, `!man` Arch man pages, `!searxng` SearXNG, `!wh <id>` a Wallhaven wallpaper (ids are `[A-Za-z0-9]+` only; anything else falls through to normal search), `!wallhaven <query>` Wallhaven search.
+  - Your own bangs in `~/.config/hexciri/search-bangs.json` override a built-in of the same name; the file is watched.
+  - Ctrl+V pastes into the dock search. Super+V does not: Hyprland binds it to the universal clipboard paste, so it never reaches the widget.
 - `hexciri-custom-binds.lua`, Hexciri-only binds. `hexciri-custom-apps.lua`, Hexciri-only window rules.
 - `hexciri-font-maple-cn-present`, Maple Mono NF CN installed check, both AUR names.
 - `hexciri-speedtest-client`, curl-based speed test, used by System > Network.
