@@ -39,6 +39,11 @@ Arch's hyprgraphics package is untouched. `hyprtoolkit` is pinned from upstream
 and built against it; `hyprsm` and `hyprcalc` require `hyprtoolkit>=0.8.0.g` so
 pacman upgrades the Arch extra package.
 
+`hyprtoolkit`'s `prepare()` also clamps rounded GL boxes with
+`CBox::noNegativeSize()`. Upstream's `CBox::round()` turns a zero-width empty
+text box on a half pixel at fractional scale into width `-1`, which makes
+pixman spam `Invalid rectangle` when hyprsm opens on a 125% monitor.
+
 ## Menu rows
 
 The Install > Hexciri Pkgs submenu lists `hyprsm` and `hyprcalc`. `hyprcalc`

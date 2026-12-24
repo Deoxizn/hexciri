@@ -8,7 +8,7 @@
 
 pkgname=hyprtoolkit
 pkgdesc="A modern C++ Wayland-native GUI toolkit, pinned Hexciri build"
-pkgrel=1
+pkgrel=2
 arch=('x86_64')
 url="https://github.com/hyprwm/hyprtoolkit"
 license=('BSD-3-Clause')
@@ -22,6 +22,17 @@ conflicts=()
 options=('!debug' '!strip')
 source=("$pkgname::git+https://github.com/${_upstream}.git#commit=$_commit")
 sha256sums=('SKIP')
+
+prepare() {
+  cd "$pkgname"
+
+  # Upstream rounds scaled GL boxes with CBox::round(). A zero-width text
+  # box at a half pixel after fractional scaling gets w = round(-0.5) = -1,
+  # which makes pixman log "Invalid rectangle" for every empty text on
+  # 125% monitors. Clamp rounded GL box dimensions until upstream guards it.
+  sed -i 's/^    b\.scale(m_scale)\.round();$/    b.scale(m_scale).round().noNegativeSize();/' \
+    src/renderer/gl/OpenGL.cpp
+}
 
 build() {
   export PKG_CONFIG_PATH="/usr/lib/hexciri/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
