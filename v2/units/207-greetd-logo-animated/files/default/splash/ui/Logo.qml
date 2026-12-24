@@ -74,34 +74,39 @@ Item {
   // Reveal progress, 0 -> 1. Static mode starts (and stays) at 1.
   property real reveal: staticMode ? 1 : 0
 
-  // Delay the first reveal so it lands after the displays wake (HDMI/DP
-  // wake after the greeter's first frame), and re-run it periodically so
-  // a missed first play is not stuck looking static.
+  // Continuous, seamless loop: reveal in, brief hold, reveal out, repeat.
+  // No pause between cycles; retriggered after display wake via startDelay.
   Timer {
     id: startDelay
     interval: 500
     running: !staticMode
     repeat: false
-    onTriggered: revealAnim.start()
+    onTriggered: revealLoop.start()
   }
 
-  NumberAnimation {
-    id: revealAnim
-    target: logo
-    property: "reveal"
-    from: 0
-    to: 1
-    duration: 1400
-    easing.type: Easing.OutCubic
-    onFinished: replay.restart()
-  }
-
-  Timer {
-    id: replay
-    interval: 6000
+  SequentialAnimation {
+    id: revealLoop
+    loops: Animation.Infinite
     running: false
-    repeat: false
-    onTriggered: { logo.reveal = 0; revealAnim.start() }
+
+    NumberAnimation {
+      target: logo
+      property: "reveal"
+      from: 0
+      to: 1
+      duration: 1400
+      easing.type: Easing.InOutCubic
+    }
+    PauseAnimation { duration: 600 }
+    NumberAnimation {
+      target: logo
+      property: "reveal"
+      from: 1
+      to: 0
+      duration: 900
+      easing.type: Easing.InOutCubic
+    }
+    PauseAnimation { duration: 400 }
   }
 
   Column {
