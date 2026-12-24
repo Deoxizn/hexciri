@@ -1,0 +1,11 @@
+# New unit (2026-12-24): omarchy compatibility shim. Ships bin/omarchy, a
+# forwarder that rewrites omarchy->hexciri in args and delegates to hexciri,
+# so legacy Omarchy users/plugins keep working. Unknown commands fail clearly.
+id = "208-omarchy-compat-shim"
+kind = "fork"
+group = "compat"
+after = ["00-compat-alias"]
+provides = ["compat:omarchy-shim"]
+needs = []
+merges = []
+anchor_edit = false

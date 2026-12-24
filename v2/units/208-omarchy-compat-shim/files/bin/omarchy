@@ -1,0 +1,28 @@
+#!/bin/bash
+# omarchy compatibility shim for Hexciri.
+#
+# Upstream Omarchy users and plugins still invoke `omarchy ...`. Hexciri
+# renamed everything to `hexciri`, so this shim keeps those calls working:
+#   * known subcommands are forwarded to their hexciri equivalents;
+#   * "omarchy" is rewritten to "hexciri" in theme/plugin names and URLs;
+#   * unknown subcommands fail with a clear error instead of silently no-oping.
+set -euo pipefail
+
+HEXCIRI_BIN_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+HEXCIRI="$HEXCIRI_BIN_DIR/hexciri"
+
+# Rewrite omarchy -> hexciri in every argument (theme/plugin names, URLs).
+args=()
+for a in "$@"; do
+  args+=("${a//omarchy/hexciri}")
+done
+
+if [ ${#args[@]} -eq 0 ]; then
+  echo "omarchy: compatibility shim for Hexciri." >&2
+  echo "Usage: omarchy <command> [args...]" >&2
+  echo "Run 'hexciri commands --all' to discover available commands." >&2
+  exit 2
+fi
+
+# Forward to hexciri; it reports unknown commands clearly.
+exec "$HEXCIRI" "${args[@]}"
