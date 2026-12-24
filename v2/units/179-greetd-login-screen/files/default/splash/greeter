@@ -21,6 +21,13 @@ done < <(/usr/share/hexciri/default/splash/layouts /etc/vconsole.conf)
 
 # The greeter user has no home of its own to keep caches and state in.
 export XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache XDG_STATE_HOME=$XDG_RUNTIME_DIR/state XDG_DATA_HOME=$XDG_RUNTIME_DIR/data
+# Greeter user's home is "/", so dconf (and anything else reading
+# $HOME/.config) would try to write under /.config and fail with
+# "Permission denied" / "No such file or directory". Point HOME (and
+# XDG_CONFIG_HOME) at the runtime dir, which is writable and per-session.
+export HOME=$XDG_RUNTIME_DIR
+export XDG_CONFIG_HOME=$XDG_RUNTIME_DIR/config
+mkdir -p "$XDG_CONFIG_HOME/dconf" "$XDG_CACHE_HOME" "$XDG_STATE_HOME" "$XDG_DATA_HOME"
 
 # Hyprland itself, not start-hyprland: after a crash that restarts it in safe
 # mode, which ignores --config and so has no greeter. greetd starts a new

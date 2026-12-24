@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 
 // The Hexciri wordmark, Devi's block art from the installer (logo.txt),
 // drawn as text in the theme's accent, shaded into the same five bands
@@ -18,9 +20,17 @@ Item {
   id: logo
 
   property color color
+  FileView {
+    id: staticFlag
+    path: "/var/lib/hexciri/login/logo-static"
+    blockLoading: true
+    printErrors: false
+  }
+
   // Static fallback: skip the reveal animation entirely.
   readonly property bool staticMode: {
     if ((Quickshell.env("HEXCIRI_GREETER_LOGO_STATIC") ?? "") === "1") return true
+    try { if (staticFlag.text().trim() === "1" || staticFlag.text().trim().toLowerCase() === "true") return true } catch (e) {}
     return false
   }
 
