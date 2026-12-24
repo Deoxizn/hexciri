@@ -1,0 +1,33 @@
+# Maintainer: Hexciri
+
+# hyprcalc pinned to upstream commit; built against Hexciri's hyprtoolkit and
+# side-by-side hyprgraphics8. Optional install from the [hexciri] pacman repo.
+
+pkgname=hyprcalc
+pkgdesc="A calculator app in hyprtoolkit, because why not"
+pkgrel=1
+arch=('x86_64')
+url="https://github.com/hyprwm/hyprcalc"
+license=('BSD-3-Clause')
+_upstream=hyprwm/hyprcalc
+_commit=63f961e197c12582c0e806772cde1f0626d9f053
+pkgver=0.1.0.g${_commit:0:7}
+depends=('hyprtoolkit>=0.8.0.g' 'hyprgraphics8' 'hyprutils' 'libqalculate' 'aquamarine' 'cairo' 'glib2' 'libdrm' 'libglvnd' 'libxkbcommon' 'pango' 'pixman' 'libgcc' 'libstdc++' 'glibc')
+makedepends=('cmake' 'git' 'pkgconf')
+conflicts=()
+options=('!debug' '!strip')
+source=("$pkgname::git+https://github.com/${_upstream}.git#commit=$_commit")
+sha256sums=('SKIP')
+
+build() {
+  export PKG_CONFIG_PATH="/usr/lib/hexciri/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  cmake -S "$pkgname" -B build \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=Release
+  cmake --build build -j"$(nproc)"
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 "$srcdir/$pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

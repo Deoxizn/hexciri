@@ -1,0 +1,117 @@
+name: Hexciri packages repo
+
+# Checks upstream hyprgraphics, hyprtoolkit, hyprsm and hyprcalc main commits,
+# builds pinned packages in Arch, and publishes the [hexciri] pacman repo
+# database + packages to the `packages` GitHub release.
+#
+# Triggers: changes to packages/ or this workflow, a daily upstream check,
+# and manual dispatch. On schedule the build is skipped when all pins match
+# upstream; when upstream moved, the new commits are built, published, then
+# committed back to nyx with [skip ci].
+
+on:
+  push:
+    branches: [nyx]
+    paths:
+      - 'packages/**'
+      - '.github/workflows/packages.yml'
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Install checkout tools
+        run: |
+          pacman -Sy --noconfirm --needed git curl github-cli
+
+      - uses: actions/checkout@v4
+        with:
+          ref: nyx
+          fetch-depth: 0
+
+      - name: Check upstream commits
+        id: check
+        shell: bash
+        run: bash packages/check-upstream.sh
+
+      - name: Decide whether to build
+        id: decide
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" != "schedule" || "${{ steps.check.outputs.changed }}" == "true" ]]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "Upstream unchanged; skipping build."
+          fi
+
+      - name: Install build tools
+        if: steps.decide.outputs.build == 'true'
+        run: |
+          pacman -Sy --noconfirm --needed \
+            base-devel shadow cmake git pkgconf pacman-contrib github-cli \
+            hyprwayland-scanner libqalculate \
+            aquamarine cairo file glib2 hyprlang hyprutils iniparser libdrm \
+            libglvnd libjpeg-turbo libpng librsvg libwebp libjxl pango pixman \
+            wayland libxkbcommon abseil-cpp mesa giflib libheif harfbuzz gdk-pixbuf2
+
+      - name: Build packages
+        if: steps.decide.outputs.build == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          useradd -m builder
+          chown -R builder:builder packages
+          mkdir -p repo
+          for pkg in hyprgraphics8 hyprtoolkit hyprsm hyprcalc; do
+            su builder -c "cd '$PWD/packages/$pkg' && makepkg -f --nodeps --noconfirm --cleanbuild"
+            built=$(ls "$PWD/packages/$pkg/$pkg"-*.pkg.tar.zst)
+            pacman -U --noconfirm "$built"
+            cp "$built" repo/
+          done
+          ldconfig
+          hyprsm --help | grep -q 'hyprsm v'
+          hyprcalc --help | grep -q 'hyprcalc v'
+          cd repo
+          repo-add hexciri.db.tar.gz ./*.pkg.tar.zst
+          mkdir -p ../release
+          cp ./*.pkg.tar.zst ./*.db.tar.gz ./*.files.tar.gz ../release/
+          cp --dereference hexciri.db hexciri.files ../release/
+          ls -la ../release
+
+      - name: Publish packages release
+        if: steps.decide.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! gh release view packages >/dev/null 2>&1; then
+            gh release create packages \
+              --title "Hexciri packages" \
+              --notes "Pacman repository for Hexciri optional packages. Add [hexciri] with SigLevel = Optional and Server = https://github.com/Deoxizn/hexciri/releases/download/packages."
+          fi
+          gh release upload packages release/* --clobber
+
+      - name: Commit updated upstream pins
+        if: steps.decide.outputs.build == 'true' && steps.check.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packages/*/PKGBUILD
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "Update package upstream pins [skip ci]"
+          git push origin HEAD:nyx

@@ -1,0 +1,46 @@
+# Hexciri packages
+
+Optional packages built from pinned upstream commits and published as a public
+pacman repository by `.github/workflows/packages.yml`.
+
+| Package | Upstream | Role |
+| --- | --- | --- |
+| `hyprsm` | `hyprwm/hyprsm` | Optional system monitor |
+| `hyprcalc` | `hyprwm/hyprcalc` | Optional calculator |
+| `hyprtoolkit` | `hyprwm/hyprtoolkit` | Newer toolkit than Arch extra's 0.8.0 |
+| `hyprgraphics8` | `hyprwm/hyprgraphics` | Side-by-side soname 8 library for that toolkit |
+
+Current commit pins live in `_commit=` in each `PKGBUILD` (the workflow updates
+them from upstream `main`).
+
+## Repository
+
+Unit `206-hexciri-packages-repo` adds this to `/etc/pacman.conf`:
+
+```ini
+[hexciri]
+SigLevel = Optional
+Server = https://github.com/Deoxizn/hexciri/releases/download/packages
+```
+
+Packages and the repo database (`hexciri.db`, `hexciri.files`) are rebuilt by the
+workflow and uploaded to the `packages` release. The workflow checks upstream
+`main` commits for all four repos; on a schedule it skips when unchanged, and
+otherwise updates `_commit` in the PKGBUILDs, builds, publishes, then commits the
+new pins with `[skip ci]`.
+
+## hyprtoolkit dependency
+
+Arch extra ships `hyprtoolkit 0.8.0-1` from before the button and textbox APIs
+hyprsm and hyprcalc use, and `hyprgraphics 0.8.0` (soname 7) which Hyprland
+links. `hyprgraphics8` installs the newer hyprgraphics soname 8 side by side
+under `/usr/lib/libhyprgraphics.so.8`, with private headers/pkg-config paths so
+Arch's hyprgraphics package is untouched. `hyprtoolkit` is pinned from upstream
+and built against it; `hyprsm` and `hyprcalc` require `hyprtoolkit>=0.8.0.g` so
+pacman upgrades the Arch extra package.
+
+## Menu rows
+
+The optional Install rows `install.hyprsm` and `install.hyprcalc` are first in
+the Install menu. `bottom` (btm) and `gnome-calculator` stay the defaults until
+the live test swaps them.

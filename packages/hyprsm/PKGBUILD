@@ -1,0 +1,33 @@
+# Maintainer: Hexciri
+
+# hyprsm pinned to upstream commit; built against Hexciri's hyprtoolkit package.
+# Optional install from the [hexciri] pacman repository.
+
+pkgname=hyprsm
+pkgdesc="A system monitor app written in Hyprtoolkit"
+pkgrel=1
+arch=('x86_64')
+url="https://github.com/hyprwm/hyprsm"
+license=('BSD-3-Clause')
+_upstream=hyprwm/hyprsm
+_commit=6e13e7e1e1481e2ec6657d4ae67435387e1ac635
+pkgver=0.1.0.g${_commit:0:7}
+depends=('hyprtoolkit>=0.8.0.g' 'hyprgraphics8' 'hyprutils' 'aquamarine' 'cairo' 'glib2' 'libdrm' 'libglvnd' 'libxkbcommon' 'pango' 'pixman' 'libgcc' 'libstdc++' 'glibc')
+makedepends=('cmake' 'git' 'pkgconf')
+conflicts=()
+options=('!debug' '!strip')
+source=("$pkgname::git+https://github.com/${_upstream}.git#commit=$_commit")
+sha256sums=('SKIP')
+
+build() {
+  export PKG_CONFIG_PATH="/usr/lib/hexciri/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  cmake -S "$pkgname" -B build \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=Release
+  cmake --build build -j"$(nproc)"
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 "$srcdir/$pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

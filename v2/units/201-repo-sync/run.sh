@@ -52,4 +52,13 @@ node --check "$FORK_OUT/shell/plugins/menu/MenuModel.js" || unit_die "$UNIT_ID" 
 grep -q 'function cardWidth(configured, own)' "$FORK_OUT/shell/plugins/menu/MenuModel.js" || unit_die "$UNIT_ID" "MenuModel.js lost cardWidth"
 grep -q 'appearance.workspace-layout.monocle' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost monocle layout row"
 grep -q '"trigger.power-profile".*"provider":"power-profiles"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost power profile trigger row"
+grep -q '"install.hyprsm".*"action":"hexciri-install-and-launch hyprsm hyprsm hyprsm"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost install.hyprsm row"
+grep -q '"install.hyprcalc".*"action":"hexciri-install-and-launch hyprcalc hyprcalc hyprcalc"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost install.hyprcalc row"
+python3 - "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" <<'PY' || unit_die "$UNIT_ID" "install.hyprsm/hyprcalc are not the first Install rows"
+import sys
+lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
+install_children = [l for l in lines if '"install.' in l]
+assert install_children[0].lstrip().startswith('"install.hyprsm"'), install_children[0]
+assert install_children[1].lstrip().startswith('"install.hyprcalc"'), install_children[1]
+PY
 info "  repo sync: hexciri repo-sync installed (sync code only, no system update; run before hexciri update to pull a fix first)"

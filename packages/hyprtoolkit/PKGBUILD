@@ -1,0 +1,37 @@
+# Maintainer: Hexciri
+
+# Newer hyprtoolkit pinned from upstream, replacing Arch extra's 0.8.0 build
+# which predates the button/textbox APIs hyprsm and hyprcalc use. It links the
+# side-by-side hyprgraphics8 (soname 8) while Arch hyprgraphics (soname 7)
+# stays for Hyprland. SOVERSION stays 8, matching Arch's package, so existing
+# hyprland-guiutils and portal links remain compatible.
+
+pkgname=hyprtoolkit
+pkgdesc="A modern C++ Wayland-native GUI toolkit, pinned Hexciri build"
+pkgrel=1
+arch=('x86_64')
+url="https://github.com/hyprwm/hyprtoolkit"
+license=('BSD-3-Clause')
+_upstream=hyprwm/hyprtoolkit
+_commit=1a39e8ae48b52dedb16a24a16b8ff84dcee512a4
+pkgver=0.8.0.g${_commit:0:7}
+depends=('libgcc' 'libstdc++' 'abseil-cpp' 'aquamarine' 'cairo' 'glib2' 'glibc' 'hyprgraphics8' 'hyprlang' 'hyprutils' 'iniparser' 'libdrm' 'libglvnd' 'libxkbcommon' 'mesa' 'pango' 'pixman' 'wayland')
+makedepends=('cmake' 'git' 'pkgconf' 'hyprwayland-scanner')
+provides=('libhyprtoolkit.so=8-64')
+conflicts=()
+options=('!debug' '!strip')
+source=("$pkgname::git+https://github.com/${_upstream}.git#commit=$_commit")
+sha256sums=('SKIP')
+
+build() {
+  export PKG_CONFIG_PATH="/usr/lib/hexciri/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  cmake -S "$pkgname" -B build \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=Release
+  cmake --build build -j"$(nproc)"
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 "$srcdir/$pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

@@ -1,0 +1,61 @@
+# Maintainer: Hexciri
+
+# Hyprgraphics 0.9 (soname 8) for the newer hyprtoolkit/hyprcalc.
+# Arch extra still ships hyprgraphics 0.8 (soname 7), which Hyprland links.
+# This side-by-side package installs only soname 8 and keeps its headers and
+# pkg-config file out of the official hyprgraphics paths, so both can coexist.
+
+pkgname=hyprgraphics8
+pkgdesc="Hyprland graphics utilities, soname 8 side-by-side build for hyprtoolkit"
+pkgrel=1
+arch=('x86_64')
+url="https://github.com/hyprwm/hyprgraphics"
+license=('BSD-3-Clause')
+_upstream=hyprwm/hyprgraphics
+_commit=675804ec7b4f7f72035b6fe67942e2c4334eeb65
+pkgver=0.9.0.g${_commit:0:7}
+depends=('cairo' 'file' 'libgcc' 'libstdc++' 'glibc' 'hyprutils' 'libjpeg-turbo' 'libjxl' 'libpng' 'librsvg' 'libwebp' 'libglvnd' 'pango' 'pixman' 'libdrm' 'giflib' 'libheif')
+makedepends=('cmake' 'git' 'pkgconf')
+provides=('libhyprgraphics.so=8-64')
+conflicts=()
+options=('!debug' '!strip')
+source=("$pkgname::git+https://github.com/${_upstream}.git#commit=$_commit")
+sha256sums=('SKIP')
+
+build() {
+  cmake -S "$pkgname" -B build \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_BUILD_TYPE=Release
+  cmake --build build -j"$(nproc)"
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+
+  # Keep private headers and pkg-config out of the paths owned by Arch's
+  # hyprgraphics 0.8 package.
+  install -d "$pkgdir/usr/include/hexciri"
+  mv "$pkgdir/usr/include/hyprgraphics" "$pkgdir/usr/include/hexciri/hyprgraphics"
+  rm -rf "$pkgdir/usr/lib/pkgconfig"
+  install -d "$pkgdir/usr/lib/hexciri/pkgconfig"
+  cat >"$pkgdir/usr/lib/hexciri/pkgconfig/hyprgraphics.pc" <<EOF
+prefix=/usr
+includedir=/usr/include/hexciri
+libdir=/usr/lib
+
+Name: hyprgraphics
+URL: https://github.com/hyprwm/hyprgraphics
+Description: Hyprland graphics utilities library used across the ecosystem
+Version: ${pkgver}
+Requires: cairo hyprutils pangocairo glesv2
+Requires.private: libdrm pixman-1 libpng libjpeg libwebp libwebpdemux librsvg-2.0 libmagic libjxl libjxl_cms libjxl_threads libheif
+Cflags: -I\${includedir}
+Libs: -l:libhyprgraphics.so.8
+Libs.private: -lgif
+EOF
+
+  # Arch's hyprgraphics owns /usr/lib/libhyprgraphics.so. Keep soname 8 only.
+  rm -f "$pkgdir/usr/lib/libhyprgraphics.so"
+  install -Dm644 "$srcdir/$pkgname/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  rm -rf "$pkgdir/usr/share/licenses/hyprgraphics"
+}
