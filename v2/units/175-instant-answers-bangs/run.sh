@@ -78,3 +78,11 @@ CHANGED176=$((CHANGED176 + $(grep -c '^patched: ' "$_PY_OUT" || true)))
 rm -f "$_PY_OUT"
 printf 'default-browser bangs patch: %d file edits applied\n' "$CHANGED176"
 info "  patch 176: bang searches open in the default browser (xdg-open), not hexciri-launch-browser"
+
+# PluginShellApi additions: menu.width config section and sessionLocked.
+_PY_OUT="$(mktemp)"
+python3 "$UNIT_DIR/edits/block09.py" "$FORK_OUT" >"$_PY_OUT" 2>&1 || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; unit_die "$UNIT_ID" "edits/block09.py failed"; }
+cat "$_PY_OUT"
+rm -f "$_PY_OUT"
+grep -q 'property var menuConfig' "$FORK_OUT/shell/services/PluginShellApi.qml" || die "PluginShellApi.qml lost menuConfig"
+grep -q 'property bool sessionLocked' "$FORK_OUT/shell/services/PluginShellApi.qml" || die "PluginShellApi.qml lost sessionLocked"

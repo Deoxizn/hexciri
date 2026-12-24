@@ -1141,6 +1141,7 @@ CORE_PKGS=(
   hyprgraphics hyprtoolkit hyprland-guiutils # Hexciri 2026-12-09/10 (Kitten's PC): hyprgraphics + hyprtoolkit + hyprland-guiutils upgrade together in one transaction. hyprgraphics 0.8.0 bumped libhyprgraphics.so 6->7 and hyprtoolkit links it; hyprtoolkit 0.8.0 bumped libhyprtoolkit.so 7->8 and hyprland-guiutils links it. hyprland-guiutils comes in only as an unversioned hyprland dependency, so pacman leaves it at the old version unless listed here explicitly. Recurring conflict, seen on Devi's PC too.
   xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
   xdg-user-dirs xdg-utils xdg-terminal-exec xorg-xwayland # xdg-terminal-exec: Arch Extra stable 0.14.4-1, verified live 2026-11-25 (was extra-testing at install time, Devi 20:37 MST). Every terminal-with-args launch needs it: launch-terminal with args, launch-tui, floating-terminal-with-presentation, TUI desktop entries, Quickshell Terminal=true entries. Without it the grid shows "App failure: Command not found: xdg-terminal-exec".
+  xsettingsd # XWayland GTK theme sync (unit 204, upstream #23759)
   qt6-base qt6-declarative qt6-wayland qt6-svg qt6-5compat qt6-multimedia qt6-imageformats squashfs-tools # squashfs-tools: Hexciri Settings AppImages pane (reads AppImage name/icon without running it)
   polkit rtkit gnome-keyring libsecret
   pamixer brightnessctl jq bc curl wget git base-devel pacman-contrib socat # checkupdates, for hexciri-update-available (update icon); socat is hexciri-shell's IPC transport (socket fast path), upstream omarchy-base.packages line 145, without it every hexciri-shell call fails "not responding"
@@ -5856,7 +5857,7 @@ if pacman -Q nvidia-580xx-dkms >/dev/null 2>&1; then
       sudo cp "$_dc" "$_dc.bak" 2>/dev/null || warn "  dracut: could not back up $_dc, leaving it alone"
       [ -f "$_dc.bak" ] || continue
     fi
-    if sudo sed -i 's|^force_drivers+="[^"]*nouveau[^"]*"|force_drivers+=" nvidia nvidia_modeset nvidia_uvm nvidia_drm "|' "$_dc" 2>/dev/null && ! grep -q 'force_drivers.*nouveau' "$_dc" && grep -q 'force_drivers.*nvidia' "$_dc"; then
+    if sudo sed -i 's|^force_drivers+="[^"]*nouveau[^"]*"|force_drivers+=" nvidia nvidia_modeset nvidia_drm "|' "$_dc" 2>/dev/null && ! grep -q 'force_drivers.*nouveau' "$_dc" && grep -q 'force_drivers.*nvidia' "$_dc"; then
       if ! grep -q 'omit_drivers.*nouveau' "$_dc"; then
         echo 'omit_drivers+=" nouveau "' | sudo tee -a "$_dc" >/dev/null 2>&1 || warn "  dracut: could not add nouveau omit to $_dc"
       fi

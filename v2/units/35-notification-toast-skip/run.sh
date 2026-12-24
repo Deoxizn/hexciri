@@ -25,6 +25,7 @@ unset _b
 # Syntax-check the edited file. It is QML only, not bash and not JS,
 # so bash -n and node --check would fail on it by construction and are
 # deliberately not used here.
+bash -n "$FORK_OUT/bin/hexciri-reminder" || die "bash -n failed on patched hexciri-reminder"
 if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/notifications/Service.qml" || warn "qmllint reported issues on patched Service.qml (missing Quickshell imports also trip it; see output above)"
 else

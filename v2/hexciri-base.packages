@@ -15,6 +15,7 @@ xdg-user-dirs
 xdg-utils
 xdg-terminal-exec # Arch Extra stable 0.14.4-1, verified 2026-11-25; every terminal-with-args launch needs it
 xorg-xwayland
+xsettingsd # XWayland GTK theme sync (upstream #23759)
 #
 # Quickshell, Arch extra, NOT quickshell-git by default
 quickshell

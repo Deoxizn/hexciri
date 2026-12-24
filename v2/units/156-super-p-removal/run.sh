@@ -30,5 +30,6 @@ if grep -q 'Pseudo window' "$FORK_OUT/default/i18n/en/keybindings.json"; then
   die "keybindings.json still lists Pseudo window"
 fi
 python3 -c "import json; json.load(open('$FORK_OUT/default/i18n/en/keybindings.json'))" || die "keybindings.json does not parse after the removal"
+grep -q 'hexciri-hyprland-window-cycle' "$FORK_OUT/default/hypr/bindings/tiling.lua" || die "tiling.lua lost monocle window cycle bind"
 printf 'super-p removal patch: %d file edits applied\n' "$CHANGED" >>"$_patch_log"
 info "  patch 156: Super+P pseudo bind removed (manual skipped)"

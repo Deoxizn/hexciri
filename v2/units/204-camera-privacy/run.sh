@@ -26,6 +26,16 @@ grep -q 'XF86CameraAccessToggle' "$FORK_OUT/default/hypr/bindings/media.lua" ||
   die "media bindings lost the camera privacy key"
 jq -e '.["camera.enabled"] and .["camera.disabled"]' "$FORK_OUT/default/i18n/en/cli.json" >/dev/null ||
   die "cli.json lost the camera strings"
+grep -q 'xsettings.py' "$FORK_OUT/default/hypr/autostart.lua" ||
+  die "autostart lost the XWayland xsettings bridge"
+[ -f "$FORK_OUT/default/hypr/xsettings.py" ] || die "xsettings.py missing from fork output"
+python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1])' \
+  "$FORK_OUT/default/hypr/xsettings.py" || die "xsettings.py syntax check failed"
+[ -f "$FORK_OUT/default/hypr/Hexciri-Adwaita-dark/gtk-3.0/gtk.css" ] ||
+  die "Hexciri-Adwaita-dark gtk-3.0 theme missing from fork output"
+[ -f "$FORK_OUT/default/hypr/Hexciri-Adwaita-dark/gtk-4.0/gtk.css" ] ||
+  die "Hexciri-Adwaita-dark gtk-4.0 theme missing from fork output"
+node --check "$FORK_OUT/shell/plugins/osd/OsdModel.js" || die "OsdModel.js fails node --check"
 
 # Detection-only fixture: no video nodes means unsupported, and nothing on
 # this machine's hardware is touched (status never writes an LED).
