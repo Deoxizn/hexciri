@@ -27,8 +27,7 @@ def edit(path, old, new, label):
 
 # Upstream #17899: a failed package install left the editor/terminal installer
 # returning success, so the default app changed to something not installed.
-for script, name in (("hexciri-install-editor-emacs", "Emacs"),
-                     ("hexciri-install-editor-helix", "Helix"),
+for script, name in (("hexciri-install-editor-helix", "Helix"),
                      ("hexciri-install-editor-vscode", "VSCode"),
                      ("hexciri-install-editor-zed", "Zed Editor")):
     edit("bin/" + script,

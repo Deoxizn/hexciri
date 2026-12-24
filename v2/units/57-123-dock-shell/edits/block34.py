@@ -37,7 +37,7 @@ edit('default/hypr/toggles/dock-glassy.lua',
 
 edit('default/hypr/toggles/window-glassy.lua',
      '  blur = true,\n  ignore_alpha = 0.3,\n})\n',
-     '  blur = true,\n  ignore_alpha = 0.3,\n})\n\n-- The bar, dock and notification layers stay mapped, so live blur behind them\n-- runs on every frame. Transient layers keep live blur.\nhl.layer_rule({\n  match = { namespace = "^omarchy-(bar|dock|notifications)$" },\n  xray = true,\n})\n',
+     '  blur = true,\n  ignore_alpha = 0.3,\n})\n\n-- The bar, dock and notification layers stay mapped, so live blur behind them\n-- runs on every frame. Transient layers keep live blur.\nhl.layer_rule({\n  match = { namespace = "^hexciri-(bar|dock|notifications)$" },\n  xray = true,\n})\n',
      'default/hypr/toggles/window-glassy.lua hunk 4')
 
 print("23844: %d edits applied" % changed)
