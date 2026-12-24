@@ -1,7 +1,7 @@
 -- Hexciri custom binds (2026-11-24, Devi: Hexciri Lua in the theme hook
 -- work, custom parts only). Forked Omarchy already has most of v1's
 -- binds.lua, so this file is ONLY what Omarchy's bindings/ does not:
---   Super+Space apps, Super+Alt+Space menu, Super+K, Super+Shift+T btm,
+--   Super+Space apps, Super+Alt+Space menu, Super+K, Super+Shift+T activity,
 --   Super+Shift+B browser, Super+Shift+F files, Super+T float toggle,
 --   Super+L layout cycle, universal Super+C/V copy/paste, Super+comma
 --   notifications, Super+Escape system menu -- all already in Omarchy,

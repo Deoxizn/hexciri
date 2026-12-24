@@ -20,12 +20,14 @@ def edit(path, old, new, label):
     changed += 1
 
 
-# btm is the default Activity TUI; hyprsm replaces it while installed.
+# btm is the default Activity TUI; hyprsm replaces it while installed and runs
+# directly (no terminal wrapper).
 edit('default/hypr/bindings/utilities.lua',
      'o.bind("SUPER + SHIFT + T", "Activity", { tui = "btm" })\n',
-     '-- Hyprsm replaces btm while installed; removing it switches back on reload.\n'
-     'o.bind("SUPER + SHIFT + T", "Activity", { tui = o.cmd_present("hyprsm") and "hyprsm" or "btm" })\n',
-     'Activity bind uses hyprsm when installed')
+     '-- Hyprsm replaces btm directly while installed; btm keeps its terminal; removing hyprsm switches back on reload.\n'
+     'local activity = o.cmd_present("hyprsm") and "hyprsm" or { tui = "btm" }\n'
+     'o.bind("SUPER + SHIFT + T", "Activity", activity)\n',
+     'Activity bind uses direct hyprsm and terminal btm fallback')
 
 # gnome-calculator is the default calculator; hyprcalc replaces it while installed.
 edit('default/hypr/bindings/applications.lua',

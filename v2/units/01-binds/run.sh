@@ -22,5 +22,9 @@ for _b in "$UNIT_DIR"/edits/block*.py; do
   rm -f "$_PY_OUT"
 done
 unset _b
-grep -q 'o.cmd_present("hyprsm") and "hyprsm" or "btm"' "$FORK_OUT/default/hypr/bindings/utilities.lua" || die "utilities.lua lost the hyprsm/btm Activity switch"
+grep -qF 'local activity = o.cmd_present("hyprsm") and "hyprsm" or { tui = "btm" }' "$FORK_OUT/default/hypr/bindings/utilities.lua" || die "utilities.lua lost the direct hyprsm/terminal btm Activity switch"
+grep -qF 'o.bind("SUPER + SHIFT + T", "Activity", activity)' "$FORK_OUT/default/hypr/bindings/utilities.lua" || die "utilities.lua lost the Activity bind"
+if grep -qF 'tui = o.cmd_present("hyprsm")' "$FORK_OUT/default/hypr/bindings/utilities.lua"; then
+  die "utilities.lua still wraps hyprsm in the terminal TUI launcher"
+fi
 grep -q 'o.cmd_present("hyprcalc")' "$FORK_OUT/default/hypr/bindings/applications.lua" || die "applications.lua lost the hyprcalc/gnome-calculator switch"
