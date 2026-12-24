@@ -24,6 +24,10 @@ grep -q 'hexciri-camera-privacy sync' "$FORK_OUT/default/hypr/autostart.lua" ||
   die "autostart lost the camera privacy sync"
 grep -q 'XF86CameraAccessToggle' "$FORK_OUT/default/hypr/bindings/media.lua" ||
   die "media bindings lost the camera privacy key"
+grep -q 'XF86PerformanceMode.*hexciri-powerprofiles-cycle' "$FORK_OUT/default/hypr/bindings/media.lua" ||
+  die "media bindings lost the power profile cycle key"
+grep -q 'if (n === "power-profile-power-saver") return' "$FORK_OUT/shell/plugins/osd/OsdModel.js" ||
+  die "OsdModel.js lost the power profile glyphs"
 jq -e '.["camera.enabled"] and .["camera.disabled"]' "$FORK_OUT/default/i18n/en/cli.json" >/dev/null ||
   die "cli.json lost the camera strings"
 grep -q 'xsettings.py' "$FORK_OUT/default/hypr/autostart.lua" ||

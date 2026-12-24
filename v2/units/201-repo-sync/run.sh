@@ -51,4 +51,5 @@ bash -n "$FORK_OUT/bin/hexciri-update-hexciri" || unit_die "$UNIT_ID" "bash -n f
 node --check "$FORK_OUT/shell/plugins/menu/MenuModel.js" || unit_die "$UNIT_ID" "MenuModel.js fails node --check"
 grep -q 'function cardWidth(configured, own)' "$FORK_OUT/shell/plugins/menu/MenuModel.js" || unit_die "$UNIT_ID" "MenuModel.js lost cardWidth"
 grep -q 'appearance.workspace-layout.monocle' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost monocle layout row"
+grep -q '"trigger.power-profile".*"provider":"power-profiles"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost power profile trigger row"
 info "  repo sync: hexciri repo-sync installed (sync code only, no system update; run before hexciri update to pull a fix first)"

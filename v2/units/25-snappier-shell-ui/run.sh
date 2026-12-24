@@ -22,6 +22,12 @@ for _b in "$UNIT_DIR"/edits/block*.py; do
   rm -f "$_PY_OUT"
 done
 unset _b
+bash -n "$FORK_OUT/bin/hexciri-powerprofiles-set" || die "bash -n failed on bin/hexciri-powerprofiles-set"
+grep -q 'HEXCIRI_POWERPROFILES_LOCKED' "$FORK_OUT/bin/hexciri-powerprofiles-set" || die "powerprofiles-set lost the state lock"
+grep -q 'apply_profile=1' "$FORK_OUT/bin/hexciri-powerprofiles-set" || die "powerprofiles-set lost inactive-source handling"
+grep -q 'local available' "$FORK_OUT/bin/hexciri-powerprofiles-set" || die "powerprofiles-set lost exact profile matching"
+grep -q 'pkcheck --action-id org.freedesktop.UPower.PowerProfiles.switch-profile' "$FORK_OUT/bin/hexciri-powerprofiles-set" || die "powerprofiles-set lost automatic restore retry"
+bash -n "$FORK_OUT/bin/hexciri-powerprofiles-cycle" || die "bash -n failed on bin/hexciri-powerprofiles-cycle"
 if command -v qmllint >/dev/null 2>&1; then
   for _f in shell/plugins/background/Background.qml shell/plugins/bar/widgets/Microphone.qml shell/plugins/bar/widgets/Tray.qml shell/plugins/bar/widgets/Workspaces.qml shell/plugins/menu/BarWidget.qml shell/plugins/panels/audio/Panel.qml shell/plugins/panels/power/Panel.qml shell/plugins/services/media/Service.qml shell/plugins/dock/Dock.qml; do
     qmllint "$FORK_OUT/$_f" || warn "qmllint reported issues on patched $_f (warning-only)"

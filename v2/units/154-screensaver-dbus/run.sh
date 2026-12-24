@@ -34,6 +34,12 @@ chmod +x "$FORK_OUT/shell/plugins/services/idle/screensaver.py"
 grep -q 'screensaverInhibitService' "$FORK_OUT/shell/plugins/services/idle/Service.qml" || die "idle Service.qml lost the screensaver inhibit service"
 grep -q 'applyAppInhibitors' "$FORK_OUT/shell/plugins/services/idle/Service.qml" || die "idle Service.qml lost applyAppInhibitors"
 grep -q 'HEXCIRI_PATH' "$FORK_OUT/shell/plugins/services/idle/Service.qml" || die "idle Service.qml lost the HEXCIRI_PATH helper command"
+grep -q 'function profileSeconds(config, profile, action, fallback)' "$FORK_OUT/shell/plugins/services/idle/IdleModel.js" || die "IdleModel.js lost profileSeconds"
+grep -q 'IdleModel.profileSeconds(idleConfig, profile' "$FORK_OUT/shell/plugins/services/idle/Service.qml" || die "idle Service.qml lost profile-aware timeouts"
+grep -q 'firstPartyServiceFor("hexciri.battery")' "$FORK_OUT/shell/plugins/services/idle/Service.qml" || die "idle Service.qml lost the battery service lookup"
+grep -q 'function rescheduleProfile()' "$FORK_OUT/shell/plugins/services/idle/Service.qml" || die "idle Service.qml lost rescheduleProfile"
+node --check "$FORK_OUT/shell/plugins/services/idle/IdleModel.js" || die "IdleModel.js fails node --check"
+grep -q 'profileSeconds' "$FORK_OUT/shell/plugins/services/idle/IdleModel.js" || die "IdleModel.js lost profileSeconds export"
 python3 -m py_compile "$FORK_OUT/shell/plugins/services/idle/screensaver.py" || die "screensaver.py fails py_compile"
 
 # No numeric summary: new files are mirrored from files/ by the runner
