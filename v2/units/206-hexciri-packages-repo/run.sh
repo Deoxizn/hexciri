@@ -22,7 +22,12 @@ chmod +x "$FORK_OUT/bin/hexciri-pkg-keybinds-reload"
 bash -n "$FORK_OUT/bin/hexciri-pkg-keybinds-reload" || unit_die "$UNIT_ID" "bash -n failed on hexciri-pkg-keybinds-reload"
 bash -n "$INSTALLER_DIR/install.sh" || unit_die "$UNIT_ID" "bash -n failed on edited install.sh"
 grep -qF 'step "Adding Hexciri package repository to pacman.conf"' "$INSTALLER_DIR/install.sh" || unit_die "$UNIT_ID" "install.sh lost the packages repo step"
+grep -qF 'Hexciri package repository already before [extra] in pacman.conf' "$INSTALLER_DIR/install.sh" || unit_die "$UNIT_ID" "install.sh lost the ordered repo check"
+grep -qF '!placed && /^\[extra\]/' "$INSTALLER_DIR/install.sh" || unit_die "$UNIT_ID" "install.sh lost insertion before [extra]"
 grep -qF '[hexciri]' "$INSTALLER_DIR/install.sh" || unit_die "$UNIT_ID" "install.sh lost the [hexciri] repo section"
+if grep -qF '| sudo tee -a "${_SYSROOT}/etc/pacman.conf"' "$INSTALLER_DIR/install.sh"; then
+  unit_die "$UNIT_ID" "install.sh still appends [hexciri] after [extra]"
+fi
 grep -qF 'SigLevel = Optional' "$INSTALLER_DIR/install.sh" || unit_die "$UNIT_ID" "install.sh lost SigLevel = Optional"
 grep -qF 'Server = https://github.com/Deoxizn/hexciri/releases/download/packages' "$INSTALLER_DIR/install.sh" || unit_die "$UNIT_ID" "install.sh lost the packages release server URL"
 grep -qF 'place_staged_system_file "usr/share/libalpm/hooks/90-hexciri-package-keybinds.hook"' "$INSTALLER_DIR/install.sh" || unit_die "$UNIT_ID" "install.sh lost the package keybind hook placement"
@@ -44,4 +49,4 @@ HYPRCTL="$_fixture/hyprctl" HYPRCTL_LOG="$_fixture/log" HEXCIRI_HYPRLAND_RUN_ROO
   "$FORK_OUT/bin/hexciri-pkg-keybinds-reload"
 grep -qF "$_fixture/run/4242|--instance sigA reload" "$_fixture/log" || unit_die "$UNIT_ID" "keybind reload helper did not reload the running Hyprland instance"
 
-info "  patch 206: [hexciri] package repository added to pacman.conf (SigLevel Optional; keybinds reload on hyprsm/hyprcalc install/remove)"
+info "  patch 206: [hexciri] package repository placed before [extra] in pacman.conf (SigLevel Optional; keybinds reload on hyprsm/hyprcalc install/remove)"

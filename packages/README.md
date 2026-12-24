@@ -15,13 +15,19 @@ them from upstream `main`).
 
 ## Repository
 
-Unit `206-hexciri-packages-repo` adds this to `/etc/pacman.conf`:
+Unit `206-hexciri-packages-repo` adds this to `/etc/pacman.conf` before
+`[extra]`:
 
 ```ini
 [hexciri]
 SigLevel = Optional
 Server = https://github.com/Deoxizn/hexciri/releases/download/packages
 ```
+
+Pacman picks a package from the first repository listing its name, regardless
+of version, so `[hexciri]` must come before `[extra]` for its `hyprtoolkit` to
+replace the older Arch extra package. Re-runs relocate an existing appended
+`[hexciri]` stanza ahead of `[extra]`.
 
 Packages and the repo database (`hexciri.db`, `hexciri.files`) are rebuilt by the
 workflow and uploaded to the `packages` release. The workflow checks upstream

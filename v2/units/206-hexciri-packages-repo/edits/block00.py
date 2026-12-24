@@ -14,19 +14,57 @@ place_staged_system_file "usr/share/libalpm/hooks/90-hexciri-package-keybinds.ho
 # Unit 206: optional [hexciri] package repository (hyprsm, hyprcalc). The
 # packages are built by .github/workflows/packages.yml and published to the
 # packages release; btm and gnome-calculator stay the defaults until a live
-# test swaps them.
+# test swaps them. Put [hexciri] before [extra]: pacman picks a package from
+# the first repository that lists its name, even when a later one has a newer
+# version.
 step "Adding Hexciri package repository to pacman.conf"
-if grep -q '^\\[hexciri\\]' "${_SYSROOT}/etc/pacman.conf" 2>/dev/null; then
-  info "Hexciri package repository already present in pacman.conf"
+_hexciri_pacman_conf="${_SYSROOT}/etc/pacman.conf"
+if [ -f "$_hexciri_pacman_conf" ] && awk '
+  /^\\[hexciri\\]/ { found = 1; exit 0 }
+  /^\\[extra\\]/ { exit 1 }
+  END { if (!found) exit 1 }
+' "$_hexciri_pacman_conf" 2>/dev/null; then
+  info "Hexciri package repository already before [extra] in pacman.conf"
 else
-  if printf '\\n# Hexciri packages (hyprsm, hyprcalc)\\n[hexciri]\\nSigLevel = Optional\\nServer = https://github.com/Deoxizn/hexciri/releases/download/packages\\n' | sudo tee -a "${_SYSROOT}/etc/pacman.conf" >/dev/null; then
-    info "Added [hexciri] package repository to pacman.conf (SigLevel = Optional)"
+  if [ -f "$_hexciri_pacman_conf" ] && grep -q '^\\[hexciri\\]' "$_hexciri_pacman_conf" 2>/dev/null; then
+    _hexciri_action="Moved"
+  else
+    _hexciri_action="Added"
+  fi
+  _hexciri_conf_tmp=$(mktemp) || _hexciri_conf_tmp=""
+  if [ -n "$_hexciri_conf_tmp" ] && awk '
+    BEGIN { placed = 0; skip = 0 }
+    /^\\[hexciri\\]/ { skip = 1; next }
+    skip && /^\\[/ { skip = 0 }
+    skip { next }
+    /^# Hexciri packages \\(hyprsm, hyprcalc\\)$/ { next }
+    !placed && /^\\[extra\\]/ {
+      print "# Hexciri packages (hyprsm, hyprcalc)"
+      print "[hexciri]"
+      print "SigLevel = Optional"
+      print "Server = https://github.com/Deoxizn/hexciri/releases/download/packages"
+      print ""
+      placed = 1
+    }
+    { print }
+    END {
+      if (!placed) {
+        print ""
+        print "# Hexciri packages (hyprsm, hyprcalc)"
+        print "[hexciri]"
+        print "SigLevel = Optional"
+        print "Server = https://github.com/Deoxizn/hexciri/releases/download/packages"
+      }
+    }
+  ' "$_hexciri_pacman_conf" > "$_hexciri_conf_tmp" && sudo tee "$_hexciri_pacman_conf" < "$_hexciri_conf_tmp" >/dev/null; then
+    info "${_hexciri_action} [hexciri] package repository before [extra] in pacman.conf (SigLevel = Optional)"
     if [ -z "$_SYSROOT" ]; then
       sudo pacman -Sy --noconfirm >/dev/null 2>&1 && info "Synced pacman databases (hyprsm and hyprcalc available)" || warn "could not sync pacman databases; run pacman -Sy before installing hyprsm or hyprcalc"
     fi
   else
     warn "could not add [hexciri] package repository to pacman.conf"
   fi
+  [ -z "$_hexciri_conf_tmp" ] || rm -f "$_hexciri_conf_tmp"
 fi
 '''
 
