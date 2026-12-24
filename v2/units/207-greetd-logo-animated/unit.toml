@@ -1,0 +1,13 @@
+# New unit (2026-12-24): animated Hexciri wordmark in the greetd greeter
+# QML (Logo.qml), TTFx "print" style top-to-bottom reveal, theme colors,
+# static fallback via HEXCIRI_GREETER_LOGO_STATIC / env, no login delay.
+# Replaces 179's static Logo.qml by overwriting the mirrored file.
+# Plymouth shutdown matching frame: not added (cost > benefit); skip.
+id = "207-greetd-logo-animated"
+kind = "fork"
+group = "login"
+after = ["180-greetd-fingerprint-login.sh"]
+provides = ["login:greetd-logo-animated"]
+needs = []
+merges = []
+anchor_edit = false
