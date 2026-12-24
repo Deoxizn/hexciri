@@ -11,10 +11,18 @@ set -euo pipefail
 HEXCIRI_BIN_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 HEXCIRI="$HEXCIRI_BIN_DIR/hexciri"
 
-# Rewrite omarchy -> hexciri in every argument (theme/plugin names, URLs).
+# Rewrite omarchy -> hexciri only in subcommands and plugin/theme IDs, never
+# in URLs or git remotes (those must stay verbatim so upstream repos resolve).
 args=()
 for a in "$@"; do
-  args+=("${a//omarchy/hexciri}")
+  case "$a" in
+    *://*|*/*|git@*|ssh://*|*.git)
+      args+=("$a")
+      ;;
+    *)
+      args+=("${a//omarchy/hexciri}")
+      ;;
+  esac
 done
 
 if [ ${#args[@]} -eq 0 ]; then
