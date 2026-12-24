@@ -20,6 +20,17 @@ while IFS='=' read -r key value; do
 done < <(/usr/share/hexciri/default/splash/layouts /etc/vconsole.conf)
 
 # The greeter user has no home of its own to keep caches and state in.
+# greetd/PAM may not export XDG_RUNTIME_DIR for the greeter session, so
+# derive it from the uid (pam_systemd's canonical location) before using it.
+# greetd/PAM often does not provision a runtime dir for the greeter user
+# (pam_systemd is optional and /run/user/954 is absent), so fall back to a
+# writable per-session dir under /tmp instead of the unwritable /run/user.
+if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ ! -w "${XDG_RUNTIME_DIR:-/nonexistent}" ]; then
+  XDG_RUNTIME_DIR="/tmp/hexciri-greeter-$(id -u)"
+fi
+export XDG_RUNTIME_DIR
+mkdir -p "$XDG_RUNTIME_DIR" 2>/dev/null || true
+chmod 700 "$XDG_RUNTIME_DIR" 2>/dev/null || true
 export XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache XDG_STATE_HOME=$XDG_RUNTIME_DIR/state XDG_DATA_HOME=$XDG_RUNTIME_DIR/data
 # Greeter user's home is "/", so dconf (and anything else reading
 # $HOME/.config) would try to write under /.config and fail with
@@ -27,7 +38,7 @@ export XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache XDG_STATE_HOME=$XDG_RUNTIME_DIR/sta
 # XDG_CONFIG_HOME) at the runtime dir, which is writable and per-session.
 export HOME=$XDG_RUNTIME_DIR
 export XDG_CONFIG_HOME=$XDG_RUNTIME_DIR/config
-mkdir -p "$XDG_CONFIG_HOME/dconf" "$XDG_CACHE_HOME" "$XDG_STATE_HOME" "$XDG_DATA_HOME"
+mkdir -p "$XDG_CONFIG_HOME/dconf" "$XDG_CACHE_HOME" "$XDG_STATE_HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME"
 
 # Hyprland itself, not start-hyprland: after a crash that restarts it in safe
 # mode, which ignores --config and so has no greeter. greetd starts a new

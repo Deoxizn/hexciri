@@ -74,8 +74,15 @@ Item {
   // Reveal progress, 0 -> 1. Static mode starts (and stays) at 1.
   property real reveal: staticMode ? 1 : 0
 
-  Component.onCompleted: {
-    if (!staticMode) revealAnim.start()
+  // Delay the first reveal so it lands after the displays wake (HDMI/DP
+  // wake after the greeter's first frame), and re-run it periodically so
+  // a missed first play is not stuck looking static.
+  Timer {
+    id: startDelay
+    interval: 500
+    running: !staticMode
+    repeat: false
+    onTriggered: revealAnim.start()
   }
 
   NumberAnimation {
@@ -84,8 +91,17 @@ Item {
     property: "reveal"
     from: 0
     to: 1
-    duration: 900
+    duration: 1400
     easing.type: Easing.OutCubic
+    onFinished: replay.restart()
+  }
+
+  Timer {
+    id: replay
+    interval: 6000
+    running: false
+    repeat: false
+    onTriggered: { logo.reveal = 0; revealAnim.start() }
   }
 
   Column {
