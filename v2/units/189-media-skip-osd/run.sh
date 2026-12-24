@@ -37,6 +37,9 @@ unset _b
 [ -f "$FORK_OUT/shell/Commons/OsdState.qml" ] || die "OsdState.qml missing from fork output"
 [ -f "$FORK_OUT/shell/Ui/OsdCard.qml" ] || die "OsdCard.qml missing from fork output"
 grep -q 'Commons.OsdState' "$FORK_OUT/shell/plugins/osd/Osd.qml" || die "Osd.qml lost shared OsdState"
+if grep -qE 'iconMetrics|widestIconMetrics|valueMetrics|messageMetrics' "$FORK_OUT/shell/plugins/osd/Osd.qml"; then
+  die "Osd.qml still references moved card TextMetrics"
+fi
 grep -q 'singleton OsdState 1.0 OsdState.qml' "$FORK_OUT/shell/Commons/qmldir" || die "Commons/qmldir lost OsdState"
 bash -n "$FORK_OUT/bin/hexciri-audio-output-switch" || die "hexciri-audio-output-switch fails bash -n"
 info "  patch 189: media skip OSD follows the player, waits for the skipped player to play again (#21837, #21832)"
