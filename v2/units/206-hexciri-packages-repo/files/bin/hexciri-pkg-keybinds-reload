@@ -1,0 +1,30 @@
+#!/bin/bash
+
+# Reload each running Hyprland session after hyprsm/hyprcalc install or
+# removal so the dynamic Activity/Calculator keybinds switch immediately
+# (hyprsm replaces btm, hyprcalc replaces gnome-calculator, and removing
+# either switches back). The per-user keybindings menu cache is cleared too.
+
+set -euo pipefail
+
+hyprctl_bin="${HYPRCTL:-/usr/bin/hyprctl}"
+run_root="${HEXCIRI_HYPRLAND_RUN_ROOT:-/run/user}"
+
+[[ -d $run_root ]] || exit 0
+
+for runtime_dir in "$run_root"/*; do
+  [[ -d $runtime_dir ]] || continue
+  uid="${runtime_dir##*/}"
+  [[ $uid =~ ^[0-9]+$ ]] || continue
+
+  home=$(awk -F: -v uid="$uid" '$3 == uid { print $6; exit }' /etc/passwd 2>/dev/null || true)
+  if [[ -n $home && -d $home/.cache/hexciri ]]; then
+    find "$home/.cache/hexciri" -maxdepth 1 -type f -name 'keybindings-*.records' -delete 2>/dev/null || true
+  fi
+
+  for instance_dir in "$runtime_dir"/hypr/*; do
+    [[ -d $instance_dir ]] || continue
+    signature="${instance_dir##*/}"
+    XDG_RUNTIME_DIR="$runtime_dir" "$hyprctl_bin" --instance "$signature" reload >/dev/null 2>&1 || true
+  done
+done

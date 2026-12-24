@@ -1,10 +1,13 @@
 # New feature unit (2026-12-24): optional [hexciri] pacman repository for the
 # hyprsm and hyprcalc packages published from packages/ by the packages
 # workflow. It adds [hexciri] with SigLevel = Optional to /etc/pacman.conf
-# during the provision phase. The menu Install rows stay optional; btm and
-# gnome-calculator remain the defaults until a live test replaces them.
+# during the provision phase and places the alpm hook that reloads Hyprland
+# keybinds when hyprsm/hyprcalc are installed or removed. The menu Install
+# submenu stays optional; btm and gnome-calculator remain the defaults until a
+# live test swaps them.
 # Own-vs-upstream: Hexciri-original. The repo stanza placement is the 206 block
-# edited into install.sh at runtime; no fork output files.
+# edited into install.sh at runtime; the keybind reload helper and hook ship
+# under files/.
 id = "206-hexciri-packages-repo"
 kind = "fork"
 group = "update"

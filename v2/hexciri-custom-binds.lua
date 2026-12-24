@@ -55,7 +55,8 @@ o.bind("ALT + Print", "Screen record", "hexciri-capture-screenrecording")
 -- query", "!b", "!ddg", "!yt", "!arch", user bangs in
 -- ~/.config/hexciri/search-bangs.json), so the chord is unbound now.
 -- Calculator is deliberately also on Super+Shift+Q (Omarchy's chord,
--- applications.lua, gnome-calculator in v2): Q and C are the same app,
--- and the cheatsheet already lists Calculator as an alternative-chord
--- action, so both chords show on one row instead of two.
-o.bind("SUPER + SHIFT + C", "Calculator", "gnome-calculator")
+-- applications.lua): Q and C are the same app, and the cheatsheet already
+-- lists Calculator as an alternative-chord action, so both chords show on
+-- one row instead of two. hyprcalc replaces gnome-calculator while installed;
+-- removing it switches both back on the next Hyprland reload.
+o.bind("SUPER + SHIFT + C", "Calculator", o.cmd_present("hyprcalc") and "hyprcalc" or "gnome-calculator")

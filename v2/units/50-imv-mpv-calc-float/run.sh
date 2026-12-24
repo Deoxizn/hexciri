@@ -24,6 +24,7 @@ for _b in "$UNIT_DIR"/edits/block*.py; do
   rm -f "$_PY_OUT"
 done
 unset _b
+grep -q 'o.window({ class = "^(hyprcalc)$" }, { float = true, center = true })' "$FORK_OUT/default/hypr/apps/hexciri.lua" || die "apps/hexciri.lua lost the hyprcalc windowed rule"
 # Syntax-check the edited Lua when luac is present (patch 08's conditional
 # pattern); no luac on a box just warns, the install-time check covers it.
 LUA_FILE="$FORK_OUT/default/hypr/apps/hexciri.lua"

@@ -7,7 +7,11 @@ if not installer_dir:
 path = os.path.join(installer_dir, "install.sh")
 
 OLD = 'place_staged_system_file "etc/tmpfiles.d/hexciri-power-profiles.conf" "$_SYSROOT/etc/tmpfiles.d/hexciri-power-profiles.conf" 644 _POWER_CHANGED\n'
-NEW = OLD + '''# Unit 206: optional [hexciri] package repository (hyprsm, hyprcalc). The
+NEW = OLD + '''# Unit 206: reload running Hyprland sessions when hyprsm or hyprcalc is
+# installed or removed, so the dynamic Activity/Calculator binds switch
+# between btm/gnome-calculator and hyprsm/hyprcalc and revert on removal.
+place_staged_system_file "usr/share/libalpm/hooks/90-hexciri-package-keybinds.hook" "$_SYSROOT/usr/share/libalpm/hooks/90-hexciri-package-keybinds.hook" 644
+# Unit 206: optional [hexciri] package repository (hyprsm, hyprcalc). The
 # packages are built by .github/workflows/packages.yml and published to the
 # packages release; btm and gnome-calculator stay the defaults until a live
 # test swaps them.

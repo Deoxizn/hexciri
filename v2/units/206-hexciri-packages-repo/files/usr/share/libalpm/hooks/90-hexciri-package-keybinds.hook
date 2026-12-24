@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = hyprsm
+Target = hyprcalc
+
+[Action]
+Description = Reloading Hyprland keybinds for hyprsm/hyprcalc
+When = PostTransaction
+Exec = /usr/share/hexciri/bin/hexciri-pkg-keybinds-reload

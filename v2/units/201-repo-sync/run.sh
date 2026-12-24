@@ -52,13 +52,18 @@ node --check "$FORK_OUT/shell/plugins/menu/MenuModel.js" || unit_die "$UNIT_ID" 
 grep -q 'function cardWidth(configured, own)' "$FORK_OUT/shell/plugins/menu/MenuModel.js" || unit_die "$UNIT_ID" "MenuModel.js lost cardWidth"
 grep -q 'appearance.workspace-layout.monocle' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost monocle layout row"
 grep -q '"trigger.power-profile".*"provider":"power-profiles"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost power profile trigger row"
-grep -q '"install.hyprsm".*"action":"hexciri-install-and-launch hyprsm hyprsm hyprsm"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost install.hyprsm row"
-grep -q '"install.hyprcalc".*"action":"hexciri-install-and-launch hyprcalc hyprcalc hyprcalc"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost install.hyprcalc row"
-python3 - "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" <<'PY' || unit_die "$UNIT_ID" "install.hyprsm/hyprcalc are not the first Install rows"
+grep -q '"install.hexciri-pkgs".*"label":"Hexciri Pkgs"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost install.hexciri-pkgs submenu"
+grep -q '"install.hexciri-pkgs.hyprsm".*"action":"hexciri-install-and-launch hyprsm hyprsm hyprsm"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost install.hexciri-pkgs.hyprsm row"
+grep -q '"install.hexciri-pkgs.hyprcalc".*"action":"hexciri-install-and-launch hyprcalc hyprcalc hyprcalc"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost install.hexciri-pkgs.hyprcalc row"
+if grep -q '"install\.hyprsm"\|"install\.hyprcalc"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc"; then
+  unit_die "$UNIT_ID" "old top-level install.hyprsm/hyprcalc rows survived"
+fi
+python3 - "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" <<'PY' || unit_die "$UNIT_ID" "Hexciri Pkgs is not the first Install submenu or wrong child order"
 import sys
 lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
-install_children = [l for l in lines if '"install.' in l]
-assert install_children[0].lstrip().startswith('"install.hyprsm"'), install_children[0]
-assert install_children[1].lstrip().startswith('"install.hyprcalc"'), install_children[1]
+install_rows = [l for l in lines if '"install.' in l]
+assert install_rows[0].lstrip().startswith('"install.hexciri-pkgs"'), install_rows[0]
+assert install_rows[1].lstrip().startswith('"install.hexciri-pkgs.hyprsm"'), install_rows[1]
+assert install_rows[2].lstrip().startswith('"install.hexciri-pkgs.hyprcalc"'), install_rows[2]
 PY
 info "  repo sync: hexciri repo-sync installed (sync code only, no system update; run before hexciri update to pull a fix first)"

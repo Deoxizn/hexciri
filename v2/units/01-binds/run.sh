@@ -22,3 +22,5 @@ for _b in "$UNIT_DIR"/edits/block*.py; do
   rm -f "$_PY_OUT"
 done
 unset _b
+grep -q 'o.cmd_present("hyprsm") and "hyprsm" or "btm"' "$FORK_OUT/default/hypr/bindings/utilities.lua" || die "utilities.lua lost the hyprsm/btm Activity switch"
+grep -q 'o.cmd_present("hyprcalc")' "$FORK_OUT/default/hypr/bindings/applications.lua" || die "applications.lua lost the hyprcalc/gnome-calculator switch"

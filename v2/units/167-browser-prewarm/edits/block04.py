@@ -25,18 +25,21 @@ edit('''  "install.package": {
     "label": "Package"
   },
 ''',
-     '''  "install.hyprsm": {
+     '''  "install.hexciri-pkgs": {
+    "label": "Hexciri Pkgs"
+  },
+  "install.hexciri-pkgs.hyprsm": {
     "label": "hyprsm"
   },
-  "install.hyprcalc": {
+  "install.hexciri-pkgs.hyprcalc": {
     "label": "hyprcalc"
   },
   "install.package": {
     "label": "Package"
   },
 ''',
-     'menu.json: optional hyprsm/hyprcalc labels')
+     'menu.json: Hexciri Pkgs submenu labels')
 
 json.loads(open(fp, encoding="utf-8").read())
 
-print("hexciri optional package labels: %d edits applied" % changed)
+print("hexciri optional package submenu labels: %d edits applied" % changed)

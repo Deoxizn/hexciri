@@ -41,6 +41,10 @@ pacman upgrades the Arch extra package.
 
 ## Menu rows
 
-The optional Install rows `install.hyprsm` and `install.hyprcalc` are first in
-the Install menu. `bottom` (btm) and `gnome-calculator` stay the defaults until
-the live test swaps them.
+The Install > Hexciri Pkgs submenu lists `hyprsm` and `hyprcalc`. `hyprcalc`
+opens windowed (floating, centered) by default. Installing `hyprsm` switches
+the Activity keybind from btm to hyprsm; installing `hyprcalc` switches the
+calculator keybinds from gnome-calculator to hyprcalc. An alpm hook reloads
+Hyprland on install/upgrade/remove, so removing either package reverts its
+keybinds to the default. `bottom` (btm) and `gnome-calculator` stay the
+defaults until the live test swaps them.

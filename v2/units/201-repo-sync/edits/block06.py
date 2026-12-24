@@ -20,16 +20,17 @@ def edit(old, new, label):
     changed += 1
 
 
-# Optional Hexciri packages from the [hexciri] repo, first in Install.
-# btm and GNOME Calculator stay the defaults until the live test.
+# Optional Hexciri packages in an Install submenu. btm and GNOME Calculator
+# stay the defaults until the live test.
 edit('''  // Install
   "install.package": {"icon":"󰣇","label":"Package","action":"xdg-terminal-exec --app-id=org.hexciri.terminal hexciri-pkg-install"},
 ''',
      '''  // Install
-  "install.hyprsm": {"icon":"󰍛","label":"hyprsm","disabled":"hexciri-pkg-present hyprsm","action":"hexciri-install-and-launch hyprsm hyprsm hyprsm"},
-  "install.hyprcalc": {"icon":"󰃬","label":"hyprcalc","disabled":"hexciri-pkg-present hyprcalc","action":"hexciri-install-and-launch hyprcalc hyprcalc hyprcalc"},
+  "install.hexciri-pkgs": {"icon":"󰏖","label":"Hexciri Pkgs"},
+  "install.hexciri-pkgs.hyprsm": {"icon":"󰍛","label":"hyprsm","disabled":"hexciri-pkg-present hyprsm","action":"hexciri-install-and-launch hyprsm hyprsm hyprsm"},
+  "install.hexciri-pkgs.hyprcalc": {"icon":"󰃬","label":"hyprcalc","disabled":"hexciri-pkg-present hyprcalc","action":"hexciri-install-and-launch hyprcalc hyprcalc hyprcalc"},
   "install.package": {"icon":"󰣇","label":"Package","action":"xdg-terminal-exec --app-id=org.hexciri.terminal hexciri-pkg-install"},
 ''',
-     'hexciri-menu.jsonc: optional hyprsm/hyprcalc Install rows first')
+     'hexciri-menu.jsonc: Install > Hexciri Pkgs submenu')
 
-print("hexciri optional package rows: %d edits applied" % changed)
+print("hexciri optional package submenu: %d edits applied" % changed)
