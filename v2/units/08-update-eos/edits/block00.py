@@ -218,6 +218,12 @@ must_replace(fork + "/bin/hexciri-update-confirm",
     "https://github.com/Deoxizn/hexciri",
     "hexciri-update-confirm points at Deoxizn/hexciri (repo root, no releases)")
 
+# 7c. whats-new URL reflects the installed branch (nyx), not the bare repo.
+must_replace(fork + "/bin/hexciri-update-confirm",
+    'hexciri-i18n update.whatsNew "https://github.com/Deoxizn/hexciri")',
+    'hexciri-i18n update.whatsNew "https://github.com/Deoxizn/hexciri/tree/nyx")',
+    "hexciri-update-confirm whats-new URL points at the nyx branch")
+
 # 7b. Dead-domain cleanup (2026-11-24, Devi: no hexciri.org, no discord).
 # The rename turns omarchy.org/discord into hexciri.org/discord, and
 # omarchy.org/manual + omarchy.org/themes into hexciri.org/* too. None
