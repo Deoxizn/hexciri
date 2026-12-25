@@ -1,0 +1,10 @@
+# Port of upstream PR #24324: match recording/selection to logical monitor
+# bounds (round instead of floor, handle flipped quarter turns).
+id = "214-capture-region-monitor-bounds"
+kind = "fork"
+group = "capture"
+after = ["01-binds"]
+provides = ["capture:region-monitor-bounds"]
+needs = []
+merges = []
+anchor_edit = true
