@@ -1,0 +1,12 @@
+# Port of upstream PR #24503 (partial): urgency decides notification
+# duration when -t is not given. Centralizes duration in
+# hexciri-notification-send (low 5s, normal 8s, critical sticky); explicit
+# -t still wins, so existing callers are unaffected.
+id = "222-notification-urgency-duration"
+kind = "fork"
+group = "notifications"
+after = ["00-compat-alias"]
+provides = ["notifications:urgency-duration"]
+needs = []
+merges = []
+anchor_edit = false
