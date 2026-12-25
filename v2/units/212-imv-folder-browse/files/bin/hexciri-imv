@@ -1,0 +1,51 @@
+#!/bin/bash
+# imv folder-browse wrapper for Hexciri. Opening a single image loads its
+# siblings in the same directory (sorted), starting at the opened file, so
+# left/right browse the folder. Falls back to plain imv on any failure.
+set -euo pipefail
+
+IMV_BIN="$(command -v imv || true)"
+if [ -z "$IMV_BIN" ]; then
+  echo "hexciri-imv: imv not installed" >&2
+  exit 127
+fi
+
+# Multiple args or no args: plain imv.
+if [ "$#" -ne 1 ]; then
+  exec "$IMV_BIN" "$@"
+fi
+
+target="$1"
+
+# Only handle regular files.
+[ -f "$target" ] || exec "$IMV_BIN" "$target"
+
+dir="$(dirname -- "$target")"
+[ -d "$dir" ] || exec "$IMV_BIN" "$target"
+
+# Image extensions (case-insensitive).
+is_image() {
+  case "${1,,}" in
+    *.png|*.jpg|*.jpeg|*.gif|*.bmp|*.webp|*.svg|*.tif|*.tiff|*.heif|*.avif|*.jxl|*.qoi|*.ico|*.ff) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+is_image "$target" || exec "$IMV_BIN" "$target"
+
+# Collect sibling images, sorted.
+mapfile -d '' siblings < <(find "$dir" -maxdepth 1 -type f -print0 2>/dev/null | sort -z)
+images=()
+for f in "${siblings[@]}"; do
+  f="${f%$'\n'}"
+  [ -z "$f" ] && continue
+  if is_image "$f"; then images+=("$f"); fi
+done
+
+# If only the opened file (or none), plain imv.
+if [ "${#images[@]}" -le 1 ]; then
+  exec "$IMV_BIN" "$target"
+fi
+
+# Start at the opened file.
+exec "$IMV_BIN" -n "$target" "${images[@]}"

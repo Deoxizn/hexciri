@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = imv
+
+[Action]
+Description = Restore Hexciri imv folder-browse .desktop
+When = PostTransaction
+Exec = /usr/share/hexciri/bin/hexciri-fix-imv-desktop
+NeedsTargets

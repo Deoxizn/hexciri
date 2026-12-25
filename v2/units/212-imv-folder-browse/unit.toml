@@ -1,0 +1,9 @@
+# New unit (2026-12-24): imv folder-browse wrapper (loads siblings sorted).
+id = "212-imv-folder-browse"
+kind = "fork"
+group = "desktop"
+after = ["00-compat-alias"]
+provides = ["desktop:imv-folder-browse"]
+needs = []
+merges = []
+anchor_edit = false
