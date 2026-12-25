@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Hypr System Monitor
+GenericName=System Monitor
+Comment=See what's running and how busy the system is
+Exec=hyprsm
+Icon=utilities-system-monitor
+Terminal=false
+Type=Application
+Categories=System;Monitor;
+Keywords=hyprsm;System;Monitor;Process;Task;Manager;CPU;Memory;

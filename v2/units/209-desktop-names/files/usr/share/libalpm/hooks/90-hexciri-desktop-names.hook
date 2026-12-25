@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = hyprsm
+Target = hyprcalc
+
+[Action]
+Description = Fix Hypr System Monitor / Hypr Calculator desktop names
+When = PostTransaction
+Exec = /usr/share/hexciri/bin/hexciri-fix-desktop-names
+NeedsTargets

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Hypr Calculator
+GenericName=Calculator
+Comment=Calculate things
+Exec=hyprcalc
+Icon=accessories-calculator
+Terminal=false
+Type=Application
+Categories=Utility;Calculator;
+Keywords=hyprcalc;Calculator;Math;Arithmetic;Scientific;

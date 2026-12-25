@@ -1,0 +1,11 @@
+#!/bin/bash
+# Fix bare-binary .desktop Name fields for packages Hexciri ships under
+# friendlier names. Idempotent: safe to run on every install/upgrade.
+set -euo pipefail
+
+if [ -f /usr/share/applications/hyprsm.desktop ]; then
+  sed -i 's/^Name=hyprsm$/Name=Hypr System Monitor/' /usr/share/applications/hyprsm.desktop
+fi
+if [ -f /usr/share/applications/hyprcalc.desktop ]; then
+  sed -i 's/^Name=hyprcalc$/Name=Hypr Calculator/' /usr/share/applications/hyprcalc.desktop
+fi

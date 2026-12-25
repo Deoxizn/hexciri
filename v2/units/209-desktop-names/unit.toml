@@ -1,0 +1,11 @@
+# New unit (2026-12-24): friendly desktop names for hyprsm and hyprcalc.
+# Ships override .desktop files and an alpm hook that re-applies the Name
+# on package install/upgrade, so the names survive package updates.
+id = "209-desktop-names"
+kind = "fork"
+group = "desktop"
+after = ["206-hexciri-packages-repo"]
+provides = ["desktop:names"]
+needs = []
+merges = []
+anchor_edit = false

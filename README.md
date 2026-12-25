@@ -58,7 +58,24 @@ Full list: `Mod+K`, or Learn in the menu.
 
 Type a question into the search line of the menu (`Mod+Alt+Space`) or the dock's app menu (`Mod+Space`) and the answer shows in a small card just above: `8 + 3`, `15% of 80`, `sqrt(2)`, `5 mi in km`, `350f to c`, `1 gib to mb`, `days until christmas`, `in 3 weeks`, `time in tokyo`, `3pm london in tokyo`, `#ff8800` (with rgb/hsl and a swatch). Tab or Ctrl+Enter copies the answer and closes the menu; Enter still opens the selected row or app. All answers are computed locally, no network.
 
-Instant answers show in the menu and the dock search; bang searches run in the dock search only (the menu dropped them). Ctrl+V pastes into the dock search, while Super+V is Hyprland's universal clipboard paste and never reaches the widget. Bang searches are checked before the answers. `!g query` searches Google, `!b` Brave, `!ddg` DuckDuckGo, `!yt` YouTube, `!arch` Arch Wiki, plus `!wiki`, `!gh`, `!aur`, `!man`, `!searxng`, `!wh <id>` (a Wallhaven wallpaper) and `!wallhaven <query>` (its search). The result opens in your default browser, a new tab if it is already open, a new window if not. Enter (or Tab) runs the bang and closes the menu. This replaces the old Super+Shift+S web search: there is no separate web search prompt anymore, the search line is the web search.
+Instant answers show in the menu and the dock search; bang searches run in the dock search only (the menu dropped them). Ctrl+V pastes into the dock search, while Super+V is Hyprland's universal clipboard paste and never reaches the widget. Bang searches are checked before the answers. The result opens in your default browser, a new tab if it is already open, a new window if not. Enter (or Tab) runs the bang and closes the menu. This replaces the old Super+Shift+S web search: there is no separate web search prompt anymore, the search line is the web search.
+
+Built-in bangs (add your own in `~/.config/hexciri/search-bangs.json`):
+
+| Bang | What it does | Example |
+|---|---|---|
+| `!g` | Search Google | `!g rust ownership` |
+| `!b` | Search Brave | `!b rust ownership` |
+| `!ddg` | Search DuckDuckGo | `!ddg rust` |
+| `!yt` | Search YouTube | `!yt niri config` |
+| `!arch` | Search Arch Wiki | `!arch pacman` |
+| `!wiki` | Search Wikipedia | `!wiki linux` |
+| `!gh` | Search GitHub code | `!gh hyprland` |
+| `!aur` | Search AUR packages | `!aur quickshell` |
+| `!man` | Arch man pages | `!man ls` |
+| `!searxng` | SearXNG search | `!searxng query` |
+| `!wh` | Wallhaven wallpaper by id | `!wh abc123` |
+| `!wallhaven` | Wallhaven search | `!wallhaven anime` |
 
 Add your own bangs in `~/.config/hexciri/search-bangs.json`:
 
@@ -115,6 +132,31 @@ Display HDR/VRR lives in the Display tab, Advanced group (collapsed).
 ## Plugins
 
 Works with default Omarchy plugins. Some forking/tweaking may be needed to hexciri them.
+
+## Packages
+
+Hexciri publishes its own pacman repository, `[hexciri]`, for packages that are not in Arch (or are newer than Arch's). Unit `206-hexciri-packages-repo` adds it to `/etc/pacman.conf` before `[extra]`:
+
+```ini
+[hexciri]
+SigLevel = Optional
+Server = https://github.com/Deoxizn/hexciri/releases/download/packages
+```
+
+What is in it (built via GitHub Actions from pinned upstream commits, uploaded to the `packages` release):
+
+| Package | Upstream | Role |
+|---|---|---|
+| `hyprsm` | `hyprwm/hyprsm` | Optional system monitor |
+| `hyprcalc` | `hyprwm/hyprcalc` | Optional calculator |
+| `hyprtoolkit` | `hyprwm/hyprtoolkit` | Newer toolkit than Arch extra's 0.8.0 |
+| `hyprgraphics8` | `hyprwm/hyprgraphics` | Soname 8 library, side by side with Arch's |
+
+Get them through the Install menu (`Install > Hexciri Pkgs`) or directly with pacman once configured. The workflow checks upstream `main` and republishes on changes.
+
+## Omarchy compatibility
+
+Omarchy commands work on Hexciri now. Pasting an Omarchy command from a theme or plugin site (`omarchy theme install ...`, `omarchy plugin add ...`) forwards to the hexciri equivalent: subcommands and plugin/theme IDs are rewritten `omarchy` to `hexciri`, URLs and git remotes are left untouched. Omarchy sites and plugins are usable as-is. Unknown commands fail with a clear error.
 
 ## Sources
 

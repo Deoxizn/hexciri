@@ -1,0 +1,10 @@
+# New unit (2026-12-24): boot performance. Drops network.target from the
+# graphical-login wait and caps shutdown user-service timeouts at 5s.
+id = "210-boot-perf"
+kind = "fork"
+group = "boot"
+after = ["00-compat-alias"]
+provides = ["boot:perf"]
+needs = []
+merges = []
+anchor_edit = false
