@@ -92,7 +92,8 @@ else
 fi
 
 # grim + slurp path (fallback, or modes hyprshot does not cover).
-GEOM=""
+# Do NOT reset GEOM here: smart mode above already resolved it via
+# hexciri-capture-region, and clobbering it makes smart never capture.
 case "$MODE" in
   fullscreen|scroll)
     [ "$MODE" = "scroll" ] && hexciri-notification-send -u low "Screenshot" "Scroll capture is not supported, took a fullscreen shot instead" 2>/dev/null || true
