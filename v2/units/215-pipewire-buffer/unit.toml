@@ -1,0 +1,10 @@
+# Port of upstream PR #24323: let PipeWire choose the graph quantum for
+# mixed screen recordings (drop latency_msec=20).
+id = "215-pipewire-buffer"
+kind = "fork"
+group = "capture"
+after = ["01-binds"]
+provides = ["capture:pipewire-buffer"]
+needs = []
+merges = []
+anchor_edit = true
