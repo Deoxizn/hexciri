@@ -15,3 +15,4 @@ account   include                     greetd
 session   required                    pam_env.so conffile=/usr/share/hexciri/default/splash/login-session.env readenv=0
 session   include                     greetd
 -session  optional                    pam_gnome_keyring.so auto_start
+session   optional                    pam_exec.so quiet quiet_log type=open_session /bin/sh /usr/share/hexciri/default/splash/stop --login

@@ -17,5 +17,7 @@ NotifyAccess=all
 # The stop waits for it.
 TimeoutStartSec=5
 ExecStart=/usr/share/hexciri/default/splash/hold
+# The splash of a boot whose login never came to take it down.
+ExecStopPost=-/bin/sh /usr/share/hexciri/default/splash/stop --login
 RuntimeDirectory=hexciri-splash-hold
 SyslogIdentifier=hexciri-splash-hold

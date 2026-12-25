@@ -5,3 +5,4 @@ auth      required  pam_permit.so
 account   include   greetd
 session   include   greetd
 session   optional  pam_exec.so quiet /usr/bin/rm -f /run/hexciri-splash-progress /run/hexciri-splash-scale
+session   optional  pam_exec.so quiet quiet_log type=open_session /bin/sh /usr/share/hexciri/default/splash/stop --login

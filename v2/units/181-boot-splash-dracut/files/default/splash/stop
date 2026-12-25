@@ -9,7 +9,29 @@
 
 run=${HEXCIRI_SPLASH_RUN:-/run/hexciri-splash}
 adopt=${HEXCIRI_SPLASH_ADOPT:-/run/hexciri-splash-hold/adopt}
+greetd=${HEXCIRI_GREETD:-/etc/greetd/config.toml}
+pam=${HEXCIRI_PAM:-/etc/pam.d}
+provisioning=${HEXCIRI_PROVISIONING:-/var/lib/hexciri/provisioning/pending}
 fast_handoff=0
+
+# Whether the login takes the splash down itself, just before its compositor
+# starts, so the logo keeps moving while the system and the user's services
+# come up: only for autologin, with the picture held for the compositor, and
+# once both PAM services that greetd uses run this with --login.
+login_stops() {
+  [ -e "$adopt" ] && [ ! -e "$provisioning" ] &&
+    grep -q '^\[initial_session\]' "$greetd" 2>/dev/null &&
+    grep -q '^service = "hexciri-login"' "$greetd" 2>/dev/null &&
+    grep -q '^session.*/default/splash/stop --login' "$pam/hexciri-login" 2>/dev/null &&
+    grep -q '^session.*/default/splash/stop --login' "$pam/greetd-greeter" 2>/dev/null
+}
+
+if [ "${1:-}" = --login ]; then
+  # Later logins, and a splash that is down already, have nothing to stop.
+  [ -e "$run/session.pid" ] || exit 0
+elif login_stops; then
+  exit 0
+fi
 
 # While the boot splash holds tty1 in KD_GRAPHICS, systemd-vconsole-setup skips
 # applying the console keymap ("All allocated virtual consoles are busy"). Once
