@@ -1,0 +1,10 @@
+# Port of upstream PR #24338: plugin update --check (report behind plugins
+# without applying). Ships the rewritten hexciri-plugin-update.
+id = "221-plugin-update-check"
+kind = "fork"
+group = "plugin"
+after = ["00-compat-alias"]
+provides = ["plugin:update-check"]
+needs = []
+merges = []
+anchor_edit = false

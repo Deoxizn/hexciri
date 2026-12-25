@@ -1,0 +1,209 @@
+#!/bin/bash
+
+# omarchy:summary=Update installed git-managed plugins
+# omarchy:group=plugin
+# omarchy:args=[id] [--yes | --check]
+# omarchy:examples=hexciri plugin update | hexciri plugin update acme.weather | hexciri plugin update --check
+
+set -euo pipefail
+
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -oBatchMode=yes}"
+
+PLUGINS_DIR="$HOME/.config/hexciri/plugins"
+ASSUME_YES=0
+CHECK_ONLY=0
+UPDATED_ANY=0
+# A check runs where nobody is waiting on it, the end of `hexciri update`
+# included, so one unreachable remote must not hold it up for long.
+CHECK_FETCH_TIMEOUT=10
+
+fail() {
+  echo "hexciri-plugin-update: $*" >&2
+  exit 1
+}
+
+interactive() {
+  [[ -t 0 && -t 1 ]]
+}
+
+confirm() {
+  local prompt="$1"
+  (( ASSUME_YES )) && return 0
+  if interactive; then
+    gum confirm "$prompt"
+  else
+    fail "refusing to continue without confirmation; pass --yes"
+  fi
+}
+
+valid_plugin_id() {
+  [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $1 != *..* ]]
+}
+
+# Says how far behind a plugin is, once its remote was fetched, and changes
+# nothing: the fetch records the remote's commit in FETCH_HEAD, and the
+# checkout and the running shell stay as they were. Plugins are third-party
+# code that runs inside the shell, so applying an update is left to
+# update_one, with its diff and confirmation.
+report_behind() {
+  local id="$1"
+  local dir="$PLUGINS_DIR/$id"
+  local behind label note=""
+
+  behind=$(git -C "$dir" rev-list --count HEAD..FETCH_HEAD 2>/dev/null) || return 1
+  if (( behind > 0 )); then
+    label=commits
+    if (( behind == 1 )); then
+      label=commit
+    fi
+    # update_one only fast-forwards, so say when it will refuse.
+    if ! git -C "$dir" merge-base --is-ancestor HEAD FETCH_HEAD; then
+      note=" (local commits in the way)"
+    fi
+    echo "$id: $behind new $label$note"
+    BEHIND_ANY=1
+  fi
+}
+
+update_one() {
+  local id="$1"
+  local dir="$PLUGINS_DIR/$id"
+
+  if ! git -C "$dir" fetch --quiet origin HEAD; then
+    echo "hexciri-plugin-update: fetch failed for '$id'" >&2
+    return 1
+  fi
+
+  if [[ $(git -C "$dir" rev-parse HEAD) == $(git -C "$dir" rev-parse FETCH_HEAD) ]]; then
+    echo "$id is up to date."
+    return 0
+  fi
+
+  if (( ! ASSUME_YES )); then
+    echo "Changes for $id:"
+    if hexciri-cmd-present delta; then
+      git -C "$dir" diff HEAD FETCH_HEAD | delta --paging=never
+    else
+      git -C "$dir" diff HEAD FETCH_HEAD
+    fi
+    echo
+    confirm "Update $id?" || {
+      echo "Skipped $id."
+      return 0
+    }
+  fi
+
+  if ! git -C "$dir" merge --ff-only FETCH_HEAD >/dev/null 2>&1; then
+    echo "hexciri-plugin-update: cannot fast-forward '$id'; you have local changes in $dir" >&2
+    return 1
+  fi
+
+  if ! hexciri-plugin-validate "$dir"; then
+    git -C "$dir" reset --hard ORIG_HEAD >/dev/null
+    echo "hexciri-plugin-update: update of '$id' failed validation; rolled back" >&2
+    return 1
+  fi
+
+  echo "Updated $id."
+  UPDATED_ANY=1
+}
+
+id=""
+
+while (( $# > 0 )); do
+  case "$1" in
+  --yes | -y)
+    ASSUME_YES=1
+    shift
+    ;;
+  --check)
+    CHECK_ONLY=1
+    shift
+    ;;
+  -h | --help)
+    echo "Usage: hexciri plugin update [id] [--yes | --check]"
+    exit 0
+    ;;
+  -*)
+    fail "unknown update option: $1"
+    ;;
+  *)
+    [[ -z $id ]] || fail "unexpected argument: $1"
+    id="$1"
+    shift
+    ;;
+  esac
+done
+
+(( ! CHECK_ONLY || ! ASSUME_YES )) || fail "--check applies nothing, so it takes no --yes"
+
+[[ -d $PLUGINS_DIR ]] || fail "no plugins installed"
+
+targets=()
+if [[ -n $id ]]; then
+  valid_plugin_id "$id" || fail "invalid plugin id '$id'"
+  [[ -d $PLUGINS_DIR/$id ]] || fail "plugin '$id' is not installed"
+  [[ -d $PLUGINS_DIR/$id/.git ]] ||
+    fail "plugin '$id' is not a git checkout, so there is nothing to pull from"
+  targets=("$id")
+else
+  for dir in "$PLUGINS_DIR"/*/; do
+    [[ -d $dir/.git ]] || continue
+    targets+=("$(basename "$dir")")
+  done
+  if (( ${#targets[@]} == 0 )); then
+    echo "No git-managed plugins installed."
+    if (( CHECK_ONLY )); then
+      exit 1
+    else
+      exit 0
+    fi
+  fi
+fi
+
+# A check's exit status answers "is anything behind?", as hexciri-update-available
+# does for Omarchy itself: 0 with one line per plugin that is, 1 when none is,
+# and 2 when none is known to be and a remote could not be reached.
+if (( CHECK_ONLY )); then
+  BEHIND_ANY=0
+  check_failed=0
+
+  # Every remote is fetched at once, so the wait is the slowest one's and not
+  # their sum.
+  fetch_pids=()
+  for id in "${targets[@]}"; do
+    timeout "$CHECK_FETCH_TIMEOUT" git -C "$PLUGINS_DIR/$id" fetch --quiet origin HEAD 2>/dev/null &
+    fetch_pids+=($!)
+  done
+
+  for i in "${!targets[@]}"; do
+    id=${targets[i]}
+    if ! wait "${fetch_pids[i]}"; then
+      echo "hexciri-plugin-update: fetch failed for '$id'" >&2
+      check_failed=1
+    elif ! report_behind "$id"; then
+      echo "hexciri-plugin-update: cannot compare '$id' with its remote" >&2
+      check_failed=1
+    fi
+  done
+
+  if (( BEHIND_ANY )); then
+    rc=0
+  elif (( check_failed )); then
+    rc=2
+  else
+    echo "Plugins are up to date."
+    rc=1
+  fi
+else
+  rc=0
+  for id in "${targets[@]}"; do
+    update_one "$id" || rc=1
+  done
+
+  if (( UPDATED_ANY )); then
+    hexciri-shell shell reloadPlugins >/dev/null
+  fi
+fi
+exit $rc
