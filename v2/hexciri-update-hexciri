@@ -65,8 +65,10 @@
 # /tmp/hexciri-update-hexciri.log, or to the screen as well with
 # HEXCIRI_UPDATE_VERBOSE=1. Real errors still print clearly.
 #
-# Usage: hexciri-update-hexciri [--force]
+# Usage: hexciri-update-hexciri [--force] [--sync-only]
 #   --force re-runs the installer even when the sha marker matches.
+#   --sync-only syncs the repo and exits (hexciri repo-sync): prints the
+#     HEAD short SHA and the sync method, runs nothing else.
 
 set -euo pipefail
 export GIT_TERMINAL_PROMPT=0
@@ -89,8 +91,21 @@ read_installer_marker() {
   if [ -s "$MARKER_V2" ]; then cat "$MARKER_V2" 2>/dev/null || true; else cat "$MARKER" 2>/dev/null || true; fi
 }
 FORCE=0
-if [[ ${1:-} == "--force" ]]; then
-  FORCE=1
+SYNC_ONLY=0
+for _wu_arg in "$@"; do
+  case "$_wu_arg" in
+    --force) FORCE=1 ;;
+    --sync-only) SYNC_ONLY=1 ;;
+    *) printf 'ERROR: hexciri-update-hexciri: unknown argument %s\n' "$_wu_arg" >&2; exit 1 ;;
+  esac
+done
+unset _wu_arg
+
+# Compact installer output by default: one progress line + a short summary
+# instead of 70+ per-step info lines. HEXCIRI_UPDATE_VERBOSE=1 restores
+# the full per-step output (and propagates to install.sh via the env).
+if [[ ${HEXCIRI_UPDATE_VERBOSE:-0} != "1" ]]; then
+  export HEXCIRI_COMPACT=1
 fi
 
 # Detail log: full shas, paths and reasons live here, not on screen.
@@ -245,7 +260,11 @@ tarball_sync() {
 
 # Themed section header, same pattern as the other update steps
 # (keyring, system-pkgs): active theme green, blank line before it.
-echo -e "$(hexciri-theme-ansi green)\nUpdating Hexciri\e[0m"
+if [[ $SYNC_ONLY -eq 1 ]]; then
+  echo -e "$(hexciri-theme-ansi green)\nSyncing Hexciri repo\e[0m"
+else
+  echo -e "$(hexciri-theme-ansi green)\nUpdating Hexciri\e[0m"
+fi
 
 if git_sync; then
   say_detail "Synced with git ($OLD_COMMIT -> $NEW_COMMIT)"
@@ -335,6 +354,25 @@ detail "sync method: $SYNC_METHOD"
 SHORT=""
 if [[ $SYNC_METHOD == "git" && $NEW_COMMIT != "none" ]]; then
   SHORT="$NEW_COMMIT"
+fi
+
+# --sync-only (hexciri repo-sync, 2026-12-10, Devi): repo sync decoupled
+# from the system update. The sync above already ran; report what
+# landed and exit. No fingerprints, no installer re-run, no packages,
+# no shell restart.
+if [[ $SYNC_ONLY -eq 1 ]]; then
+  if [[ $SYNC_METHOD == "git" ]]; then
+    if [[ $OLD_COMMIT == "$NEW_COMMIT" ]]; then
+      echo "Hexciri repo is up to date ($NEW_COMMIT) (git)"
+    else
+      echo "Hexciri repo synced to $NEW_COMMIT (git)"
+    fi
+  else
+    _sync_tree="${NEW_SHA#hexciri-tree-v2:}"
+    echo "Hexciri repo synced via tarball (tree ${_sync_tree:0:12}); git checkout not updated"
+  fi
+  [[ -n ${TARBALL_WORKDIR:-} ]] && rm -rf "$TARBALL_WORKDIR"
+  exit 0
 fi
 
 # Agent skills are managed copies: refresh them on every update path,
