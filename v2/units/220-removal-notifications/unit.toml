@@ -1,0 +1,10 @@
+# Port of upstream PR #24576: add icons and proper names to removal
+# notifications (theme, icons, games-vibes).
+id = "220-removal-notifications"
+kind = "fork"
+group = "notifications"
+after = ["28-theme-switcher-perf"]
+provides = ["notifications:removal-icons"]
+needs = []
+merges = []
+anchor_edit = true
