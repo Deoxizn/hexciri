@@ -1,0 +1,87 @@
+#!/bin/bash
+
+# omarchy:summary=Take a screenshot
+# omarchy:group=capture
+# omarchy:args=[smart|region|windows|fullscreen|scroll] [copy|save]
+# omarchy:examples=omarchy screenshot | omarchy capture screenshot region
+# omarchy:aliases=omarchy screenshot
+#
+# Hexciri screenshot handler. Prefers hyprshot (package in the [hexciri]
+# repo) for region/window capture (window selection, freeze, clipboard);
+# falls back to grim + slurp when hyprshot is not installed. scroll and
+# annotation keep the grim path (hyprshot has no equivalent).
+
+[[ -f ~/.config/user-dirs.dirs ]] && source ~/.config/user-dirs.dirs
+SHOT_DIR="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
+mkdir -p "$SHOT_DIR" 2>/dev/null || SHOT_DIR="$HOME/Pictures/Screenshots"
+mkdir -p "$SHOT_DIR" 2>/dev/null || SHOT_DIR="$HOME"
+SHOT_FILE="$SHOT_DIR/Screenshot-$(date +%Y-%m-%d_%H-%M-%S).png"
+
+MODE="smart"
+DO_COPY=0
+DO_SAVE=1
+for arg in "$@"; do
+  case "$arg" in
+    smart|region|windows|fullscreen|scroll) MODE="$arg" ;;
+    copy) DO_COPY=1; DO_SAVE=0 ;;
+    save) DO_SAVE=1; DO_COPY=0 ;;
+    slurp) ;;
+    *) ;;
+  esac
+done
+
+# hyprshot is available and covers this mode -> use it.
+if command -v hyprshot >/dev/null 2>&1; then
+  case "$MODE" in
+    smart|region)
+      if [ "$DO_COPY" -eq 1 ]; then
+        hyprshot -m region -o "$SHOT_DIR" --clipboard-only && hexciri-notification-send "Screenshot" "Screenshot copied to clipboard" 2>/dev/null
+      else
+        hyprshot -m region -o "$SHOT_DIR" && hexciri-notification-send "Screenshot" "Screenshot saved to $SHOT_FILE" 2>/dev/null
+      fi
+      exit $?
+      ;;
+    windows)
+      if [ "$DO_COPY" -eq 1 ]; then
+        hyprshot -m window -o "$SHOT_DIR" --clipboard-only && hexciri-notification-send "Screenshot" "Screenshot copied to clipboard" 2>/dev/null
+      else
+        hyprshot -m window -o "$SHOT_DIR" && hexciri-notification-send "Screenshot" "Screenshot saved to $SHOT_FILE" 2>/dev/null
+      fi
+      exit $?
+      ;;
+  esac
+fi
+
+# grim + slurp path (fallback, or modes hyprshot does not cover).
+GEOM=""
+case "$MODE" in
+  fullscreen|scroll)
+    [ "$MODE" = "scroll" ] && hexciri-notification-send -u low "Screenshot" "Scroll capture is not supported, took a fullscreen shot instead" 2>/dev/null || true
+    ;;
+  windows)
+    if command -v hexciri-capture-region >/dev/null 2>&1; then
+      GEOM="$(hexciri-capture-region windows 2>/dev/null || true)"
+    fi
+    [ -n "$GEOM" ] || GEOM="$(slurp 2>/dev/null || true)"
+    ;;
+  *)
+    GEOM="$(slurp 2>/dev/null || true)"
+    ;;
+esac
+[ -n "$GEOM" ] || [ "$MODE" = "fullscreen" ] || [ "$MODE" = "scroll" ] || exit 0
+
+if [ "$DO_COPY" -eq 1 ]; then
+  if [ -n "$GEOM" ]; then
+    grim -g "$GEOM" - | wl-copy || exit 1
+  else
+    grim - | wl-copy || exit 1
+  fi
+  hexciri-notification-send "Screenshot" "Screenshot copied to clipboard" 2>/dev/null || true
+else
+  if [ -n "$GEOM" ]; then
+    grim -g "$GEOM" "$SHOT_FILE" || exit 1
+  else
+    grim "$SHOT_FILE" || exit 1
+  fi
+  hexciri-notification-send "Screenshot" "Screenshot saved to $SHOT_FILE" 2>/dev/null || true
+fi

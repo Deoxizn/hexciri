@@ -71,7 +71,7 @@ jobs:
           useradd -m builder
           chown -R builder:builder packages
           mkdir -p repo
-          for pkg in hyprgraphics8 hyprtoolkit hyprsm hyprcalc; do
+          for pkg in hyprgraphics8 hyprtoolkit hyprsm hyprcalc hyprshot; do
             su builder -c "cd '$PWD/packages/$pkg' && makepkg -f --nodeps --noconfirm --cleanbuild"
             built=$(ls "$PWD/packages/$pkg/$pkg"-*.pkg.tar.zst)
             pacman -U --noconfirm "$built"

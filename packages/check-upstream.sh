@@ -6,7 +6,7 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 changed=false
 
-for pkg in hyprgraphics8 hyprtoolkit hyprsm hyprcalc; do
+for pkg in hyprgraphics8 hyprtoolkit hyprsm hyprcalc hyprshot; do
   file="$root/$pkg/PKGBUILD"
   upstream="$(sed -n 's/^_upstream=//p' "$file")"
   commit="$(sed -n 's/^_commit=//p' "$file")"

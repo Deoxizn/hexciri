@@ -1,0 +1,11 @@
+# New unit (2026-12-24): swap the screenshot handler to prefer hyprshot
+# (from the [hexciri] repo) for region/window capture, keeping grim+slurp
+# for fullscreen/scroll and as fallback.
+id = "211-hyprshot-handler"
+kind = "fork"
+group = "capture"
+after = ["01-binds", "206-hexciri-packages-repo"]
+provides = ["capture:hyprshot"]
+needs = []
+merges = []
+anchor_edit = false

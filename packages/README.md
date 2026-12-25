@@ -9,6 +9,7 @@ pacman repository by `.github/workflows/packages.yml`.
 | `hyprcalc` | `hyprwm/hyprcalc` | Optional calculator |
 | `hyprtoolkit` | `hyprwm/hyprtoolkit` | Newer toolkit than Arch extra's 0.8.0 |
 | `hyprgraphics8` | `hyprwm/hyprgraphics` | Side-by-side soname 8 library for that toolkit |
+| `hyprshot` | `Gustash/hyprshot` | Screenshot handler (window select, freeze, clipboard), GPL-3 |
 
 Current commit pins live in `_commit=` in each `PKGBUILD` (the workflow updates
 them from upstream `main`).
