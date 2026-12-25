@@ -356,6 +356,22 @@ if [[ $SYNC_METHOD == "git" && $NEW_COMMIT != "none" ]]; then
   SHORT="$NEW_COMMIT"
 fi
 
+# Report git-managed plugins that are behind, without applying any (they run
+# unsandboxed in the shell, so applying stays a manual decision). Comes last
+# before the reboot prompt. Needs no sudo, gives up on unreachable remotes
+# after 10s, and says nothing when nothing is behind or the check fails.
+if command -v hexciri-plugin-update >/dev/null 2>&1; then
+  _plugin_updates="$(hexciri-plugin-update --check 2>/dev/null || true)"
+  if [[ -n $_plugin_updates ]]; then
+    echo
+    echo "Plugin updates are available and were not applied:"
+    printf '  %s\n' "$_plugin_updates"
+    echo
+    echo "Plugins are third-party code running in the shell. Review with: hexciri plugin update"
+    echo "Then reload with: hexciri restart shell"
+  fi
+fi
+
 # --sync-only (hexciri repo-sync, 2026-12-10, Devi): repo sync decoupled
 # from the system update. The sync above already ran; report what
 # landed and exit. No fingerprints, no installer re-run, no packages,
