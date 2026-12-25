@@ -3614,6 +3614,10 @@ if [ -d "$HEXCIRI_PATH" ]; then
       # (/etc/mise/conf.d/hexciri-tools.toml), hexciri-nyx is the GitHub
       # codeload tarball top dir, neither is a command.
       hexciri-battlenet-installer | hexciri-extensions | hexciri-tools | hexciri-nyx) continue ;;
+      # Optional local-models plugin (disabled by default) calls these;
+      # they are not shipped in core bin/ and the plugin is gated behind
+      # its own install. Whitelisted so the core command scan stays clean.
+      hexciri-models | hexciri-models-launchers) continue ;;
     esac
     # hexciri-<sub> may be a subcommand of the hexciri dispatcher rather
     # than a bin of its own (the case arms are "<sub>)"). Count it present.
@@ -4090,6 +4094,9 @@ place_staged_system_file "default/systemd/system/hexciri-high-memory.service" "$
 # enables the service.
 place_staged_system_file "etc/systemd/system/hexciri-hibernate-swap.service" "$_SYSROOT/etc/systemd/system/hexciri-hibernate-swap.service" 644 _SYSTEMD_CHANGED
 place_staged_system_file "etc/systemd/system/systemd-logind.service.d/10-hexciri-hibernate-swap.conf" "$_SYSROOT/etc/systemd/system/systemd-logind.service.d/10-hexciri-hibernate-swap.conf" 644 _SYSTEMD_CHANGED
+# Yoga Pro 9 N1X (upstream #23418): renegotiate the USB-C contract on AC
+# so firmware lifts its boot-time power budget. Enabled only on that model.
+place_staged_system_file "etc/systemd/system/hexciri-yoga-pro9-n1x-power.service" "$_SYSROOT/etc/systemd/system/hexciri-yoga-pro9-n1x-power.service" 644 _SYSTEMD_CHANGED
 # Yoga Pro 9 N1X (upstream #23418): renegotiate the USB-C contract on AC
 # so firmware lifts its boot-time power budget. Enabled only on that model.
 place_staged_system_file "etc/systemd/system/hexciri-yoga-pro9-n1x-power.service" "$_SYSROOT/etc/systemd/system/hexciri-yoga-pro9-n1x-power.service" 644 _SYSTEMD_CHANGED
