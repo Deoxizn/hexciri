@@ -30,26 +30,65 @@ for arg in "$@"; do
   esac
 done
 
-# hyprshot is available and covers this mode -> use it.
-if command -v hyprshot >/dev/null 2>&1; then
-  case "$MODE" in
-    smart|region)
+# smart: click snaps to the window/monitor under the cursor, drag selects a
+# free region. Uses hexciri-capture-region (freeze + snap-on-click); the
+# geometry it prints is fed to the shared grim copy/save path below.
+if [ "$MODE" = "smart" ]; then
+  if command -v hexciri-capture-region >/dev/null 2>&1; then
+    if ! GEOM="$(hexciri-capture-region smart 2>/dev/null)"; then
+      # Cancelled (escape) or helper error: no capture, no clipboard change.
+      exit 0
+    fi
+    if [ -z "$GEOM" ]; then
+      # Helper returned nothing usable -> fall back to hyprshot region.
+      if command -v hyprshot >/dev/null 2>&1; then
+        if [ "$DO_COPY" -eq 1 ]; then
+          hyprshot -m region -o "$SHOT_DIR" --clipboard-only && hexciri-notification-send "Screenshot" "Screenshot copied to clipboard" 2>/dev/null
+        else
+          hyprshot -m region -o "$SHOT_DIR" && hexciri-notification-send "Screenshot" "Screenshot saved to $SHOT_FILE" 2>/dev/null
+        fi
+        exit $?
+      fi
+      # Last resort: plain slurp.
+      GEOM="$(slurp 2>/dev/null || true)"
+      [ -n "$GEOM" ] || exit 0
+    fi
+    # Fall through to the shared grim copy/save path with GEOM set.
+  else
+    # Helper missing -> hyprshot region (or slurp).
+    if command -v hyprshot >/dev/null 2>&1; then
       if [ "$DO_COPY" -eq 1 ]; then
         hyprshot -m region -o "$SHOT_DIR" --clipboard-only && hexciri-notification-send "Screenshot" "Screenshot copied to clipboard" 2>/dev/null
       else
         hyprshot -m region -o "$SHOT_DIR" && hexciri-notification-send "Screenshot" "Screenshot saved to $SHOT_FILE" 2>/dev/null
       fi
       exit $?
-      ;;
-    windows)
-      if [ "$DO_COPY" -eq 1 ]; then
-        hyprshot -m window -o "$SHOT_DIR" --clipboard-only && hexciri-notification-send "Screenshot" "Screenshot copied to clipboard" 2>/dev/null
-      else
-        hyprshot -m window -o "$SHOT_DIR" && hexciri-notification-send "Screenshot" "Screenshot saved to $SHOT_FILE" 2>/dev/null
-      fi
-      exit $?
-      ;;
-  esac
+    fi
+    GEOM="$(slurp 2>/dev/null || true)"
+    [ -n "$GEOM" ] || exit 0
+  fi
+else
+  # hyprshot is available and covers region/window -> use it.
+  if command -v hyprshot >/dev/null 2>&1; then
+    case "$MODE" in
+      region)
+        if [ "$DO_COPY" -eq 1 ]; then
+          hyprshot -m region -o "$SHOT_DIR" --clipboard-only && hexciri-notification-send "Screenshot" "Screenshot copied to clipboard" 2>/dev/null
+        else
+          hyprshot -m region -o "$SHOT_DIR" && hexciri-notification-send "Screenshot" "Screenshot saved to $SHOT_FILE" 2>/dev/null
+        fi
+        exit $?
+        ;;
+      windows)
+        if [ "$DO_COPY" -eq 1 ]; then
+          hyprshot -m window -o "$SHOT_DIR" --clipboard-only && hexciri-notification-send "Screenshot" "Screenshot copied to clipboard" 2>/dev/null
+        else
+          hyprshot -m window -o "$SHOT_DIR" && hexciri-notification-send "Screenshot" "Screenshot saved to $SHOT_FILE" 2>/dev/null
+        fi
+        exit $?
+        ;;
+    esac
+  fi
 fi
 
 # grim + slurp path (fallback, or modes hyprshot does not cover).
@@ -65,7 +104,8 @@ case "$MODE" in
     [ -n "$GEOM" ] || GEOM="$(slurp 2>/dev/null || true)"
     ;;
   *)
-    GEOM="$(slurp 2>/dev/null || true)"
+    # smart already resolved GEOM via hexciri-capture-region; only slurp if unset
+    if [ -z "$GEOM" ]; then GEOM="$(slurp 2>/dev/null || true)"; fi
     ;;
 esac
 [ -n "$GEOM" ] || [ "$MODE" = "fullscreen" ] || [ "$MODE" = "scroll" ] || exit 0
