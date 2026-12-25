@@ -2680,7 +2680,9 @@ EOF
 verify_no_omarchy_files() {
   step "Verifying no file under the fork output is named omarchy"
   local bad
-  bad="$(find "$FORK_OUT" -iname '*omarchy*' -print || true)"
+  # Compat shim exception (unit 208): bin/omarchy is the only omarchy-named
+  # file Hexciri ships, as a forwarder for legacy Omarchy users/plugins.
+  bad="$(find "$FORK_OUT" -iname '*omarchy*' ! -path "$FORK_OUT/bin/omarchy" -print || true)"
   if [ -n "$bad" ]; then
     printf 'ERROR: files or dirs still named omarchy remain:\n%s\n' "$bad" >&2
     exit 1
@@ -3517,7 +3519,9 @@ bash -n "$HEXCIRI_PATH/bin/hexciri-compat.sh" || die "bash -n failed on installe
 # shipped themes under $HEXCIRI_PATH/themes are still scanned (fork output,
 # renamed by the fork), and so is the rest of ~/.config/hexciri. Nothing
 # in Hexciri reads .omarchy-theme.yml, so the file is inert where it sits.
-PLACED_BAD="$(find "$HEXCIRI_PATH" "$HOME/.config/hexciri" -path "$HOME/.config/hexciri/themes" -prune -o -iname '*omarchy*' -print 2>/dev/null || true)"
+# Compat shim exception (unit 208): bin/omarchy is the only omarchy-named
+# file Hexciri ships, as a forwarder for legacy Omarchy users/plugins.
+PLACED_BAD="$(find "$HEXCIRI_PATH" "$HOME/.config/hexciri" -path "$HOME/.config/hexciri/themes" -prune -o -iname '*omarchy*' ! -path "$HEXCIRI_PATH/bin/omarchy" -print 2>/dev/null || true)"
 if [ -n "$PLACED_BAD" ]; then
   printf 'ERROR: files or dirs named omarchy remain in the placed tree:\n%s\n' "$PLACED_BAD" >&2
   exit 1
