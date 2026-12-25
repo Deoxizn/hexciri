@@ -9,6 +9,16 @@ Window.SetBackgroundBottomColor(0, 0, 0);
 # background color.
 global.shutting_down = (Plymouth.GetMode() == "shutdown" || Plymouth.GetMode() == "reboot");
 
+# Shutdown reveal animation state (matches the greeter's loop): fade in,
+# hold, fade out, pause, repeat. Frame counts at Plymouth's ~50 FPS.
+global.shutdown_reveal = 0.0;
+global.shutdown_phase = 0;   # 0 fade-in, 1 hold, 2 fade-out, 3 pause
+global.shutdown_phase_frame = 0;
+global.shutdown_fade_in = 70;
+global.shutdown_hold = 30;
+global.shutdown_fade_out = 45;
+global.shutdown_pause = 20;
+
 if (global.shutting_down) {
   # ImageDir is /usr/share/plymouth/themes/hexciri (five levels below /).
   shutdown.image = Image("../../../../../var/lib/hexciri/login/shutdown.png");
@@ -65,6 +75,46 @@ fun refresh_callback() {
   }
 
   global.animation_frame++;
+
+  # Animate the shutdown image reveal (loop: fade in, hold, fade out, pause).
+  if (global.shutting_down) {
+    if (global.shutdown_phase == 0) {
+      global.shutdown_phase_frame++;
+      global.shutdown_reveal = global.shutdown_phase_frame / global.shutdown_fade_in;
+      if (global.shutdown_reveal > 1.0) global.shutdown_reveal = 1.0;
+      if (global.shutdown_phase_frame >= global.shutdown_fade_in) {
+        global.shutdown_phase = 1;
+        global.shutdown_phase_frame = 0;
+      }
+    } else if (global.shutdown_phase == 1) {
+      global.shutdown_phase_frame++;
+      global.shutdown_reveal = 1.0;
+      if (global.shutdown_phase_frame >= global.shutdown_hold) {
+        global.shutdown_phase = 2;
+        global.shutdown_phase_frame = 0;
+      }
+    } else if (global.shutdown_phase == 2) {
+      global.shutdown_phase_frame++;
+      global.shutdown_reveal = 1.0 - (global.shutdown_phase_frame / global.shutdown_fade_out);
+      if (global.shutdown_reveal < 0.0) global.shutdown_reveal = 0.0;
+      if (global.shutdown_phase_frame >= global.shutdown_fade_out) {
+        global.shutdown_phase = 3;
+        global.shutdown_phase_frame = 0;
+      }
+    } else {
+      global.shutdown_phase_frame++;
+      global.shutdown_reveal = 0.0;
+      if (global.shutdown_phase_frame >= global.shutdown_pause) {
+        global.shutdown_phase = 0;
+        global.shutdown_phase_frame = 0;
+      }
+    }
+    # Re-apply opacity to every per-display shutdown sprite.
+    count = display_count();
+    for (index = 0; index < count; index++) {
+      if (shutdown.sprites[index]) shutdown.sprites[index].SetOpacity(global.shutdown_reveal);
+    }
+  }
 
   # Animate fake progress to limit over time with easing
   if (global.fake_progress_active == 1) {
@@ -271,7 +321,10 @@ fun layout_shutdown_sprite(index) {
   else shutdown.sprites[index].SetImage(shutdown.image.Scale(swidth, sheight));
   shutdown.sprites[index].SetX(Window.GetX(index) + width / 2 - swidth / 2);
   shutdown.sprites[index].SetY(Window.GetY(index) + height / 2 - sheight / 2);
-  shutdown.sprites[index].SetOpacity(1);
+  # Opacity driven by the reveal loop (refresh_callback); 0 until the first
+  # frame animates, so a missed/stalled animation falls back to static only
+  # when the loop cannot run at all (refresh disabled).
+  shutdown.sprites[index].SetOpacity(global.shutdown_reveal);
 }
 
 # Center the logo, dialogue and progress bar for the current window size
