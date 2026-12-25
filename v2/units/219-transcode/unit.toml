@@ -1,0 +1,10 @@
+# Port of upstream PRs #24360-61: transcode to phone/browser-playable
+# formats (yuv420p) and put transparent pictures on white for JPG.
+id = "219-transcode"
+kind = "fork"
+group = "media"
+after = ["01-binds"]
+provides = ["media:transcode"]
+needs = []
+merges = []
+anchor_edit = true

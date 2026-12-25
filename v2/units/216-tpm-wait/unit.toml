@@ -1,0 +1,9 @@
+# Port of upstream PR #24632: stop waiting 90s for a TPM that never appears.
+id = "216-tpm-wait"
+kind = "fork"
+group = "boot"
+after = ["00-compat-alias"]
+provides = ["boot:tpm-wait"]
+needs = []
+merges = []
+anchor_edit = false

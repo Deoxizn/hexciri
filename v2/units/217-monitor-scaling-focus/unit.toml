@@ -1,0 +1,10 @@
+# Port of upstream PR #24345: keep monitor scaling on the display that had
+# focus when the shortcut ran.
+id = "217-monitor-scaling-focus"
+kind = "fork"
+group = "display"
+after = ["47-5k2k-monitor-panel"]
+provides = ["display:monitor-scaling-focus"]
+needs = []
+merges = []
+anchor_edit = true

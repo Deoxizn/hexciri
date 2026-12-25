@@ -160,3 +160,7 @@
 213-osd-progress-clamp
 214-capture-region-monitor-bounds
 215-pipewire-buffer
+216-tpm-wait
+217-monitor-scaling-focus
+218-focus-restore-monitor-change
+219-transcode

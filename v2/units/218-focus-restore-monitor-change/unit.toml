@@ -1,0 +1,10 @@
+# Port of upstream PR #24335: restore focus after a monitor change without
+# crashing Hyprland.
+id = "218-focus-restore-monitor-change"
+kind = "fork"
+group = "hyprland"
+after = ["01-binds"]
+provides = ["hyprland:focus-restore"]
+needs = []
+merges = []
+anchor_edit = true
