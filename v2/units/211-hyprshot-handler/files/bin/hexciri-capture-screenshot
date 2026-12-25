@@ -9,7 +9,7 @@
 # Hexciri screenshot handler. Prefers hyprshot (package in the [hexciri]
 # repo) for region/window capture (window selection, freeze, clipboard);
 # falls back to grim + slurp when hyprshot is not installed. scroll and
-# annotation keep the grim path (hyprshot has no equivalent).
+# scroll capture has no hyprshot mode and stays on grim.
 
 [[ -f ~/.config/user-dirs.dirs ]] && source ~/.config/user-dirs.dirs
 SHOT_DIR="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
