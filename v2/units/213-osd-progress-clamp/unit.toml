@@ -1,0 +1,11 @@
+# Port of upstream PR #24350 (Validate OSD progress, clamp negative values,
+# drop dead progressText). Drops the dead progressText field across the OSD
+# QML/JS and the unused Commons import in BrightnessKeys (lint fix).
+id = "213-osd-progress-clamp"
+kind = "fork"
+group = "shell"
+after = ["189-media-skip-osd"]
+provides = ["shell:osd-progress-clamp"]
+needs = []
+merges = []
+anchor_edit = true
