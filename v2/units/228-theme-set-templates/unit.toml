@@ -1,0 +1,10 @@
+# Port of upstream PR #8720 (session 2b): theme-set-templates with
+# theme.toml section consumption.
+id = "228-theme-set-templates"
+kind = "fork"
+group = "theme"
+after = ["225-theme-unpack"]
+provides = ["theme:set-templates"]
+needs = []
+merges = []
+anchor_edit = false
