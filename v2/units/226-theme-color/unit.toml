@@ -1,0 +1,10 @@
+# Port of upstream PR #8720 (session 2b): theme-color with theme.toml
+# fallback (via hexciri-theme-unpack --colors).
+id = "226-theme-color"
+kind = "fork"
+group = "theme"
+after = ["225-theme-unpack"]
+provides = ["theme:color"]
+needs = []
+merges = []
+anchor_edit = false
