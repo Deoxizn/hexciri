@@ -1,0 +1,10 @@
+# Port of upstream PR #8720 (session 2b): theme-set-layout (workspace
+# layout default from theme.toml).
+id = "229-theme-set-layout"
+kind = "fork"
+group = "theme"
+after = ["00-compat-alias"]
+provides = ["theme:set-layout"]
+needs = []
+merges = []
+anchor_edit = false
