@@ -361,11 +361,16 @@ fi
 # before the reboot prompt. Needs no sudo, gives up on unreachable remotes
 # after 10s, and says nothing when nothing is behind or the check fails.
 if command -v hexciri-plugin-update >/dev/null 2>&1; then
-  _plugin_updates="$(hexciri-plugin-update --check 2>/dev/null || true)"
-  if [[ -n $_plugin_updates ]]; then
+  # --check exit status: 0 = updates available, 1 = up to date, 2 = check
+  # failed. Do not treat its up-to-date message as an update list.
+  _plugin_rc=0
+  _plugin_updates="$(hexciri-plugin-update --check 2>/dev/null)" || _plugin_rc=$?
+  if [[ $_plugin_rc -eq 0 && -n $_plugin_updates ]]; then
     echo
     echo "Plugin updates are available and were not applied:"
-    printf '  %s\n' "$_plugin_updates"
+    while IFS= read -r _plugin_line; do
+      [[ -n $_plugin_line ]] && printf '  %s\n' "$_plugin_line"
+    done <<< "$_plugin_updates"
     echo
     echo "Plugins are third-party code running in the shell. Review with: hexciri plugin update"
     echo "Then reload with: hexciri restart shell"
