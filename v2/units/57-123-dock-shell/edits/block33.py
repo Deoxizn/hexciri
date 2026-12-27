@@ -22,7 +22,7 @@ def edit(path, old, new, label):
 
 edit('shell/plugins/dock/Dock.qml',
      '  }\n\n  function openApps() {\n    appGrid.open()\n  }\n\n  readonly property var pinnedKeys: root.pendingPins || DockModel.pinnedIds(root.dockConfig, root.defaultDockConfig)\n',
-     '  }\n\n  function openApps() {\n    if (root.shell) root.shell.hide("omarchy.menu")\n    appGrid.open()\n  }\n\n  function closeApps() {\n    if (appGrid.opened) appGrid.close()\n  }\n\n  readonly property var pinnedKeys: root.pendingPins || DockModel.pinnedIds(root.dockConfig, root.defaultDockConfig)\n',
+     '  }\n\n  function openApps() {\n    if (root.shell) root.shell.hide("hexciri.menu")\n    appGrid.open()\n  }\n\n  function closeApps() {\n    if (appGrid.opened) appGrid.close()\n  }\n\n  readonly property var pinnedKeys: root.pendingPins || DockModel.pinnedIds(root.dockConfig, root.defaultDockConfig)\n',
      'shell/plugins/dock/Dock.qml hunk 1')
 
 edit('shell/plugins/dock/Dock.qml',
@@ -32,12 +32,12 @@ edit('shell/plugins/dock/Dock.qml',
 
 edit('shell/shell.qml',
      '        return shell.summon(shell.pluginRegistry.resolveEnabledId(requestedId), payloadJson)\n      },\n      _hide: function(requestedId) {\n        if (!shell.pluginOwnsTarget(key, requestedId)\n            && !shell.barPluginMayControl(currentManifest(), requestedId)) return false\n        return shell.hide(shell.pluginRegistry.resolveEnabledId(requestedId))\n      },\n',
-     '        return shell.summon(shell.pluginRegistry.resolveEnabledId(requestedId), payloadJson)\n      },\n      _hide: function(requestedId) {\n        var dockHidingMenu = requestedId === "omarchy.menu" && shell.pluginOwnsTarget(key, "omarchy.dock")\n        if (!dockHidingMenu && !shell.pluginOwnsTarget(key, requestedId)\n            && !shell.barPluginMayControl(currentManifest(), requestedId)) return false\n        return shell.hide(shell.pluginRegistry.resolveEnabledId(requestedId))\n      },\n',
+     '        return shell.summon(shell.pluginRegistry.resolveEnabledId(requestedId), payloadJson)\n      },\n      _hide: function(requestedId) {\n        var dockHidingMenu = requestedId === "hexciri.menu" && shell.pluginOwnsTarget(key, "hexciri.dock")\n        if (!dockHidingMenu && !shell.pluginOwnsTarget(key, requestedId)\n            && !shell.barPluginMayControl(currentManifest(), requestedId)) return false\n        return shell.hide(shell.pluginRegistry.resolveEnabledId(requestedId))\n      },\n',
      'shell/shell.qml hunk 3')
 
 edit('shell/shell.qml',
      '    if (!shell.pluginRegistry.isEnabled(id)) {\n      console.warn("summon: plugin not enabled, not summoning:", id)\n      return false\n    }\n    // Bar widgets take no payload; payloadJson is dropped on this path.\n    if (shell.isBarWidgetPanelPlugin(id)) {\n',
-     '    if (!shell.pluginRegistry.isEnabled(id)) {\n      console.warn("summon: plugin not enabled, not summoning:", id)\n      return false\n    }\n    if (id === shell.pluginRegistry.resolveEnabledId("omarchy.menu")) {\n      var dock = shell.firstPartyServiceFor("omarchy.dock")\n      if (dock && typeof dock.closeApps === "function") dock.closeApps()\n    }\n    // Bar widgets take no payload; payloadJson is dropped on this path.\n    if (shell.isBarWidgetPanelPlugin(id)) {\n',
+     '    if (!shell.pluginRegistry.isEnabled(id)) {\n      console.warn("summon: plugin not enabled, not summoning:", id)\n      return false\n    }\n    if (id === shell.pluginRegistry.resolveEnabledId("hexciri.menu")) {\n      var dock = shell.firstPartyServiceFor("hexciri.dock")\n      if (dock && typeof dock.closeApps === "function") dock.closeApps()\n    }\n    // Bar widgets take no payload; payloadJson is dropped on this path.\n    if (shell.isBarWidgetPanelPlugin(id)) {\n',
      'shell/shell.qml hunk 4')
 
 print("20844: %d edits applied" % changed)

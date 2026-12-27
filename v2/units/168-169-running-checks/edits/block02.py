@@ -22,7 +22,7 @@ def edit(path, old, new, label):
 
 edit('bin/hexciri-bar',
      '    commit "$NORMALIZE | .bar.id = \\$plugin" --arg plugin "$plugin"\n  fi\n  echo "Using $plugin as the active bar"\n}\n\ncmd_defaults() {\n',
-     '    commit "$NORMALIZE | .bar.id = \\$plugin" --arg plugin "$plugin"\n  fi\n  echo "Using $plugin as the active bar"\n}\n\ncmd_reset() {\n  (( $# == 0 )) || fail "reset does not take arguments"\n  cmd_use omarchy.bar\n}\n\ncmd_defaults() {\n',
+     '    commit "$NORMALIZE | .bar.id = \\$plugin" --arg plugin "$plugin"\n  fi\n  echo "Using $plugin as the active bar"\n}\n\ncmd_reset() {\n  (( $# == 0 )) || fail "reset does not take arguments"\n  cmd_use hexciri.bar\n}\n\ncmd_defaults() {\n',
      'bin/hexciri-bar hunk 1')
 
 print("Group C 168-169-running-checks: %d edits applied" % changed)

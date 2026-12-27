@@ -6,18 +6,18 @@
 set -e
 
 # The offer may still be on screen after TRIM was turned on from the menu.
-if ! omarchy-hw-trim-blocked; then
-  echo "$(omarchy-i18n trim.nothingToDo)"
+if ! hexciri-hw-trim-blocked; then
+  echo "$(hexciri-i18n trim.nothingToDo)"
   exit 0
 fi
 
-echo -e "\e[32m$(omarchy-i18n trim.title)\e[0m\n"
-for paragraph in "$(omarchy-i18n trim.why)" "$(omarchy-i18n trim.does)" "$(omarchy-i18n trim.password)" \
-  "$(omarchy-i18n trim.duration)" "$(omarchy-i18n trim.privacy)"; do
+echo -e "\e[32m$(hexciri-i18n trim.title)\e[0m\n"
+for paragraph in "$(hexciri-i18n trim.why)" "$(hexciri-i18n trim.does)" "$(hexciri-i18n trim.password)" \
+  "$(hexciri-i18n trim.duration)" "$(hexciri-i18n trim.privacy)"; do
   gum style --width 76 --margin "0 0 1 0" "$paragraph"
 done
 
-gum confirm --affirmative "$(omarchy-i18n trim.turnOn)" --negative "$(omarchy-i18n trim.notNow)" "$(omarchy-i18n trim.confirm)" || exit 130
+gum confirm --affirmative "$(hexciri-i18n trim.turnOn)" --negative "$(hexciri-i18n trim.notNow)" "$(hexciri-i18n trim.confirm)" || exit 130
 
 mapping=$(basename "$(findmnt -fnvo SOURCE /)")
 
@@ -34,9 +34,9 @@ sudo cryptsetup refresh --persistent --allow-discards "${options[@]}" "$mapping"
 
 # Btrfs decided against discarding when it was mounted. From the next boot it turns this on by itself.
 sudo mount -o remount,discard=async /
-omarchy-notification-dismiss "$(omarchy-i18n trim.offer)" >/dev/null 2>&1 || true
+hexciri-notification-dismiss "$(hexciri-i18n trim.offer)" >/dev/null 2>&1 || true
 
 # Gaps under 1 MB hold next to no space, but an SSD that was never trimmed has
 # so many that trimming each can keep it busy for hours.
-echo "$(omarchy-i18n trim.trimming)"
+echo "$(hexciri-i18n trim.trimming)"
 sudo fstrim -v -m 1M /

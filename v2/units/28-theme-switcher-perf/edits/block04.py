@@ -72,7 +72,7 @@ edit('shell/plugins/image-picker/ImagePicker.qml',
 
 edit('shell/shell.qml',
      '    return loader && loader.item ? loader.item : null\n  }\n\n  ShellIpc {\n    target: "image-selector"\n\n',
-     '    return loader && loader.item ? loader.item : null\n  }\n\n  function openImageSelector(imageDirs, imageRowsB64, selectedImage, selectionFile, doneFile,\n                             showLabels, filterable, themeDelete) {\n    var payload = JSON.stringify({\n      imageDirs: imageDirs,\n      imageRows: Util.decodeBase64(imageRowsB64),\n      selectedImage: selectedImage,\n      selectionFile: selectionFile,\n      doneFile: doneFile,\n      showLabels: showLabels,\n      filterable: filterable,\n      themeDelete: themeDelete\n    })\n    return shell.summon("omarchy.image-picker", payload) ? "ok" : "unknown"\n  }\n\n  ShellIpc {\n    target: "image-selector"\n\n',
+     '    return loader && loader.item ? loader.item : null\n  }\n\n  function openImageSelector(imageDirs, imageRowsB64, selectedImage, selectionFile, doneFile,\n                             showLabels, filterable, themeDelete) {\n    var payload = JSON.stringify({\n      imageDirs: imageDirs,\n      imageRows: Util.decodeBase64(imageRowsB64),\n      selectedImage: selectedImage,\n      selectionFile: selectionFile,\n      doneFile: doneFile,\n      showLabels: showLabels,\n      filterable: filterable,\n      themeDelete: themeDelete\n    })\n    return shell.summon("hexciri.image-picker", payload) ? "ok" : "unknown"\n  }\n\n  ShellIpc {\n    target: "image-selector"\n\n',
      'shell/shell.qml hunk 11')
 
 edit('shell/shell.qml',

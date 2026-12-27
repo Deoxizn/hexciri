@@ -23,12 +23,12 @@ def edit(path, old, new, label):
 
 edit('bin/hexciri-hibernation-available',
      'if [[ $SLEEP_STATES != *" disk "* ]]; then\n  exit 1\nfi\n\n# Sum all swap sizes (excluding zram)\nSWAPSIZE_KB=$(awk \'!/Filename|zram/ {sum += $3} END {print sum+0}\' "$SWAPS_PATH")\n',
-     'if [[ $SLEEP_STATES != *" disk "* ]]; then\n  exit 1\nfi\n\n# logind cannot hibernate again until this boot\'s kernel guard expires.\n[[ ! -e ${OMARCHY_HIBERNATION_PAUSE_FILE:-/run/systemd/sleep.conf.d/90-omarchy-kernel-upgrade.conf} ]] || exit 1\n\n# Sum all swap sizes (excluding zram)\nSWAPSIZE_KB=$(awk \'!/Filename|zram/ {sum += $3} END {print sum+0}\' "$SWAPS_PATH")\n',
+     'if [[ $SLEEP_STATES != *" disk "* ]]; then\n  exit 1\nfi\n\n# logind cannot hibernate again until this boot\'s kernel guard expires.\n[[ ! -e ${HEXCIRI_HIBERNATION_PAUSE_FILE:-/run/systemd/sleep.conf.d/90-hexciri-kernel-upgrade.conf} ]] || exit 1\n\n# Sum all swap sizes (excluding zram)\nSWAPSIZE_KB=$(awk \'!/Filename|zram/ {sum += $3} END {print sum+0}\' "$SWAPS_PATH")\n',
      'bin/hexciri-hibernation-available hunk 1')
 
 edit('bin/hexciri-hibernation-setup',
      '  [[ $suffix =~ ^[[:alnum:]]{6}$ ]]\n}\n\n# The swapfile holds the hibernation image and nothing else. Swapping to it is\n# what freezes the desktop when memory runs out: pressure never holds long\n# enough for systemd-oomd while every app waits on the disk. So it is noauto in\n',
-     '  [[ $suffix =~ ^[[:alnum:]]{6}$ ]]\n}\n\ninstall_kernel_guard() {\n  local hook=90-omarchy-hibernation-kernel.hook\n  sudo mkdir -p /etc/pacman.d/hooks &&\n    install_root_file "$OMARCHY_PATH/default/libalpm/hooks/$hook" "/etc/pacman.d/hooks/$hook" 0644 &&\n    sudo /usr/bin/omarchy-hibernation-kernel-guard --check-installed\n}\n\n# The swapfile holds the hibernation image and nothing else. Swapping to it is\n# what freezes the desktop when memory runs out: pressure never holds long\n# enough for systemd-oomd while every app waits on the disk. So it is noauto in\n',
+     '  [[ $suffix =~ ^[[:alnum:]]{6}$ ]]\n}\n\ninstall_kernel_guard() {\n  local hook=90-hexciri-hibernation-kernel.hook\n  sudo mkdir -p /etc/pacman.d/hooks &&\n    install_root_file "$HEXCIRI_PATH/default/libalpm/hooks/$hook" "/etc/pacman.d/hooks/$hook" 0644 &&\n    sudo /usr/share/hexciri/bin/hexciri-hibernation-kernel-guard --check-installed\n}\n\n# The swapfile holds the hibernation image and nothing else. Swapping to it is\n# what freezes the desktop when memory runs out: pressure never holds long\n# enough for systemd-oomd while every app waits on the disk. So it is noauto in\n',
      'bin/hexciri-hibernation-setup hunk 2')
 
 edit('bin/hexciri-hibernation-setup',

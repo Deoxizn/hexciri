@@ -2,7 +2,7 @@
 
 # omarchy:summary=Show or set the pointer speed: slowest, slow, normal, fast, or fastest
 # omarchy:args=[slowest|slow|normal|fast|fastest]
-# omarchy:examples=omarchy hyprland pointer speed | omarchy hyprland pointer speed fast
+# omarchy:examples=hexciri hyprland pointer speed | hexciri hyprland pointer speed fast
 
 # The speed is Hyprland's input sensitivity (-1 to 1, 0 being the default),
 # saved as that number in a state file that default/hypr/pointer-speed.lua
@@ -56,5 +56,5 @@ else
   mv -f "$STATE_FILE.tmp" "$STATE_FILE" || exit 1
 fi
 
-omarchy-restart-hyprctl
-omarchy-notification-send -g 󰍽 "$LABEL"
+hexciri-restart-hyprctl
+hexciri-notification-send -g 󰍽 "$LABEL"

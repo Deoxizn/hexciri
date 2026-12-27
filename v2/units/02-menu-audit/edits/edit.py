@@ -735,22 +735,22 @@ if _tip_old in _catalog2:
 _LAUNCH = [
     ("bin/hexciri-tui-install",
      '\nset -e\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n',
-     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy tui install --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec hexciri tui install --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
     ("bin/hexciri-tui-remove",
      '\nset -e\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n',
-     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy tui remove --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec hexciri tui remove --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
     ("bin/hexciri-tui-remove-all",
      '\nset -e\n\nAPP_DIR="${1:-$HOME/.local/share/applications}"\n',
-     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy tui remove all --help\n\nAPP_DIR="${1:-$HOME/.local/share/applications}"\n'),
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec hexciri tui remove all --help\n\nAPP_DIR="${1:-$HOME/.local/share/applications}"\n'),
     ("bin/hexciri-webapp-install",
      '\nset -e\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n',
-     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy webapp install --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec hexciri webapp install --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
     ("bin/hexciri-webapp-remove",
      '\nset -e\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n',
-     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy webapp remove --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec hexciri webapp remove --help\n\nICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"\n'),
     ("bin/hexciri-webapp-remove-all",
      '\nset -e\n\nAPP_DIR="${1:-$HOME/.local/share/applications}"\n',
-     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec omarchy webapp remove all --help\n\nAPP_DIR="${1:-$HOME/.local/share/applications}"\n'),
+     '\nset -e\n\n[[ ${1:-} == -h || ${1:-} == --help ]] && exec hexciri webapp remove all --help\n\nAPP_DIR="${1:-$HOME/.local/share/applications}"\n'),
 ]
 for _path, _old, _new in _LAUNCH:
     _fp = root + "/" + _path

@@ -23,6 +23,9 @@ for _b in "$UNIT_DIR"/edits/block*.py; do
 done
 unset _b
 # --- 4. The edited shell files must still parse ---
+bash -n "$FORK_OUT/bin/hexciri-theme-set-browser" || die "hexciri-theme-set-browser fails bash -n after the low-memory edit"
+grep -qF 'hexciri-cmd-present' "$FORK_OUT/bin/hexciri-theme-set-browser" || die "hexciri-theme-set-browser does not call hexciri-cmd-present"
+grep -qF 'omarchy-cmd-present' "$FORK_OUT/bin/hexciri-theme-set-browser" && die "hexciri-theme-set-browser still calls omarchy-cmd-present"
 bash -n "$FORK_OUT/install/helpers/browser-policy.sh" || die "browser-policy.sh fails bash -n after the low-memory edit"
 # The bundled-extension installer is a files/ payload of this unit (the
 # browser-extensions port). It is invoked directly by hexciri-default-browser,

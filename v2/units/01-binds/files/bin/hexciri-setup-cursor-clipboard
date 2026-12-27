@@ -31,7 +31,7 @@ work_dir=$(mktemp -d)
 trap 'rm -rf -- "$work_dir"' EXIT
 extension="$work_dir/hexciri-cursor-clipboard.vsix"
 
-python - "$OMARCHY_PATH/default/cursor/clipboard-keybindings.json" "$extension" <<'PY'
+python - "${HEXCIRI_PATH:-/usr/share/hexciri}/default/cursor/clipboard-keybindings.json" "$extension" <<'PY'
 import json
 import sys
 from pathlib import Path
