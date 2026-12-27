@@ -32,7 +32,7 @@ HOME_T="$TMP/home"
 STUB="$TMP/bin"
 LOG="$TMP/gsettings.log"
 mkdir -p "$STUB" "$HOME_T/.local/state/hexciri/current/theme" \
-  "$HOME_T/.config/qtengine" "$TMP/cache" "$TMP/state"
+  "$HOME_T/.config/qtengine" "$TMP/cache" "$TMP/state" "$TMP/datadirs"
 : > "$LOG"
 printf 'mode = "dark"\nbackground = "#101010"\nforeground = "#f0f0f0"\naccent = "#4488cc"\n' \
   >"$HOME_T/.local/state/hexciri/current/theme/colors.toml"
@@ -57,6 +57,7 @@ run_env() {
     XDG_DATA_HOME="$HOME_T/.local/share" \
     XDG_STATE_HOME="$TMP/state" \
     XDG_CACHE_HOME="$TMP/cache" \
+    XDG_DATA_DIRS="$TMP/datadirs" \
     DBUS_SESSION_BUS_ADDRESS="unix:path=$TMP/fake-bus" \
     GSETTINGS_LOG="$LOG" \
     PATH="$STUB:$FORK_OUT/bin:/usr/bin:/bin" \

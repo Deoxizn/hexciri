@@ -29,7 +29,7 @@ OLD_EARLY = '''
 step "Installing Yaru icon theme (theme icons.theme, AUR, best-effort)"
 if [ -d /usr/share/icons/Yaru ]; then
   info "Yaru icon theme already present"
-elif command -v yay >/dev/null 2>&1 && yay -S --needed --noconfirm yaru-icon-theme 2>/dev/null; then
+elif command -v yay >/dev/null 2>&1 && yay -S --needed --noconfirm yaru-icon-theme >/dev/null 2>&1; then
   info "Yaru icon theme installed via yay (AUR yaru-icon-theme)"
 else
   warn "Yaru icon theme install failed (yay/AUR unreachable); theme icons.theme falls back to Adwaita until installed. Install by hand: yay -S yaru-icon-theme"
@@ -53,7 +53,7 @@ BLOCK = '''# Unit 07: Yaru icon theme for theme icons.theme (runs on re-apply to
 step "Installing Yaru icon theme (theme icons.theme, AUR, best-effort)"
 if [ -d /usr/share/icons/Yaru ]; then
   info "Yaru icon theme already present"
-elif command -v yay >/dev/null 2>&1 && yay -S --needed --noconfirm yaru-icon-theme 2>/dev/null; then
+elif command -v yay >/dev/null 2>&1 && yay -S --needed --noconfirm yaru-icon-theme >/dev/null 2>&1; then
   info "Yaru icon theme installed via yay (AUR yaru-icon-theme)"
 else
   warn "Yaru icon theme install failed (yay/AUR unreachable); theme icons.theme falls back to Adwaita until installed. Install by hand: yay -S yaru-icon-theme"
