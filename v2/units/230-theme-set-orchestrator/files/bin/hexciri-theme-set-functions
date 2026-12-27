@@ -1,0 +1,96 @@
+#!/bin/bash
+# hexciri-theme-set-functions — Hexciri integration functions for
+# bin/hexciri-theme-set. Sourced, never executed.
+#
+# Hexciri keeps the upstream theme-set orchestrator shape and moves every
+# Hexciri-specific integration here, one function per pipeline hook, so the
+# next upstream theme-set merge only has to wire these calls back in:
+#
+#   link      hexciri_theme_set_is_repo_clone
+#             hexciri_theme_set_link_trusted
+#   hooks     hexciri_theme_set_hooks_run       (hexciri-hook theme-set)
+#   splash    hexciri_theme_set_splash_apply    -> login/shutdown + boot splash
+#   login     hexciri_theme_set_login_shutdown_sync
+#             (hexciri-theme-set-splash -> hexciri-theme-set-splash-colors)
+#   shutdown  same splash writer publishes /var/lib/hexciri/login/shutdown.png
+#   applied   hexciri_theme_set_record_applied_state
+#   icons     hexciri_theme_set_icons_sync
+#   restart   hexciri_theme_set_restart_shell
+#
+# Legacy themes (colors.toml, no theme.toml) keep the exact old behavior.
+
+# Link: a git-installed theme is a repo clone unless it is a symlink into a
+# user-owned store (hexciri-theme-link). Repo clones get the staged-file
+# filter; symlinks and hand-made dirs are trusted local working copies.
+hexciri_theme_set_is_repo_clone() {
+  local source="$1"
+
+  [[ ! -L $source && -d $source/.git ]]
+}
+
+hexciri_theme_set_link_trusted() {
+  local source="$1"
+
+  ! hexciri_theme_set_is_repo_clone "$source"
+}
+
+# Applied-state: let the next update skip theme-set when nothing changed.
+# Best-effort: a missing helper (or a failed write) only costs one re-apply.
+hexciri_theme_set_record_applied_state() {
+  local theme_name="$1"
+
+  if command -v hexciri-theme-applied-state >/dev/null 2>&1; then
+    hexciri-theme-applied-state write "$theme_name" 2>/dev/null || true
+  fi
+}
+
+# Themed icons for apps with no hand-made template (patch 48).
+hexciri_theme_set_icons_sync() {
+  hexciri-icons-sync || true
+}
+
+# Run every installed theme-set hook, including 92-hexciri-splash, which
+# pushes the login/shutdown colors and schedules the boot-splash rebuild.
+hexciri_theme_set_hooks_run() {
+  local theme_name="$1"
+
+  hexciri-hook theme-set "$theme_name" >/dev/null
+}
+
+# Restart the running shell so the new theme's icons take effect (patch 140).
+# Best-effort: a failed restart only warns, never fails the theme change.
+hexciri_theme_set_restart_shell() {
+  local intro_token="${THEME_INTRO_TOKEN:-}"
+
+  if [[ -z $intro_token ]] && pgrep -x quickshell >/dev/null 2>&1; then
+    if command -v hexciri-restart-shell >/dev/null 2>&1; then
+      hexciri-restart-shell >/dev/null 2>&1 || echo "hexciri-theme-set: shell restart failed, restart the shell manually (run: hexciri-restart-shell)" >&2
+    elif [[ -x ${HEXCIRI_PATH:-/usr/share/hexciri}/bin/hexciri-restart-shell ]]; then
+      "${HEXCIRI_PATH:-/usr/share/hexciri}/bin/hexciri-restart-shell" >/dev/null 2>&1 || echo "hexciri-theme-set: shell restart failed, restart the shell manually (run: hexciri-restart-shell)" >&2
+    else
+      echo "hexciri-theme-set: hexciri-restart-shell not found, restart the shell manually for the new icons" >&2
+    fi
+  fi
+}
+
+# Login colors and the Plymouth shutdown icon ride the same privileged
+# writer (hexciri-theme-set-splash-colors). Best-effort: warn, never fatal.
+hexciri_theme_set_login_shutdown_sync() {
+  if command -v hexciri-theme-set-splash >/dev/null 2>&1; then
+    hexciri-theme-set-splash 2>/dev/null || echo "login colors: could not write /var/lib/hexciri/login/colors (next theme change retries)" >&2
+  fi
+}
+
+# Rebuild the boot splash image in the background when its inputs changed.
+hexciri_theme_set_boot_splash_sync() {
+  if command -v hexciri-boot-sync-dracut >/dev/null 2>&1; then
+    nohup sudo -n /usr/share/hexciri/bin/hexciri-boot-sync-dracut >/dev/null 2>&1 &
+    disown 2>/dev/null || true
+  fi
+}
+
+# Entry point used by the 92-hexciri-splash theme-set hook.
+hexciri_theme_set_splash_apply() {
+  hexciri_theme_set_login_shutdown_sync
+  hexciri_theme_set_boot_splash_sync
+}
