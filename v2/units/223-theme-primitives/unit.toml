@@ -1,0 +1,11 @@
+# Session 1 of PR #8720: ship new QML primitives (Shadow.qml,
+# ShadowGeometry.js) and add cornerRoundingPower to Style.qml, with
+# compat legacy defaults. No theme migration; stock themes stay legacy.
+id = "223-theme-primitives"
+kind = "fork"
+group = "shell"
+after = ["00-compat-alias"]
+provides = ["shell:theme-primitives"]
+needs = []
+merges = []
+anchor_edit = true
