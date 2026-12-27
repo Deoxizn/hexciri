@@ -1,0 +1,16 @@
+# Session 3 of PR #8720: consumers use the Shadow/BorderGeometry/Style/Color
+# primitives with legacy defaults (cornerRoundingPower=2, shadows off,
+# gradients null -> solid colors). Ports the #8720 primitive updates
+# (BorderGeometry/Color/Style/qmldir) + Ui scaffolding (CornerRectangle,
+# SurfaceShadow, BorderSurface, BorderOverlay) and the consumer patches
+# (Bar, Clipboard, Tray, agents Panel; DesktopIcons/MenuBar are absent at
+# pinned 94a8c3c and are skipped; Background already carries the same-path
+# refresh fix from unit 20).
+id = "231-theme-consumers"
+kind = "fork"
+group = "shell"
+after = ["230-theme-set-orchestrator"]
+provides = ["shell:theme-consumers"]
+needs = []
+merges = []
+anchor_edit = false
