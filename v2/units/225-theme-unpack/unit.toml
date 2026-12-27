@@ -1,0 +1,11 @@
+# Port of upstream PR #8720 (session 2b/2c partial): theme-unpack only.
+# Turns a theme's theme.toml into the files Hexciri reads. Legacy themes
+# (no theme.toml) are no-ops.
+id = "225-theme-unpack"
+kind = "fork"
+group = "theme"
+after = ["00-compat-alias"]
+provides = ["theme:unpack"]
+needs = []
+merges = []
+anchor_edit = false
