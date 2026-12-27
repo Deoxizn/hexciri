@@ -1,0 +1,12 @@
+# Session 2a of PR #8720: standalone theme.toml validator + parser.
+# Validates TOML syntax and the [colors] (accent) schema, plus optional
+# light/dark sections and corner rounding. Legacy themes (no theme.toml)
+# are untouched. Ships test fixtures (valid/invalid/light-dark).
+id = "224-theme-toml-validator"
+kind = "fork"
+group = "theme"
+after = ["00-compat-alias"]
+provides = ["theme:toml-validator"]
+needs = []
+merges = []
+anchor_edit = false

@@ -1,0 +1,10 @@
+mode = "auto"
+
+[colors]
+accent = "#5a8f7f"
+
+[light]
+accent = "#ffffff"
+
+[dark]
+accent = "#000000"

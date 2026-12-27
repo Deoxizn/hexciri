@@ -168,3 +168,4 @@
 221-plugin-update-check
 222-notification-urgency-duration
 223-theme-primitives
+224-theme-toml-validator

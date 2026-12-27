@@ -1,0 +1,14 @@
+mode = "dark"
+
+[colors]
+accent = "#5a8f7f"
+background = "#0A0F14"
+
+[corner]
+rounding_power = 2
+
+[light]
+accent = "#5a8f7f"
+
+[dark]
+accent = "#5a8f7f"

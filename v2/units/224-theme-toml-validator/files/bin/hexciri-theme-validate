@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+# Validate a Hexciri theme.toml (session 2a of PR #8720).
+# Legacy themes (no theme.toml) are untouched and not validated here.
+import sys, os, tomllib
+
+def fail(msg):
+    print("invalid: " + msg, file=sys.stderr)
+    sys.exit(1)
+
+def main():
+    if len(sys.argv) != 2:
+        print("usage: hexciri-theme-validate <theme.toml>", file=sys.stderr)
+        sys.exit(2)
+    path = sys.argv[1]
+    if not os.path.isfile(path):
+        fail("file not found: " + path)
+    try:
+        with open(path, "rb") as f:
+            data = tomllib.load(f)
+    except Exception as e:
+        fail("TOML parse error: " + str(e))
+    if not isinstance(data, dict):
+        fail("top level must be a table")
+    # colors section (required)
+    colors = data.get("colors")
+    if not isinstance(colors, dict):
+        fail("missing [colors] table")
+    if "accent" not in colors:
+        fail("[colors] missing 'accent'")
+    # light/dark (optional): either a top-level mode or [light]/[dark] tables
+    mode = data.get("mode")
+    if mode is not None and mode not in ("light", "dark", "auto"):
+        fail("mode must be light/dark/auto")
+    for key in ("light", "dark"):
+        if key in data and not isinstance(data[key], dict):
+            fail("[" + key + "] must be a table")
+    # corner rounding (optional)
+    corner = data.get("corner")
+    if corner is not None:
+        if not isinstance(corner, dict):
+            fail("[corner] must be a table")
+        r = corner.get("rounding_power")
+        if r is not None and (not isinstance(r, (int, float)) or r <= 0):
+            fail("[corner].rounding_power must be a positive number")
+    print("valid: " + path)
+    sys.exit(0)
+
+if __name__ == "__main__":
+    main()
