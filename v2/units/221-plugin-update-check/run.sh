@@ -11,6 +11,8 @@ FORK_OUT="${FORK_OUT:?FORK_OUT not set}"
 
 chmod +x "$FORK_OUT/bin/hexciri-plugin-update"
 bash -n "$FORK_OUT/bin/hexciri-plugin-update" || unit_die "$UNIT_ID" "bash -n failed"
+grep -qF 'local branch fetch_ref' "$FORK_OUT/bin/hexciri-plugin-update" || unit_die "$UNIT_ID" "plugin-update lost checked-out branch fetch in update_one"
+! grep -qF 'fetch --quiet origin HEAD' "$FORK_OUT/bin/hexciri-plugin-update" || unit_die "$UNIT_ID" "plugin-update still fetches origin HEAD"
 
 # --check smoke test (best-effort, skip if no plugins).
 if [ -d "$HOME/.config/hexciri/plugins" ]; then

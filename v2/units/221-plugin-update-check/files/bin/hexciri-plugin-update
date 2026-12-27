@@ -69,8 +69,14 @@ report_behind() {
 update_one() {
   local id="$1"
   local dir="$PLUGINS_DIR/$id"
+  local branch fetch_ref
 
-  if ! git -C "$dir" fetch --quiet origin HEAD; then
+  # Fetch the checked-out branch, not origin HEAD: an installed plugin can
+  # track a fork branch such as nyx while the remote default branch is main.
+  # Fetching HEAD would pull main and fail fast-forward once they diverge.
+  branch=$(git -C "$dir" branch --show-current 2>/dev/null || true)
+  if [ -n "$branch" ]; then fetch_ref="$branch"; else fetch_ref="HEAD"; fi
+  if ! git -C "$dir" fetch --quiet origin "$fetch_ref"; then
     echo "hexciri-plugin-update: fetch failed for '$id'" >&2
     return 1
   fi
@@ -173,7 +179,10 @@ if (( CHECK_ONLY )); then
   # their sum.
   fetch_pids=()
   for id in "${targets[@]}"; do
-    timeout "$CHECK_FETCH_TIMEOUT" git -C "$PLUGINS_DIR/$id" fetch --quiet origin HEAD 2>/dev/null &
+    dir="$PLUGINS_DIR/$id"
+    branch=$(git -C "$dir" branch --show-current 2>/dev/null || true)
+    if [ -n "$branch" ]; then fetch_ref="$branch"; else fetch_ref="HEAD"; fi
+    timeout "$CHECK_FETCH_TIMEOUT" git -C "$dir" fetch --quiet origin "$fetch_ref" 2>/dev/null &
     fetch_pids+=($!)
   done
 
