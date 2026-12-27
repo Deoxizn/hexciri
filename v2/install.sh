@@ -5696,19 +5696,38 @@ for _cand in /efi/loader/loader.conf /boot/loader/loader.conf /boot/efi/loader/l
 done
 _boot_found=0
 for _boot_loader in $_boot_cands; do
-  [ -f "$_boot_loader" ] || continue
+  # The ESP is often mounted with fmask=0137 (mode 0640), so the file exists
+  # but is not readable or even stat-able as the normal user. Use sudo for the
+  # existence check and every read/write, the same way the edits below do.
+  if sudo test -f "$_boot_loader" 2>/dev/null; then
+    :
+  elif [ -f "$_boot_loader" ]; then
+    :
+  else
+    continue
+  fi
   _boot_found=1
-  info "systemd-boot loader.conf: $_boot_loader (timeout lines before: $(grep -E '^[[:space:]]*#?[[:space:]]*timeout[[:space:]]' "$_boot_loader" 2>/dev/null | tr '\n' ' ' || true))"
-  if grep -q '^timeout 1$' "$_boot_loader" 2>/dev/null; then
+  info "systemd-boot loader.conf: $_boot_loader (timeout lines before: $(sudo grep -E '^[[:space:]]*#?[[:space:]]*timeout[[:space:]]' "$_boot_loader" 2>/dev/null | tr '\n' ' ' || true))"
+  if sudo grep -q '^timeout 1$' "$_boot_loader" 2>/dev/null; then
     info "systemd-boot timeout: already 1s in $_boot_loader (kept)"
-  elif grep -qE '^[[:space:]]*#?[[:space:]]*timeout[[:space:]]' "$_boot_loader" 2>/dev/null; then
+  elif sudo grep -qE '^[[:space:]]*#?[[:space:]]*timeout[[:space:]]' "$_boot_loader" 2>/dev/null; then
     sudo sed -i -E 's|^[[:space:]]*#?[[:space:]]*timeout[[:space:]].*|timeout 1|' "$_boot_loader" && info "systemd-boot timeout: 1s in $_boot_loader"
   else
     printf 'timeout 1\n' | sudo tee -a "$_boot_loader" >/dev/null && info "systemd-boot timeout: 1s appended to $_boot_loader"
   fi
-  grep -q '^timeout 1$' "$_boot_loader" 2>/dev/null && info "systemd-boot timeout verified in $_boot_loader" || warn "systemd-boot timeout is not 1s in $_boot_loader"
+  if sudo grep -q '^timeout 1$' "$_boot_loader" 2>/dev/null; then
+    info "systemd-boot timeout verified in $_boot_loader"
+  else
+    warn "systemd-boot timeout is not 1s in $_boot_loader"
+  fi
 done
-if [ "$_boot_found" -eq 0 ] && [ ! -d /sys/firmware/efi ]; then warn "no systemd-boot loader.conf found and no EFI firmware, boot timeout cannot be set (GRUB or other bootloader?)"; elif [ "$_boot_found" -eq 0 ]; then info "no systemd-boot loader.conf found (/efi, /boot, /boot/efi), the EFI variable below controls the timeout on this layout"; fi
+if [ "$_boot_found" -eq 0 ]; then
+  if [ ! -d /sys/firmware/efi ]; then
+    info "no systemd-boot loader.conf found and no EFI firmware, boot timeout cannot be set (GRUB or other bootloader?)"
+  else
+    info "no systemd-boot loader.conf found (/efi, /boot, /boot/efi), the EFI variable below controls the timeout on this layout"
+  fi
+fi
 # EFI variable overrides loader.conf: read it before, set it, read it back.
 _boot_efi_before=""
 _boot_efi_var=/sys/firmware/efi/efivars/LoaderConfigTimeout-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
@@ -7365,7 +7384,7 @@ for _nyx_id in pizza.dirty.cpurr pizza.dirty.bongocat; do
 done
 unset _nyx_id _nyx_br
 command -v opencode >/dev/null 2>&1 && hc_info "  agent: opencode present ($(opencode --version 2>/dev/null | head -1), free models need no account)" || warn "  agent: opencode NOT installed, hexciri-agent / default agent opencode will fail (pacman -S opencode)"
-_boot_hc_ok=1; _boot_hc_seen=0; for _f in /efi/loader/loader.conf /boot/loader/loader.conf /boot/efi/loader/loader.conf; do if [ -f "$_f" ]; then _boot_hc_seen=1; grep -q '^timeout 1$' "$_f" 2>/dev/null || _boot_hc_ok=0; fi; done; if [ "$_boot_hc_seen" -eq 1 ] && [ "$_boot_hc_ok" -eq 1 ]; then hc_info "  boot timeout: every loader.conf says timeout 1"; elif [ "$_boot_hc_seen" -eq 0 ]; then _boot_hc_noconf=1; else warn "  boot timeout: a loader.conf does not say timeout 1 (grep timeout in /efi/loader/loader.conf /boot/loader/loader.conf /boot/efi/loader/loader.conf)"; fi; _boot_hc_efi=""; [ -r /sys/firmware/efi/efivars/LoaderConfigTimeout-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f ] && _boot_hc_efi="$(tail -c +5 /sys/firmware/efi/efivars/LoaderConfigTimeout-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f 2>/dev/null | tr -d '\0')"; if [ "$_boot_hc_efi" = "1" ]; then hc_info "  boot timeout EFI: LoaderConfigTimeout=1"; elif [ -n "$_boot_hc_efi" ]; then warn "  boot timeout EFI: LoaderConfigTimeout=$_boot_hc_efi, overrides loader.conf (run: sudo bootctl set-timeout 1)"; else hc_info "  boot timeout EFI: no LoaderConfigTimeout variable, loader.conf controls it"; fi; if [ "${_boot_hc_noconf:-0}" = "1" ] && [ "$_boot_hc_efi" != "1" ]; then warn "  boot timeout: no loader.conf found and LoaderConfigTimeout is not 1 (GRUB or other bootloader?)"; elif [ "${_boot_hc_noconf:-0}" = "1" ]; then hc_info "  boot timeout: no loader.conf on this ESP layout, EFI LoaderConfigTimeout=1 controls it"; fi; unset _boot_hc_ok _boot_hc_seen _boot_hc_efi _boot_hc_noconf _f
+_boot_hc_ok=1; _boot_hc_seen=0; _boot_hc_loader_bad=0; _boot_hc_bootctl_conf="$(bootctl status 2>/dev/null | sed -n 's/^[[:space:]]*config:[[:space:]]*//p' | head -1)"; for _f in /efi/loader/loader.conf /boot/loader/loader.conf /boot/efi/loader/loader.conf; do if sudo -n test -f "$_f" 2>/dev/null || [ -f "$_f" ]; then _boot_hc_seen=1; if !(sudo -n grep -q '^timeout 1$' "$_f" 2>/dev/null || grep -q '^timeout 1$' "$_f" 2>/dev/null); then _boot_hc_ok=0; fi; fi; done; if [ "$_boot_hc_seen" -eq 0 ] && [ -n "$_boot_hc_bootctl_conf" ] && [ "${_boot_hc_bootctl_conf##*/}" = "loader.conf" ]; then _boot_hc_seen=1; fi; if [ "$_boot_hc_seen" -eq 1 ] && [ "$_boot_hc_ok" -eq 1 ]; then hc_info "  boot timeout: every loader.conf says timeout 1"; elif [ "$_boot_hc_seen" -eq 1 ]; then _boot_hc_loader_bad=1; elif [ -n "$_boot_hc_bootctl_conf" ]; then hc_info "  boot timeout: systemd-boot loader.conf is present but not readable by this user, EFI LoaderConfigTimeout controls it"; elif [ -f /boot/grub/grub.cfg ] || [ -f /boot/grub2/grub.cfg ] || command -v grub-mkconfig >/dev/null 2>&1 || command -v grub2-mkconfig >/dev/null 2>&1; then hc_info "  boot timeout: GRUB detected, systemd-boot loader.conf not applicable"; else hc_info "  boot timeout: no systemd-boot or GRUB bootloader detected"; fi; _boot_hc_efi=""; [ -r /sys/firmware/efi/efivars/LoaderConfigTimeout-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f ] && _boot_hc_efi="$(tail -c +5 /sys/firmware/efi/efivars/LoaderConfigTimeout-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f 2>/dev/null | tr -d '\0')"; if [ "$_boot_hc_efi" = "1" ]; then hc_info "  boot timeout EFI: LoaderConfigTimeout=1"; elif [ -n "$_boot_hc_efi" ]; then warn "  boot timeout EFI: LoaderConfigTimeout=$_boot_hc_efi, overrides loader.conf (run: sudo bootctl set-timeout 1)"; else hc_info "  boot timeout EFI: no LoaderConfigTimeout variable, loader.conf controls it"; fi; if [ "${_boot_hc_loader_bad:-0}" = "1" ] && [ "$_boot_hc_efi" != "1" ]; then warn "  boot timeout: a loader.conf does not say timeout 1 (grep timeout in /efi/loader/loader.conf /boot/loader/loader.conf /boot/efi/loader/loader.conf)"; fi; unset _boot_hc_ok _boot_hc_seen _boot_hc_efi _boot_hc_noconf _boot_hc_loader_bad _boot_hc_bootctl_conf _f
 command -v strata >/dev/null 2>&1 || [ -x "$HOME/.local/bin/strata" ] || [ -x "$HEXCIRI_PATH/bin/strata" ] && hc_info "  file manager: strata present" || warn "  file manager: strata NOT installed, Super+Shift+F will error until it is"
 command -v xdg-terminal-exec >/dev/null 2>&1 && hc_info "  xdg-terminal-exec: present" || warn "  xdg-terminal-exec: not installed, floating terminals use the xdg-terminals.list fast path only"
 if command -v spotify >/dev/null 2>&1; then hc_info "  music: spotify present (Super+Shift+M)"; elif command -v spotify-launcher >/dev/null 2>&1; then hc_info "  music: spotify-launcher present (Super+Shift+M via wrapper)"; else warn "  music: Spotify NOT installed, Super+Shift+M will fail"; fi
