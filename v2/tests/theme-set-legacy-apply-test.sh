@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Legacy apply test for the #8720 orchestrator stage 1 refactor.
+# Legacy apply test for the #8720 orchestrator merge (legacy colors.toml path).
 #
 # Usage: theme-set-legacy-apply-test.sh <FORK_OUT> [splash-hook-path]
 #
@@ -122,7 +122,19 @@ exec bash "$STUB_V2_DIR/hexciri-theme-applied-state" "$@"
 EOF
 chmod +x "$STUB/hexciri-theme-applied-state"
 
-export PATH="$STUB:$PATH"
+# hexciri-theme-set-layout: log and run the real forked layout bin (legacy
+# theme has no unpacked/layout -> it exits 0; the call itself is verified).
+cat > "$STUB/hexciri-theme-set-layout" <<'EOF'
+#!/usr/bin/env bash
+exec 9>>"$STUB_LOG"
+flock 9
+printf 'hexciri-theme-set-layout\n' >&9
+flock -u 9
+exec "$STUB_FORK_OUT/bin/hexciri-theme-set-layout" "$@"
+EOF
+chmod +x "$STUB/hexciri-theme-set-layout"
+
+export PATH="$STUB:$FORK_OUT/bin:$PATH"
 
 fail() {
   echo "FAIL: $*" >&2
@@ -170,7 +182,7 @@ for _cmd in \
   hexciri-theme-set-herdr-app hexciri-theme-set-browser \
   hexciri-theme-set-vscode hexciri-theme-set-obsidian \
   hexciri-theme-set-retroarch hexciri-theme-set-keyboard \
-  hexciri-theme-set-fcitx5; do
+  hexciri-theme-set-fcitx5 hexciri-theme-set-layout; do
   grep -Fq "$_cmd" "$STUB_LOG" || fail "missing theme command call: $_cmd"
 done
 # icons-sync once (non-headless path), whole visible set once.

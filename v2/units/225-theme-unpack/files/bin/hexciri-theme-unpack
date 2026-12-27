@@ -30,7 +30,7 @@ MODES = ("light", "dark")
 HUES = ("background", "foreground", "accent", "red", "green", "yellow", "blue", "magenta", "cyan")
 STAGED = os.path.expanduser("~/.local/state/hexciri/current/next-theme")
 CHOSEN_MODE = os.path.expanduser("~/.local/state/hexciri/theme-mode")
-HEXCIRI_PATH = os.environ["HEXCIRI_PATH"]
+HEXCIRI_PATH = os.environ.get("HEXCIRI_PATH", "/usr/share/hexciri")
 
 KEY = r"[A-Za-z][A-Za-z0-9_-]{0,63}"
 HEX = r"#[0-9A-Fa-f]{6}(?:[0-9A-Fa-f]{2})?"
@@ -441,7 +441,7 @@ def branding(directory, name, limits):
         check(os.path.isfile(source), "names a file the theme doesn't have")
         os.makedirs(os.path.dirname(target), exist_ok=True)
         if file.lower().endswith((".png", ".svg")):
-            result = subprocess.run(["omarchy-media-ascii", source, target, *limits], stdout=subprocess.DEVNULL)
+            result = subprocess.run(["hexciri-media-ascii", source, target, *limits], stdout=subprocess.DEVNULL)
             check(result.returncode == 0, "names a picture that can't be drawn as text")
             return
         with open(source, encoding="utf-8", errors="replace") as art:

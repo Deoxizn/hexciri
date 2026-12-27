@@ -1,14 +1,17 @@
-# Session 2c stage 1 of PR #8720 (orchestrator prep, no upstream merge yet):
-# map bin/hexciri-theme-set sections and extract the Hexciri integrations
-# (splash, hooks, link, login, shutdown, applied state, icon sync, restart)
-# into bin/hexciri-theme-set-functions + the existing theme-set hooks, with
-# unchanged behavior for legacy colors.toml themes. The full upstream
-# theme-set/templates/layout merge (theme.toml consumption) is stage 2.
+# Session 2c of PR #8720 (full orchestrator merge):
+# stage 1 maps bin/hexciri-theme-set sections and extracts the Hexciri
+# integrations (splash, hooks, link, login, shutdown, applied state, icon
+# sync, restart) into bin/hexciri-theme-set-functions + the 92-splash hook.
+# stage 2 merges upstream #8720's theme.toml flow into the extracted
+# theme-set: hexciri-theme-unpack (trusted/untrusted), templates (color
+# consumption), layout command, theme-color/theme-mode keep-background,
+# while preserving every extracted Hexciri hook. Legacy colors.toml themes
+# and a theme.toml test theme are verified end-to-end.
 id = "230-theme-set-orchestrator"
 kind = "fork"
 group = "theme"
 after = ["229-theme-set-layout"]
-provides = ["theme:orchestrator-functions"]
+provides = ["theme:orchestrator-functions", "theme:theme-toml-flow"]
 needs = []
 merges = []
 anchor_edit = true
