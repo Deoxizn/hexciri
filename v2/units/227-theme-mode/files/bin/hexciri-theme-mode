@@ -1,0 +1,49 @@
+#!/bin/bash
+
+# omarchy:summary=Show or switch between a theme's light and dark mode
+# omarchy:args=[light|dark|toggle]
+# omarchy:examples=hexciri theme mode | hexciri theme mode light | hexciri theme mode toggle
+
+# The choice holds for every theme that comes in both.
+
+CURRENT_THEME="$HOME/.local/state/hexciri/current/theme"
+CHOSEN_MODE="$HOME/.local/state/hexciri/theme-mode"
+
+current=$(hexciri-theme-color mode)
+mode="${1:-}"
+
+case "$mode" in
+  "")
+    echo "$current"
+    exit
+    ;;
+  light | dark) ;;
+  toggle) [[ $current == "light" ]] && mode="dark" || mode="light" ;;
+  *)
+    echo "Usage: hexciri theme mode [light|dark|toggle]" >&2
+    exit 1
+    ;;
+esac
+
+if [[ ! -f $CURRENT_THEME/theme.toml ]] || ! hexciri-theme-unpack --modes "$CURRENT_THEME/theme.toml" 2>/dev/null | grep -qx "$mode"; then
+  echo "$(hexciri-theme-current) has no $mode mode" >&2
+  exit 1
+fi
+
+previous=$(cat "$CHOSEN_MODE" 2>/dev/null)
+echo "$mode" >"$CHOSEN_MODE"
+
+# A theme with wallpapers for one mode may not have the current one in the other,
+# and one Hexciri drew from the colors is drawn again.
+theme=$(<"$HOME/.local/state/hexciri/current/theme.name")
+backgrounds="$(hexciri-theme-dir "$theme")/backgrounds"
+current_background=$(readlink "$HOME/.local/state/hexciri/current/background")
+apply=(hexciri-theme-refresh)
+if [[ -d $backgrounds/light || -d $backgrounds/dark || $current_background == */theme/backgrounds/hexciri.png ]]; then
+  apply=(env HEXCIRI_THEME_KEEP_BACKGROUND=1 hexciri-theme-set "$theme")
+fi
+
+if ! "${apply[@]}" || [[ $(hexciri-theme-color mode) != "$mode" ]]; then
+  [[ -n $previous ]] && echo "$previous" >"$CHOSEN_MODE" || rm "$CHOSEN_MODE"
+  exit 1
+fi

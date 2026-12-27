@@ -1,0 +1,10 @@
+# Port of upstream PR #8720 (session 2b): theme-mode (light/dark toggle)
+# via theme.toml unpack --modes.
+id = "227-theme-mode"
+kind = "fork"
+group = "theme"
+after = ["225-theme-unpack", "226-theme-color"]
+provides = ["theme:mode"]
+needs = []
+merges = []
+anchor_edit = false
