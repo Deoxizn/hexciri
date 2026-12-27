@@ -76,6 +76,25 @@ def main():
         if log:
             log.write(msg + "\n")
 
+    cached_files = set()
+    cached_dirs = set()
+    for root, dirs, names in os.walk(cached):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        relroot = os.path.relpath(root, cached)
+        if relroot != ".":
+            cached_dirs.add(relroot)
+        for name in names:
+            rel = os.path.normpath(os.path.join(relroot, name))
+            if "__pycache__" in rel.split(os.sep):
+                continue
+            cached_files.add(rel)
+        for d in list(dirs):
+            src = os.path.join(root, d)
+            if os.path.islink(src):
+                rel = os.path.normpath(os.path.join(relroot, d))
+                if "__pycache__" not in rel.split(os.sep):
+                    cached_files.add(rel)
+
     restored = 0
     for root, dirs, names in os.walk(cached):
         # Never descend into __pycache__ (runtime artifact, not output).
@@ -94,12 +113,19 @@ def main():
                     if os.path.islink(dst) and os.readlink(dst) == target:
                         continue
                     if os.path.lexists(dst):
-                        os.unlink(dst)
+                        if os.path.isdir(dst) and not os.path.islink(dst):
+                            shutil.rmtree(dst)
+                        else:
+                            os.unlink(dst)
                     os.makedirs(os.path.dirname(dst), exist_ok=True)
                     os.symlink(target, dst)
                     restored += 1
                     note(f"restore: {rel} (symlink)")
                 else:
+                    if os.path.islink(dst):
+                        os.unlink(dst)
+                    elif os.path.isdir(dst):
+                        shutil.rmtree(dst)
                     if os.path.isfile(dst) and not os.path.islink(dst):
                         with open(src, "rb") as f:
                             src_bytes = f.read()
@@ -151,6 +177,43 @@ def main():
                     note(f"restore: {rel} (symlink dir)")
                 except OSError as e:
                     note(f"restore: {rel}: skipped ({e})")
+                continue
+    # Files a skipped unit deleted from the cached tree are still present in
+    # the fresh tree. Remove them so the restored tree matches the cached
+    # one byte for byte; a file the fresh fork itself introduced is listed
+    # in fork-changed and stays.
+    for root, dirs, names in os.walk(fresh, topdown=False):
+        entries = list(names)
+        for d in dirs:
+            p = os.path.join(root, d)
+            if os.path.islink(p):
+                entries.append(d)
+        for name in entries:
+            p = os.path.join(root, name)
+            rel = os.path.normpath(os.path.relpath(p, fresh))
+            if "__pycache__" in rel.split(os.sep):
+                continue
+            if rel in cached_files or rel in changed or rel in running:
+                continue
+            try:
+                os.unlink(p)
+                restored += 1
+                note(f"remove: {rel} (absent from cached tree)")
+            except OSError as e:
+                note(f"remove: {rel}: skipped ({e})")
+        if root != fresh:
+            rel = os.path.relpath(root, fresh)
+            if "__pycache__" in rel.split(os.sep):
+                continue
+            if rel in cached_dirs or rel in changed or rel in running:
+                continue
+            try:
+                if not os.listdir(root):
+                    os.rmdir(root)
+                    restored += 1
+                    note(f"remove: {rel}/ (empty directory absent from cached tree)")
+            except OSError as e:
+                note(f"remove: {rel}/: skipped ({e})")
     if log:
         log.close()
     print(restored)
