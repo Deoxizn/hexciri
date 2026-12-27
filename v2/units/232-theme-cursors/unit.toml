@@ -1,0 +1,25 @@
+# New feature unit (2026-12-27): port upstream PR #8720's theme cursor
+# support (Omarchy 4): vector cursor sets rendered in the active theme's
+# colors, the `hexciri cursors` CLI, and `hexciri-theme-set-cursors` wired
+# into the theme-set orchestrator (unit 230).
+#
+# The fork had `[cursors]` / `cursors/` parsing in hexciri-theme-unpack from
+# the #8720 port (unit 225) but nothing read or applied them, and no built-in
+# cursor sets existed, so a theme's cursor was ignored and ~/.icons cursor
+# themes were never refreshed/applied on a switch. This unit ships the
+# renderer + stock sets (arcade, kite, monolith) + CLI under Hexciri names,
+# adopts a lone legacy ~/.icons cursor theme on first run, seeds Kite for
+# new accounts, installs python-cairo, and adds the CLI group/i18n strings.
+#
+# Own-vs-upstream: upstream #8720 files default/cursors (render.py + 3 sets),
+# bin/omarchy-cursors, bin/omarchy-theme-set-cursors; renamed and path/env/
+# command-adapted for Hexciri. The fork's install.sh copy subset does not
+# include default/cursors, so the files ship under files/.
+id = "232-theme-cursors"
+kind = "fork"
+group = "theme"
+after = ["231-theme-consumers"]
+provides = ["theme:cursors", "theme:cursor-renderer", "theme:cursor-cli"]
+needs = []
+merges = []
+anchor_edit = true

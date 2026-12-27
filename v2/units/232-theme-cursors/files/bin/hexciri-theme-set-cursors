@@ -1,0 +1,38 @@
+#!/bin/bash
+
+# omarchy:summary=Draw the selected cursor set in the current theme's colors
+# omarchy:hidden=true
+
+STATE="$HOME/.local/state/hexciri/current"
+CHOICE="$STATE/cursors.name"
+ACTIVE="$STATE/cursors.theme"
+
+# One-time adoption of a legacy cursor theme the user already keeps in ~/.icons.
+# No Hexciri cursor state means the feature never ran here; when there is exactly
+# one complete user theme, make it the pick so theme switches keep applying it
+# instead of dropping to the built-in fallback. Multiple themes stay untouched
+# until the user picks one with `hexciri cursors set`.
+if [[ ! -e $CHOICE && ! -e $ACTIVE && -d $HOME/.icons ]]; then
+  _adopt=""
+  _count=0
+  shopt -s nullglob
+  for _dir in "$HOME/.icons"/*/; do
+    _dir=${_dir%/}
+    _name=${_dir##*/}
+    [[ -d $_dir && ! -L $_dir && -f $_dir/index.theme ]] || continue
+    [[ -f $_dir/cursors/default || -f $_dir/cursors/left_ptr ]] || continue
+    [[ $_name =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,99}$ ]] || continue
+    _count=$((_count + 1))
+    _adopt=$_name
+  done
+  unset _dir _name
+  if (( _count == 1 )); then
+    mkdir -p "$STATE"
+    printf '%s\n' "$_adopt" >"$CHOICE"
+  fi
+  unset _adopt _count
+fi
+
+[[ -f $CHOICE ]] || exit 0
+
+hexciri-cursors refresh

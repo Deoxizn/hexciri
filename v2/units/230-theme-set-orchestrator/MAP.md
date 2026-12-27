@@ -19,7 +19,7 @@ legacy colors.toml themes stay on the unchanged path.
 | 527-538 | Generate templates | `hexciri-theme-set-templates` (consumes `unpacked/settings/*` via `hexciri-theme-color`; `theme-mode`/`theme-color` follow the mode) |
 | 540-568 | Swap + state | current dir swap, generation token, theme.name, patch 184 applied-state (`hexciri_theme_set_record_applied_state`) |
 | 570-592 | Shell palette apply | colors/shell base64, headless icons + patch 48 icon sync (`hexciri_theme_set_icons_sync`) |
-| 594-626 | Command lists | `visible_theme_commands`, `other_theme_commands` (includes `hexciri-theme-set-layout`) |
+| 594-626 | Command lists | `visible_theme_commands`, `other_theme_commands` (includes `hexciri-theme-set-cursors`, `hexciri-theme-set-layout`) |
 | 628-681 | Other commands + hook | retint lock, `hexciri_theme_set_hooks_run` (runs `hexciri-hook theme-set` -> `~/.config/hexciri/hooks/theme-set.d/*`, including `92-hexciri-splash`) |
 | 683-717 | Non-headless tail | visible run, patch 48 icon sync, detached/sync other commands, herdr mirror, patch 140 restart (`hexciri_theme_set_restart_shell`) |
 

@@ -229,10 +229,6 @@ else
   fi
 fi''',
      "glass: glassy-off scans once with grep -lF instead of a fork per file"),
-    (GNOME,
-     OLD_GNOME_SET_GTK,
-     NEW_GNOME_SET_GTK,
-     "gnome: one dconf dump, gsettings only when changed (fork _set_gtk adaptation)"),
 ]
 
 for rel, old, new, label in REPLACEMENTS:

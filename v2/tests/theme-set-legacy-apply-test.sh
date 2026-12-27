@@ -70,7 +70,7 @@ for _cmd in \
   hexciri-theme-set-herdr-app hexciri-theme-set-browser \
   hexciri-theme-set-vscode hexciri-theme-set-obsidian \
   hexciri-theme-set-retroarch hexciri-theme-set-keyboard \
-  hexciri-theme-set-fcitx5 hexciri-icons-sync hexciri-theme-bg-cache \
+  hexciri-theme-set-fcitx5 hexciri-theme-set-cursors hexciri-icons-sync hexciri-theme-bg-cache \
   hexciri-restart-shell hexciri-theme-set-herdr-machines \
   hexciri-theme-set-splash hexciri-boot-sync-dracut; do
   make_stub "$_cmd"
@@ -182,7 +182,7 @@ for _cmd in \
   hexciri-theme-set-herdr-app hexciri-theme-set-browser \
   hexciri-theme-set-vscode hexciri-theme-set-obsidian \
   hexciri-theme-set-retroarch hexciri-theme-set-keyboard \
-  hexciri-theme-set-fcitx5 hexciri-theme-set-layout; do
+  hexciri-theme-set-fcitx5 hexciri-theme-set-cursors hexciri-theme-set-layout; do
   grep -Fq "$_cmd" "$STUB_LOG" || fail "missing theme command call: $_cmd"
 done
 # icons-sync once (non-headless path), whole visible set once.

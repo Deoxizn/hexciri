@@ -66,7 +66,7 @@ for _cmd in \
   hexciri-theme-set-herdr-app hexciri-theme-set-browser \
   hexciri-theme-set-vscode hexciri-theme-set-obsidian \
   hexciri-theme-set-retroarch hexciri-theme-set-keyboard \
-  hexciri-theme-set-fcitx5 hexciri-icons-sync hexciri-theme-bg-cache \
+  hexciri-theme-set-fcitx5 hexciri-theme-set-cursors hexciri-icons-sync hexciri-theme-bg-cache \
   hexciri-restart-shell hexciri-theme-set-herdr-machines \
   hexciri-hyprland-workspace-layout-default hexciri-theme-set-splash \
   hexciri-boot-sync-dracut hexciri-hook hexciri-shell; do
@@ -218,6 +218,7 @@ grep -Fq '0deg' "$STATE_CURRENT/theme/shell.toml" || fail "theme.toml shell grad
 # Pipeline calls: unpack (via goal checks above), real templates, real layout.
 grep -Fxq 'hexciri-theme-set-templates' "$STUB_LOG" || fail "templates not called"
 grep -Fxq 'hexciri-theme-set-layout' "$STUB_LOG" || fail "layout command not called"
+grep -Fxq 'hexciri-theme-set-cursors' "$STUB_LOG" || fail "cursors command not called"
 grep -Fxq 'hexciri-hyprland-workspace-layout-default floating --quiet' "$STUB_LOG" || fail "theme layout not applied"
 [ "$(cat "$HOME/.local/state/hexciri/theme-layout/applied" 2>/dev/null)" = "floating" ] || fail "layout state not recorded"
 

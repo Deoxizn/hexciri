@@ -39,6 +39,8 @@ grep -Fq 'hexciri_theme_set_is_repo_clone "$source"' "$FORK_OUT/bin/hexciri-them
 grep -Fq 'hexciri_theme_set_restart_shell' "$FORK_OUT/bin/hexciri-theme-set" || unit_die "$UNIT_ID" "theme-set lost the shell restart call"
 grep -Fq 'hexciri_theme_set_record_applied_state "$THEME_NAME"' "$FORK_OUT/bin/hexciri-theme-set" || unit_die "$UNIT_ID" "theme-set lost the applied-state call"
 grep -Fq 'hexciri_theme_set_icons_sync' "$FORK_OUT/bin/hexciri-theme-set" || unit_die "$UNIT_ID" "theme-set lost the icons-sync call"
+grep -Fq 'hexciri-theme-set-cursors || true' "$FORK_OUT/bin/hexciri-theme-set" || unit_die "$UNIT_ID" "theme-set lost the headless cursors call"
+grep -Fq '  hexciri-theme-set-cursors' "$FORK_OUT/bin/hexciri-theme-set" || unit_die "$UNIT_ID" "theme-set lost the other-commands cursors call"
 
 # #8720 theme.toml flow must be wired and call the ported bins.
 grep -Fq 'hexciri-theme-unpack "${unpack_options[@]}"' "$FORK_OUT/bin/hexciri-theme-set" || unit_die "$UNIT_ID" "theme-set lost the theme-unpack call"
