@@ -8,7 +8,6 @@ pacman repository by `.github/workflows/packages.yml`.
 | `hyprsm` | `hyprwm/hyprsm` | Optional system monitor |
 | `hyprcalc` | `hyprwm/hyprcalc` | Optional calculator |
 | `hyprtoolkit` | `hyprwm/hyprtoolkit` | Newer toolkit than Arch extra's 0.8.0 |
-| `hyprgraphics8` | `hyprwm/hyprgraphics` | Side-by-side soname 8 library for that toolkit |
 | `hyprshot` | `Gustash/hyprshot` | Screenshot handler (window select, freeze, clipboard), GPL-3 |
 
 Current commit pins live in `_commit=` in each `PKGBUILD` (the workflow updates
@@ -38,13 +37,11 @@ new pins with `[skip ci]`.
 
 ## hyprtoolkit dependency
 
-Arch extra ships `hyprtoolkit 0.8.0-1` from before the button and textbox APIs
-hyprsm and hyprcalc use, and `hyprgraphics 0.8.0` (soname 7) which Hyprland
-links. `hyprgraphics8` installs the newer hyprgraphics soname 8 side by side
-under `/usr/lib/libhyprgraphics.so.8`, with private headers/pkg-config paths so
-Arch's hyprgraphics package is untouched. `hyprtoolkit` is pinned from upstream
-and built against it; `hyprsm` and `hyprcalc` require `hyprtoolkit>=0.8.0.g` so
-pacman upgrades the Arch extra package.
+Arch extra's `hyprtoolkit 0.8.0-1` predates the button and textbox APIs
+hyprsm and hyprcalc use. Its newer build is now published here, built against
+Arch extra's `hyprgraphics 0.9` (soname 8), which Hyprland also links, so the
+old `hyprgraphics8` side package is no longer needed. `hyprsm` and `hyprcalc`
+require `hyprtoolkit>=0.8.0.g` so pacman upgrades the Arch extra package.
 
 `hyprtoolkit`'s `prepare()` also clamps rounded GL boxes with
 `CBox::noNegativeSize()`. Upstream's `CBox::round()` turns a zero-width empty
