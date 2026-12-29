@@ -12,11 +12,11 @@ arch=('x86_64')
 url="https://github.com/hyprwm/hyprtoolkit"
 license=('BSD-3-Clause')
 _upstream=hyprwm/hyprtoolkit
-_commit=1a39e8ae48b52dedb16a24a16b8ff84dcee512a4
-pkgver=0.8.0.g${_commit:0:7}
+_commit=4565e18284ba3b28b4f5436a9c8e37f3751b0540
+pkgver=0.9.0.g${_commit:0:7}
 depends=('libgcc' 'libstdc++' 'abseil-cpp' 'aquamarine' 'cairo' 'glib2' 'glibc' 'hyprgraphics' 'hyprlang' 'hyprutils' 'iniparser' 'libdrm' 'libglvnd' 'libxkbcommon' 'mesa' 'pango' 'pixman' 'wayland')
 makedepends=('cmake' 'git' 'pkgconf' 'hyprwayland-scanner')
-provides=('libhyprtoolkit.so=8-64')
+provides=('libhyprtoolkit.so=9-64')
 conflicts=('hyprgraphics8')
 replaces=('hyprgraphics8')
 options=('!debug' '!strip')

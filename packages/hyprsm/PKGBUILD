@@ -10,7 +10,7 @@ arch=('x86_64')
 url="https://github.com/hyprwm/hyprsm"
 license=('BSD-3-Clause')
 _upstream=hyprwm/hyprsm
-_commit=6e13e7e1e1481e2ec6657d4ae67435387e1ac635
+_commit=85b8aa9b8ea27a90b7b7e0ca37099dcce3742185
 pkgver=0.1.0.g${_commit:0:7}
 depends=('hyprtoolkit>=0.8.0.g' 'hyprgraphics' 'hyprutils' 'aquamarine' 'cairo' 'glib2' 'libdrm' 'libglvnd' 'libxkbcommon' 'pango' 'pixman' 'libgcc' 'libstdc++' 'glibc')
 makedepends=('cmake' 'git' 'pkgconf')
