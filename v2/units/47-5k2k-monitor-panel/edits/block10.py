@@ -1,68 +1,54 @@
 import sys
 
 root = sys.argv[1]
-changed = 0
+fp = root + "/bin/hexciri-hyprland-monitor-config-upgrade"
 
+with open(fp, encoding="utf-8") as f:
+    s = f.read()
 
-def edit(path, old, new, label):
-    global changed
-    fp = root + "/" + path
-    try:
-        with open(fp) as f:
-            s = f.read()
-    except FileNotFoundError:
-        print("WARN: %s not in fork output, skipping (%s)" % (path, label))
-        return
-    if old not in s and new in s:
-        print("%s: already present, skipping" % label)
-        return
-    if old not in s:
-        print("WARN: anchor not found in %s (%s), skipping" % (fp, label))
-        return
-    if s.count(old) != 1:
-        print("ERROR: anchor not found exactly once in %s (count %d): %s" % (fp, s.count(old), label), file=sys.stderr)
-        sys.exit(1)
-    with open(fp, "w") as f:
-        f.write(s.replace(old, new, 1))
-    changed += 1
-    print("patched: %s" % label)
+# PR #25504: keep monitors.lua intact when backup or upgrade fails.
+old1 = 'backup="$target.bak.$(date +%s)"\ncp -p "$target" "$backup"\n'
+new1 = ('# Publish the upgrade only if the backup and every part of the rewrite succeed.\n'
+        'set -eo pipefail\n'
+        'backup="$target.bak.$(date +%s)"\n'
+        'cp -p "$target" "$backup"\n')
+if old1 in s:
+    s = s.replace(old1, new1, 1)
+    print("patched: monitor-config-upgrade enables pipefail before backup")
+elif new1 in s:
+    print("monitor-config-upgrade pipefail: already present, skipping")
+else:
+    sys.exit("ERROR: monitor-config-upgrade backup anchor not found")
 
+old2 = 'tmp=$(mktemp "$target.XXXXXX")\n{\n  cat "$template"\n'
+new2 = 'tmp=$(mktemp "$target.XXXXXX")\ntrap \'rm -f "$tmp"\' EXIT\n{\n  cat "$template"\n'
+if old2 in s:
+    s = s.replace(old2, new2, 1)
+    print("patched: monitor-config-upgrade cleans up temp on failure")
+elif new2 in s:
+    print("monitor-config-upgrade trap: already present, skipping")
+else:
+    sys.exit("ERROR: monitor-config-upgrade temp anchor not found")
 
-# Port of upstream PR #24333: ensure 1.5x scale preset is present
-# (Hyprland auto-scale targets 1x/1.5x/2x). Keep Hexciri's 1.33 and 1.6.
-scaling = root + "/bin/hexciri-hyprland-monitor-scaling"
-try:
-    with open(scaling) as f:
-        s = f.read()
-    if "1.5" not in s.split("SCALES=")[1].split("\n")[0]:
-        s = s.replace("SCALES=(1 1.25 1.33 1.6 2 3 4)", "SCALES=(1 1.25 1.33 1.5 1.6 2 3 4)", 1)
-        with open(scaling, "w") as f:
-            f.write(s)
-        changed += 1
-        print("patched: monitor-scaling SCALES adds 1.5x")
-    else:
-        print("monitor-scaling SCALES: 1.5x already present, skipping")
-except FileNotFoundError:
-    print("WARN: monitor-scaling not in fork output, skipping", file=sys.stderr)
+old3 = '  if printf \'%s\\n\' "${kept[@]}" | grep -q \'[^[:space:]]\'; then\n'
+new3 = '  if [[ ${kept[*]} == *[![:space:]]* ]]; then\n'
+if old3 in s:
+    s = s.replace(old3, new3, 1)
+    print("patched: monitor-config-upgrade uses bash test instead of grep pipe")
+elif new3 in s:
+    print("monitor-config-upgrade grep pipe: already present, skipping")
+else:
+    sys.exit("ERROR: monitor-config-upgrade grep anchor not found")
 
-# Panel.qml scalePresets
-panel = root + "/shell/plugins/panels/monitor/Panel.qml"
-try:
-    with open(panel) as f:
-        ps = f.read()
-    old = 'readonly property var scalePresets: ["1", "1.25", "1.33", "1.6", "2", "3", "4"]'
-    new = 'readonly property var scalePresets: ["1", "1.25", "1.33", "1.5", "1.6", "2", "3", "4"]'
-    if new in ps:
-        print("monitor Panel.qml scalePresets: 1.5x already present, skipping")
-    elif old in ps:
-        ps = ps.replace(old, new, 1)
-        with open(panel, "w") as f:
-            f.write(ps)
-        changed += 1
-        print("patched: monitor Panel.qml scalePresets adds 1.5x")
-    else:
-        print("WARN: monitor Panel.qml scalePresets anchor not found", file=sys.stderr)
-except FileNotFoundError:
-    print("WARN: monitor Panel.qml not in fork output, skipping", file=sys.stderr)
+old4 = 'chmod --reference="$target" "$tmp"\nmv "$tmp" "$target"\n'
+new4 = 'chmod --reference="$target" "$tmp"\nmv "$tmp" "$target"\ntrap - EXIT\n'
+if old4 in s:
+    s = s.replace(old4, new4, 1)
+    print("patched: monitor-config-upgrade clears trap after success")
+elif new4 in s:
+    print("monitor-config-upgrade trap clear: already present, skipping")
+else:
+    sys.exit("ERROR: monitor-config-upgrade mv anchor not found")
 
-print("scale-1.5-preset: %d edits applied" % changed)
+with open(fp, "w", encoding="utf-8") as f:
+    f.write(s)
