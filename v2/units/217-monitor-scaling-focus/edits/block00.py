@@ -25,12 +25,27 @@ def edit(path, old, new, label):
     print("patched: %s" % label)
 
 
-old = '''  local new_scale="$(clean_scale "$requested_scale" "$width" "$height")"
+old = """  local new_scale="$(clean_scale "$requested_scale" "$width" "$height")"
+
+  # A mirror has no layout position. Leave its saved settings for Extend.
+  if jq -e '(.mirrorOf // "none") != "none"' <<<"$monitor_info" >/dev/null; then
+    hyprctl eval "hl.monitor({ output = \\"$active_monitor\\", scale = $new_scale })" >/dev/null || return 1
+    audit_scale_change "$requested" "$active_monitor" "$current_scale" "$new_scale"
+    return
+  fi
 
   local mode="${width}x${height}@${refresh_rate}"
 
-  hexciri-hyprland-monitor-persist "$active_monitor" "$new_scale"'''
-new = '''  local new_scale="$(clean_scale "$requested_scale" "$width" "$height")"
+  hexciri-hyprland-monitor-persist "$active_monitor" "$new_scale"
+"""
+new = """  local new_scale="$(clean_scale "$requested_scale" "$width" "$height")"
+
+  # A mirror has no layout position. Leave its saved settings for Extend.
+  if jq -e '(.mirrorOf // "none") != "none"' <<<"$monitor_info" >/dev/null; then
+    hyprctl eval "hl.monitor({ output = \\"$active_monitor\\", scale = $new_scale })" >/dev/null || return 1
+    audit_scale_change "$requested" "$active_monitor" "$current_scale" "$new_scale"
+    return
+  fi
 
   local mode="${width}x${height}@${refresh_rate}"
 
@@ -42,7 +57,8 @@ new = '''  local new_scale="$(clean_scale "$requested_scale" "$width" "$height")
     exit 1
   fi
 
-  hexciri-hyprland-monitor-persist "$active_monitor" "$new_scale"'''
+  hexciri-hyprland-monitor-persist "$active_monitor" "$new_scale"
+"""
 edit("bin/hexciri-hyprland-monitor-scaling", old, new, "monitor-scaling focus guard (PR #24345)")
 
 print("monitor-scaling-focus: %d edits applied" % changed)
