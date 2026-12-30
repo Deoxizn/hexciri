@@ -6,17 +6,15 @@ fp = root + "/shell/plugins/services/media/MediaModel.js"
 with open(fp, encoding="utf-8") as f:
     s = f.read()
 
-# 1. streamLabelKey unicode handling
-old1 = '  key = key.replace(/[^a-z0-9]+/g, "")\n'
-new1 = '  key = key.replace(/[^a-z0-9\\u0080-\\uffff]+/g, " ").trim()\n'
+old1 = "  key = key.replace(/[^a-z0-9]+/g, \"\")\n"
+new1 = "  key = key.replace(/[^a-z0-9\\u0080-\\uffff]+/g, \" \").trim()\n"
 if old1 in s:
     s = s.replace(old1, new1, 1)
 else:
     if new1 not in s:
         sys.exit("ERROR: streamLabelKey anchor not found")
 
-# 2. playerHasPlaybackStream rewrite
-old2 = '''function playerHasPlaybackStream(player, playbackStreams) {
+old2 = """function playerHasPlaybackStream(player, playbackStreams) {
   var playerKey = streamLabelKey(playerAppLabel(player))
   if (!playerKey) return false
 
@@ -32,14 +30,12 @@ old2 = '''function playerHasPlaybackStream(player, playbackStreams) {
 
   return false
 }
-'''
-new2 = '''function playerHasPlaybackStream(player, playbackStreams) {
+"""
+new2 = """function playerHasPlaybackStream(player, playbackStreams) {
   var app = streamLabelKey(playerAppLabel(player))
   var identity = streamLabelKey(player && player.identity)
   if (!app && !identity) return false
 
-  // Keep qualified names like "Chromium Browser" and "org.mozilla.firefox"
-  // related without treating mpv as a stream belonging to mpvnet.
   function containsName(label, key) {
     var compact = key.replace(/ /g, "")
     var words = label.split(" ")
@@ -67,7 +63,7 @@ new2 = '''function playerHasPlaybackStream(player, playbackStreams) {
 
   return false
 }
-'''
+"""
 if old2 in s:
     s = s.replace(old2, new2, 1)
 else:
