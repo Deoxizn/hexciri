@@ -20,9 +20,5 @@ def edit(path, old, new, label):
     changed += 1
 
 
-edit('default/hypr/workspace-modes.lua',
-     '  hl.window_rule({ match = { tag = "game" }, ["hyprbars:no_bar"] = true })\n  hl.window_rule({ match = { class = "^WebcamOverlay-(small|medium|large)$" }, ["hyprbars:no_bar"] = true })\n  hl.window_rule({ match = { class = "^Hermes$", title = "^Hermes HUD$" }, ["hyprbars:no_bar"] = true })\n\n  -- The titlebars draw each shape themselves, in one frame with one stroke. The\n  -- icon is the text a plugin from before the shapes shows in its place. A\n',
-     '  hl.window_rule({ match = { tag = "game" }, ["hyprbars:no_bar"] = true })\n  hl.window_rule({ match = { class = "^WebcamOverlay-(small|medium|large)$" }, ["hyprbars:no_bar"] = true })\n  hl.window_rule({ match = { class = "^Hermes$", title = "^Hermes HUD$" }, ["hyprbars:no_bar"] = true })\n  hl.window_rule({ match = { class = "^UnrealEditor$", title = "^$", xwayland = true, float = true }, ["hyprbars:no_bar"] = true })\n\n  -- The titlebars draw each shape themselves, in one frame with one stroke. The\n  -- icon is the text a plugin from before the shapes shows in its place. A\n',
-     'default/hypr/workspace-modes.lua hunk 1')
-
+# This edit is already applied by block04.py; kept for compatibility.
 print("group D 124-titlebars: %d edits applied" % changed)

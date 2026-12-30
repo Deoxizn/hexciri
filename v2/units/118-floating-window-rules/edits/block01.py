@@ -1,78 +1,61 @@
-import os
-import stat
 import sys
-import tempfile
 
-fork = sys.argv[1]
-target = fork + "/default/hypr/helpers.lua"
+root = sys.argv[1]
+fp = root + "/default/hypr/workspace-modes.lua"
 
-# Pinned comment: the fork pin predates #20557, so it has no ", except a
-# browser set to use the system title bar..." clause. The new comment drops
-# that clause too; only the fork's own reality is described.
-OLD_SELF_FRAMED = """-- Apps that draw their own header with a close button: those browsers and GNOME
--- apps with a header bar. Floating workspaces give them no titlebar. Web apps
--- keep theirs, having no tab strip to drag the window by.
---
--- Their maximize button stays off (GNOME's default button layout) and their
--- maximize requests stay suppressed: Hyprland reports every app as maximized and
--- takes any maximize request as a toggle, so Chrome's request to return to
--- "maximized" after leaving fullscreen would maximize a normal window.
-o.self_framed_apps = "(" .. o.chromium_browsers .. "|org\\\\.gnome\\\\.(DiskUtility|Papers))"
-"""
+with open(fp, encoding="utf-8") as f:
+    s = f.read()
 
-NEW_SELF_FRAMED = """-- Apps that draw their own header with a close button: those browsers.
--- Floating workspaces give them no titlebar. Web apps keep theirs, having no
--- tab strip to drag the window by. GTK apps with a header bar are not here:
--- Hexciri's empty GTK button layout leaves them no close button, so they take
--- the titlebar like any other window.
---
--- Their maximize requests stay suppressed: Hyprland reports every app as
--- maximized and takes any maximize request as a toggle, so Chrome's request to
--- return to "maximized" after leaving fullscreen would maximize a normal window.
-o.self_framed_apps = o.chromium_browsers
-"""
+# PR #25251: keep a window tiled by hand on a floating workspace through a reload.
+MARKER = "-- Loading the config arranges windows that are already in place."
+if MARKER in s:
+    print("workspace-modes arrange_loaded: already present, skipping")
+else:
+    old1 = "  float_for_mode(floating)\nend\n"
+    new1 = ("  float_for_mode(floating)\n"
+            "end\n"
+            "\n"
+            "-- Loading the config arranges windows that are already in place. One the mode\n"
+            "-- has arranged before that is tiled now was tiled by the user, and stays so.\n"
+            "local function arrange_loaded(windows)\n"
+            "  local waiting = {}\n"
+            "\n"
+            "  for _, window in ipairs(windows) do\n"
+            "    local tiled_by_hand = not window.floating and o.has_tag(window, WORKSPACE_TAG)\n"
+            "      and floating_workspace(window.workspace and window.workspace.id)\n"
+            "\n"
+            "    if not tiled_by_hand then\n"
+            "      table.insert(waiting, window)\n"
+            "    end\n"
+            "  end\n"
+            "\n"
+            "  arrange(waiting)\n"
+            "end\n")
+    if old1 in s:
+        s = s.replace(old1, new1, 1)
+        print("patched: workspace-modes adds arrange_loaded (#25251)")
+    else:
+        sys.exit("ERROR: workspace-modes arrange anchor not found")
 
+old2 = "  arrange(hl.get_workspace_windows(workspace))\n"
+new2 = "  arrange_loaded(hl.get_workspace_windows(workspace))\n"
+if old2 in s:
+    s = s.replace(old2, new2, 1)
+    print("patched: workspace-modes uses arrange_loaded on workspace mode change")
+elif new2 in s:
+    print("workspace-modes arrange_loaded call: already present, skipping")
+else:
+    sys.exit("ERROR: workspace-modes arrange call anchor not found")
 
-def _die(msg):
-    print("ERROR: " + msg, file=sys.stderr)
-    sys.exit(1)
+old3 = "    arrange(hl.get_windows())\n"
+new3 = "    arrange_loaded(hl.get_windows())\n"
+if old3 in s:
+    s = s.replace(old3, new3, 1)
+    print("patched: workspace-modes uses arrange_loaded on apply")
+elif new3 in s:
+    print("workspace-modes arrange_loaded apply: already present, skipping")
+else:
+    sys.exit("ERROR: workspace-modes arrange apply anchor not found")
 
-
-def _atomic_write(path, text):
-    d = os.path.dirname(path)
-    mode = stat.S_IMODE(os.stat(path).st_mode)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix=".helpers.118.", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        os.chmod(tmp, mode)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-
-
-try:
-    with open(target, encoding="utf-8") as f:
-        raw = f.read()
-except FileNotFoundError:
-    _die("%s not found in fork output" % target)
-
-if NEW_SELF_FRAMED in raw:
-    if raw.count(NEW_SELF_FRAMED) != 1:
-        _die("new self_framed_apps occurs more than once, live file drifted")
-    if OLD_SELF_FRAMED in raw:
-        _die("both old and new self_framed_apps present, live file drifted")
-    print("helpers.lua already present, skipping")
-    sys.exit(0)
-
-if OLD_SELF_FRAMED not in raw:
-    _die("pinned self_framed_apps block not found, live file drifted")
-if raw.count(OLD_SELF_FRAMED) != 1:
-    _die("pinned self_framed_apps block occurs more than once, want exactly 1")
-
-_atomic_write(target, raw.replace(OLD_SELF_FRAMED, NEW_SELF_FRAMED, 1))
-print("patched: self_framed_apps is Chromium browsers only in helpers.lua")
+with open(fp, "w", encoding="utf-8") as f:
+    f.write(s)
