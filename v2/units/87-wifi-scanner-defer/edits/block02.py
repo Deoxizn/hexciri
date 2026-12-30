@@ -27,14 +27,14 @@ def edit(old, new, label):
 edit("""wifi_profile() {
   local profile
   if profile=$(nm_get GENERAL.CONNECTION device show "$1") && [[ $profile != "--" ]]; then
-    printf '%s\n' "$profile"
+    printf '%s\\n' "$profile"
   fi
 }
 """,
      """wifi_profile() {
   local profile
   if profile=$(nm_get GENERAL.CONNECTION device show "$1") && [[ $profile != "--" ]]; then
-    printf '%s\n' "$profile"
+    printf '%s\\n' "$profile"
   fi
 }
 
