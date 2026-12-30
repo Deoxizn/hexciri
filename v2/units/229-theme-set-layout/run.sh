@@ -12,5 +12,15 @@ FORK_OUT="${FORK_OUT:?FORK_OUT not set}"
 chmod +x "$FORK_OUT/bin/hexciri-theme-set-layout"
 bash -n "$FORK_OUT/bin/hexciri-theme-set-layout" || unit_die "$UNIT_ID" "bash -n failed"
 
+CHANGED=0
+for _b in "$UNIT_DIR"/edits/block*.py; do
+  _PY_OUT="$(mktemp)"
+  python3 "$_b" "$FORK_OUT" >"$_PY_OUT" 2>&1 || { cat "$_PY_OUT" >&2; rm -f "$_PY_OUT"; unit_die "$UNIT_ID" "edits/$(basename "$_b") failed"; }
+  cat "$_PY_OUT"
+  CHANGED=$((CHANGED + $(grep -c '^patched: ' "$_PY_OUT" || true)))
+  rm -f "$_PY_OUT"
+done
+unset _b
+
 info "  theme-set-layout: bin staged"
 unset _b
