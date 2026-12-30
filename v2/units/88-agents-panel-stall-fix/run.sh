@@ -33,6 +33,10 @@ if [ -f "$FORK_OUT/shell/plugins/agents/collectors.py" ]; then
   python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1])' \
     "$FORK_OUT/shell/plugins/agents/collectors.py" || die "python syntax check failed on patched collectors.py"
 fi
+if [ -f "$FORK_OUT/bin/hexciri-agent-usage-agy" ]; then
+  python3 -c 'import ast, sys; ast.parse(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1])' \
+    "$FORK_OUT/bin/hexciri-agent-usage-agy" || die "python syntax check failed on patched hexciri-agent-usage-agy"
+fi
 if command -v qmllint >/dev/null 2>&1; then
   qmllint "$FORK_OUT/shell/plugins/agents/Agent.qml" || warn "qmllint reported issues on patched Agent.qml (missing Quickshell imports also trip it; see output above)"
   qmllint "$FORK_OUT/shell/plugins/agents/Main.qml" || warn "qmllint reported issues on patched Main.qml (missing Quickshell imports also trip it; see output above)"
