@@ -25,11 +25,17 @@ def edit(old, new, label):
 # synthetic APs by the saved band, so a pin can prevent autoconnect. Refuse the
 # pin when the live backend is iwd, leave the profile alone when it is unknown.
 edit("""wifi_profile() {
-  nm_get GENERAL.CONNECTION device show "$1"
+  local profile
+  if profile=$(nm_get GENERAL.CONNECTION device show "$1") && [[ $profile != "--" ]]; then
+    printf '%s\n' "$profile"
+  fi
 }
 """,
      """wifi_profile() {
-  nm_get GENERAL.CONNECTION device show "$1"
+  local profile
+  if profile=$(nm_get GENERAL.CONNECTION device show "$1") && [[ $profile != "--" ]]; then
+    printf '%s\n' "$profile"
+  fi
 }
 
 # iwd ignores band pins, but NetworkManager still filters its synthetic APs
