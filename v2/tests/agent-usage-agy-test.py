@@ -166,6 +166,36 @@ def main() -> int:
     assert rec_empty["activeSessions"] == 0, rec_empty
     assert rec_empty["currentModel"] == "", rec_empty
 
+    # 5. Verify no stale "Gemini" UI labels remain in agents plugin/account scripts
+    # (genuine Gemini model/pool/path/keyring names are allowed).
+    checks = {
+      hexciri_path / "shell" / "plugins" / "agents" / "Panel.qml": [
+        'providerName: "Gemini"',
+        "Gemini's code",
+      ],
+      hexciri_path / "bin" / "hexciri-agent-usage-agy": [
+        'AGENT_NAME = "Gemini"',
+        '"Gemini limits unavailable"',
+      ],
+      hexciri_path / "bin" / "hexciri-agent-account-add": [
+        'name="Gemini"',
+        "Gemini's page",
+      ],
+      hexciri_path / "bin" / "hexciri-agent-account-remove": [
+        'name="Gemini"',
+        "Gemini's sign-in",
+      ],
+    }
+    for fp, forbidden in checks.items():
+      if not fp.is_file():
+        continue
+      text = fp.read_text(encoding="utf-8")
+      for needle in forbidden:
+        assert needle not in text, f"stale label {needle!r} found in {fp}"
+    panel = hexciri_path / "shell" / "plugins" / "agents" / "Panel.qml"
+    if panel.is_file():
+      assert '{ providerId: "agy", providerName: "Antigravity", group: "subscription" }' in panel.read_text(encoding="utf-8")
+
   print("agent-usage-agy tests passed")
   return 0
 

@@ -23,7 +23,7 @@ for _b in "$UNIT_DIR"/edits/block*.py; do
 done
 unset _b
 # --- 4. The edited files must still parse ---
-for _f in bin/hexciri-agent bin/hexciri-default-agent; do
+for _f in bin/hexciri-agent bin/hexciri-default-agent bin/hexciri-agent-account-add bin/hexciri-agent-account-remove; do
   if [ -f "$FORK_OUT/$_f" ]; then
     bash -n "$FORK_OUT/$_f" || die "bash -n failed on patched $_f"
   fi
