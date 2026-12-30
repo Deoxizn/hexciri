@@ -115,10 +115,50 @@ must_replace(upd, "cleanup_update() {\n  local status=$?\n  trap - EXIT HUP INT 
     "cleanup_update() {\n  local status=$?\n  trap - EXIT HUP INT TERM\n  end_update_authorization\n  rm -f \"${HEXCIRI_UPDATE_EOS_MARKER:-}\" 2>/dev/null || true\n",
     "hexciri-update cleanup removes the eos-update AUR marker")
 
-# 5. aur-pkgs: whole-file rewrite (2026-11-24, Devi: quiet AUR step).
-# The EOS-marker branch prints one line ("AUR packages are up to
-# date"), never "already updated by eos-update --aur, skipping".
+# 5. aur-pkgs & pkg-aur-accessible: whole-file rewrite (2026-11-24, Devi:
+# quiet AUR step). The EOS-marker branch prints one line ("AUR packages
+# are up to date"), never "already updated by eos-update --aur, skipping".
 # Otherwise yay output is captured and one status line is shown.
+# Reachability probe respects the configured yay endpoint (aurrpcurl /
+# aururl from `yay -Pg`), defaulting to https://aur.archlinux.org.
+import os as _os
+_aur_probe = fork + "/bin/hexciri-pkg-aur-accessible"
+with open(_aur_probe, "w") as f:
+    f.write(r'''#!/bin/bash
+
+# omarchy:summary=Returns true if the configured AUR endpoint is up and available.
+
+_aur_rpc_probe_url() {
+  local default_url="https://aur.archlinux.org/rpc/?v=5&type=info&arg=base"
+  local cfg="" rpc="" base=""
+  if command -v yay >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    cfg="$(yay -Pg 2>/dev/null || true)"
+    if [[ -n $cfg ]]; then
+      rpc="$(printf '%s\n' "$cfg" | jq -r '.aurrpcurl // empty' 2>/dev/null || true)"
+      base="$(printf '%s\n' "$cfg" | jq -r '.aururl // empty' 2>/dev/null || true)"
+    fi
+  fi
+  if [[ -n $rpc ]]; then
+    case "$rpc" in
+      *\?) printf '%sv=5&type=info&arg=base\n' "$rpc" ;;
+      *\?*) printf '%s&v=5&type=info&arg=base\n' "$rpc" ;;
+      *) printf '%s?v=5&type=info&arg=base\n' "$rpc" ;;
+    esac
+  elif [[ -n $base ]]; then
+    base="${base%/}"
+    printf '%s/rpc/?v=5&type=info&arg=base\n' "$base"
+  else
+    printf '%s\n' "$default_url"
+  fi
+}
+
+_aur_url="$(_aur_rpc_probe_url)"
+curl -sf --connect-timeout 30 --retry 3 --retry-delay 3 -A "hexciri-update" \
+  "$_aur_url" >/dev/null
+''')
+_os.chmod(_aur_probe, 0o755)
+print("  update: hexciri-pkg-aur-accessible respects configured yay endpoint (default: aur.archlinux.org)")
+
 _aur = fork + "/bin/hexciri-update-aur-pkgs"
 with open(_aur, "w") as f:
     f.write(r'''#!/bin/bash
@@ -143,6 +183,30 @@ if [[ -n ${HEXCIRI_UPDATE_EOS_MARKER:-} && -f $HEXCIRI_UPDATE_EOS_MARKER ]]; the
   exit 0
 fi
 
+_aur_rpc_probe_url() {
+  local default_url="https://aur.archlinux.org/rpc/?v=5&type=info&arg=base"
+  local cfg="" rpc="" base=""
+  if command -v yay >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    cfg="$(yay -Pg 2>/dev/null || true)"
+    if [[ -n $cfg ]]; then
+      rpc="$(printf '%s\n' "$cfg" | jq -r '.aurrpcurl // empty' 2>/dev/null || true)"
+      base="$(printf '%s\n' "$cfg" | jq -r '.aururl // empty' 2>/dev/null || true)"
+    fi
+  fi
+  if [[ -n $rpc ]]; then
+    case "$rpc" in
+      *\?) printf '%sv=5&type=info&arg=base\n' "$rpc" ;;
+      *\?*) printf '%s&v=5&type=info&arg=base\n' "$rpc" ;;
+      *) printf '%s?v=5&type=info&arg=base\n' "$rpc" ;;
+    esac
+  elif [[ -n $base ]]; then
+    base="${base%/}"
+    printf '%s/rpc/?v=5&type=info&arg=base\n' "$base"
+  else
+    printf '%s\n' "$default_url"
+  fi
+}
+
 if pacman -Qem >/dev/null; then
   # Header FIRST, before the accessibility check (2026-11-24, Devi: the
   # AUR error appeared right under "Update mise tools" with no AUR header
@@ -150,15 +214,19 @@ if pacman -Qem >/dev/null; then
   # the next step after mise is this one, and its old else branch only
   # printed the red "AUR is unavailable" line, never the step header.
   echo -e "$(hexciri-theme-ansi green)\n$(hexciri-i18n update.aur)\e[0m"
-  # Is the AUR reachable? Prefer the helper, but do NOT fail with
-  # "command not found" if it is missing from the fork (2026-11-24: it
-  # was not in the bin allowlist, so the fork never copied it and every
+  # Is the configured AUR endpoint reachable? Prefer the helper, but do NOT
+  # fail with "command not found" if it is missing from the fork (2026-11-24:
+  # it was not in the bin allowlist, so the fork never copied it and every
   # update reported "AUR is unavailable"). Fall back to the same curl
   # check the helper does, inline.
+  _aur_probe_url="$(_aur_rpc_probe_url)"
+  _aur_host="${_aur_probe_url#*://}"
+  _aur_host="${_aur_host%%/*}"
+  _aur_host="${_aur_host%%\?*}"
   _aur_accessible=0
   if command -v hexciri-pkg-aur-accessible >/dev/null 2>&1; then
     hexciri-pkg-aur-accessible && _aur_accessible=1 || _aur_accessible=0
-  elif curl -sf --connect-timeout 10 --retry 1 --retry-delay 2 -A "hexciri-update" "https://aur.archlinux.org/rpc/?v=5&type=info&arg=base" >/dev/null 2>&1; then
+  elif curl -sf --connect-timeout 10 --retry 1 --retry-delay 2 -A "hexciri-update" "$_aur_probe_url" >/dev/null 2>&1; then
     _aur_accessible=1
   fi
   if [[ "$_aur_accessible" == "1" ]]; then
@@ -200,7 +268,7 @@ if pacman -Qem >/dev/null; then
       exit 1
     fi
   else
-    echo "AUR is unavailable, skipping AUR updates (aur.archlinux.org not reachable)"
+    echo "AUR is unavailable, skipping AUR updates (${_aur_host:-aur.archlinux.org} not reachable)"
   fi
 fi
 ''')
