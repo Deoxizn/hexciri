@@ -28,6 +28,11 @@ if [ -f "$FORK_OUT/bin/hexciri-launch-shell" ]; then
   bash -n "$FORK_OUT/bin/hexciri-launch-shell" || die "bash -n failed on bin/hexciri-launch-shell"
 fi
 
+_VALIDATE="$HEXCIRI_REPO_ROOT/v2/tests/workspace-layout-default-test.sh"
+[ -f "$_VALIDATE" ] || unit_die "$UNIT_ID" "workspace-layout-default test missing: $_VALIDATE"
+bash "$_VALIDATE" "$FORK_OUT" || unit_die "$UNIT_ID" "workspace-layout-default hardening test failed"
+unset _VALIDATE
+
 # qmllint when present, warning only (missing Quickshell imports fail it
 # even for valid files).
 if command -v qmllint >/dev/null 2>&1; then
