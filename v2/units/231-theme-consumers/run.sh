@@ -83,6 +83,11 @@ _LAYOUT_TEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-layout-test.sh"
 bash "$_LAYOUT_TEST" "$FORK_OUT" || unit_die "$UNIT_ID" "theme layout test failed"
 unset _LAYOUT_TEST
 
+_SURFACE_TEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-surface-test.sh"
+[ -f "$_SURFACE_TEST" ] || unit_die "$UNIT_ID" "theme surface test missing: $_SURFACE_TEST"
+bash "$_SURFACE_TEST" "$FORK_OUT" || unit_die "$UNIT_ID" "theme surface test failed"
+unset _SURFACE_TEST
+
 if [ "${HEXCIRI_VISUAL_TEST:-0}" = "1" ]; then
   _VTEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-consumers-visual-test.sh"
   if [ -f "$_VTEST" ]; then
