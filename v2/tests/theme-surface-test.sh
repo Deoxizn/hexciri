@@ -52,6 +52,7 @@ grep -Fq 'readonly property bool atBottom: corner.startsWith("bottom")' "$ROOT/s
 grep -Fq 'texture: Border.texture("dock")' "$ROOT/shell/plugins/dock/DockWindow.qml" || fail "DockWindow dock texture missing"
 grep -Fq 'Border.texture("menu")' "$ROOT/shell/plugins/dock/AppGrid.qml" || fail "AppGrid menu texture missing"
 grep -Fq 'Style.bar.frame' "$ROOT/shell/plugins/desktop-icons/DesktopIcons.qml" || fail "DesktopIcons frame margin missing"
+grep -Fq 'Style.bar.frame' "$ROOT/shell/plugins/background/Background.qml" || fail "Background bar frame missing"
 if grep -rn 'omarchy\|Omarchy' "$ROOT/shell/Ui/BarChip.qml" "$ROOT/shell/Ui/WheelScroll.qml" 2>/dev/null | grep -q .; then
   fail "omarchy reference leaked into new Ui files"
 fi
