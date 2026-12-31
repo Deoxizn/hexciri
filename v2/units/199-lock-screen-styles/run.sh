@@ -132,7 +132,7 @@ assert "LazyLoader {" in svc and "component: WallClock {}" in svc, "Service.qml:
 assert '["clock", "corner", "theme"].includes(root.lockConfig.layout)' in svc, "Service.qml: clock loader active layouts missing"
 assert "function resync(): string {" in svc, "Service.qml: lock resync IPC missing"
 assert "root.clockResyncs++" in svc, "Service.qml: resync counter missing"
-assert "if (clockLoader.item) clockLoader.item.resync()" in svc, "Service.qml: lock layout clock resync missing"
+assert "ClockSync.resync()" in svc, "Service.qml: lock layout ClockSync resync missing"
 assert "takeWakeKey" in svc and "keyboardLayout" in svc and "multipleKeyboardLayouts" in svc, "Service.qml: fork lock features lost"
 assert svc.count("{") == svc.count("}"), "Service.qml: brace imbalance"
 assert svc.count("(") == svc.count(")"), "Service.qml: paren imbalance"

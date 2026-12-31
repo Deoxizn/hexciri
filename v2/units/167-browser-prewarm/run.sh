@@ -19,6 +19,7 @@ python3 "$UNIT_DIR/edits/edit.py" "$FORK_OUT" || unit_die "$UNIT_ID" "edits/edit
 python3 "$UNIT_DIR/edits/block02.py" "$FORK_OUT" || unit_die "$UNIT_ID" "edits/block02.py failed"
 python3 "$UNIT_DIR/edits/block03.py" "$FORK_OUT" || unit_die "$UNIT_ID" "edits/block03.py failed"
 python3 "$UNIT_DIR/edits/block04.py" "$FORK_OUT" || unit_die "$UNIT_ID" "edits/block04.py failed"
+python3 "$UNIT_DIR/edits/block05.py" "$FORK_OUT" || unit_die "$UNIT_ID" "edits/block05.py failed"
 bash -n "$INSTALLER_DIR/install.sh" || die "install.sh fails bash -n after the patch 167 edit"
 grep -q 'hexciri-cmd-default-browser' "$FORK_OUT/bin/hexciri-launch-browser-prewarm" || die "prewarm launcher lost the default-browser lookup"
 grep -q '/usr/bin/brave-origin' "$FORK_OUT/bin/hexciri-launch-browser-prewarm" || die "prewarm launcher lost the brave-origin case"
