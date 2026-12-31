@@ -1,0 +1,28 @@
+#!/bin/bash
+
+# omarchy:summary=Print which branding file About or the screensaver shows
+# omarchy:args=<about|screensaver>
+# omarchy:hidden=true
+
+# Branding the user set comes first. A theme's shows in place of Hexciri's own.
+case "${1:-}" in
+  about) default="$HEXCIRI_PATH/icon.txt" ;;
+  screensaver) default="$HEXCIRI_PATH/logo.txt" ;;
+  *)
+    echo "Usage: hexciri-branding-file <about|screensaver>" >&2
+    exit 1
+    ;;
+esac
+
+own="$HOME/.config/hexciri/branding/$1.txt"
+themed="$HOME/.local/state/hexciri/current/theme/unpacked/$1.txt"
+
+if [[ -f $own ]] && ! cmp -s "$own" "$default"; then
+  echo "$own"
+elif [[ -f $themed ]]; then
+  echo "$themed"
+elif [[ -f $own ]]; then
+  echo "$own"
+else
+  echo "$default"
+fi

@@ -1,0 +1,31 @@
+#!/bin/bash
+
+# omarchy:summary=Pick the screensaver and show it
+# omarchy:args=<screensaver>
+# omarchy:examples=hexciri screensaver list | omarchy screensaver set medusa | omarchy screensaver set terminal-effects
+
+if [[ -z $1 ]]; then
+  echo "Usage: hexciri-screensaver-set <screensaver>"
+  exit 1
+fi
+
+# A screensaver is named as its folder is, or as the menu shows it.
+name=$(tr '[:upper:] ' '[:lower:]-' <<<"$1")
+
+if ! hexciri-screensaver-list | grep -qxF -- "$name"; then
+  echo "Screensaver '$1' does not exist"
+  exit 1
+fi
+
+# Through a file of this run's own, so the name is never read half written.
+mkdir -p ~/.local/state/hexciri/current
+next=$(mktemp ~/.local/state/hexciri/current/.screensaver.name.XXXXXX)
+echo "$name" >"$next"
+mv -f "$next" ~/.local/state/hexciri/current/screensaver.name
+
+if [[ -d ~/.local/state/hexciri/current/theme/screensaver ]]; then
+  hexciri-notification-send -u low -g 󱄄 "$(hexciri-i18n screensaver.themed)" "$(hexciri-i18n screensaver.themedBody)"
+else
+  # Shown at once, and left running: it stays up until it is dismissed.
+  setsid hexciri-launch-screensaver force >/dev/null 2>&1 &
+fi

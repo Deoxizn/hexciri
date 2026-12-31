@@ -88,6 +88,11 @@ _SURFACE_TEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-surface-test.sh"
 bash "$_SURFACE_TEST" "$FORK_OUT" || unit_die "$UNIT_ID" "theme surface test failed"
 unset _SURFACE_TEST
 
+_SCREEN_TEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-screensaver-test.sh"
+[ -f "$_SCREEN_TEST" ] || unit_die "$UNIT_ID" "theme screensaver test missing: $_SCREEN_TEST"
+bash "$_SCREEN_TEST" "$FORK_OUT" || unit_die "$UNIT_ID" "theme screensaver test failed"
+unset _SCREEN_TEST
+
 if [ "${HEXCIRI_VISUAL_TEST:-0}" = "1" ]; then
   _VTEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-consumers-visual-test.sh"
   if [ -f "$_VTEST" ]; then
