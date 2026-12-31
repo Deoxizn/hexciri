@@ -622,10 +622,16 @@ else
 fi
 
 # Every patched update script must still parse.
-for _f in hexciri-update hexciri-update-system-pkgs hexciri-update-keyring hexciri-update-aur-pkgs hexciri-pkg-aur-accessible hexciri-update-available hexciri-update-boot hexciri-update-analyze-logs hexciri-update-hexciri hexciri-update-pacman-guard hexciri-update-confirm hexciri-theme-ansi; do
+for _f in hexciri-update hexciri-update-system-pkgs hexciri-update-keyring hexciri-update-aur-pkgs hexciri-pkg-aur-accessible hexciri-update-available hexciri-update-boot hexciri-update-analyze-logs hexciri-update-hexciri hexciri-update-pacman-guard hexciri-update-confirm hexciri-theme-ansi hexciri-show-done; do
   bash -n "$FORK_OUT/bin/$_f" || die "bash -n failed on patched $_f"
 done
 unset _f
+if grep -q "printf '.*hexciri-theme-ansi" "$FORK_OUT/bin/hexciri-show-done"; then
+  die "hexciri-show-done still has a literal \$(hexciri-theme-ansi ...) inside single quotes"
+fi
+if grep -q "echo -e '.*hexciri-theme-ansi" "$FORK_OUT/bin/hexciri-update-analyze-logs"; then
+  die "hexciri-update-analyze-logs still has a literal \$(hexciri-theme-ansi ...) inside single quotes"
+fi
 info "  update: hexciri-update patched (eos-update --aur, no snapshot, Hexciri self-update, dracut log scan)"
 
 # No numeric summary: 08's blocks print their own per-step

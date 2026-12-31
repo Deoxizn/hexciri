@@ -341,5 +341,15 @@ for _name in ["hexciri-update", "hexciri-update-system-pkgs", "hexciri-update-ke
     _t = _t.replace("\\033[0;31m", "$(hexciri-theme-ansi red)")
     _t = _t.replace("\\e[31m", "$(hexciri-theme-ansi red)")
     _t = _t.replace("\\033[31m", "$(hexciri-theme-ansi red)")
+    # Command substitutions do not expand inside single-quoted printf/echo
+    # strings; double-quote the two upstream scripts that use them.
+    if _name == "hexciri-show-done":
+        _t = _t.replace("printf '\\n$(hexciri-theme-ansi green)● \\033[0m%s'",
+                        'printf "\\n$(hexciri-theme-ansi green)● \\033[0m%s"')
+        _t = _t.replace("printf '\\n$(hexciri-theme-ansi red)● \\033[0m%s'",
+                        'printf "\\n$(hexciri-theme-ansi red)● \\033[0m%s"')
+    elif _name == "hexciri-update-analyze-logs":
+        _t = _t.replace("echo -e '$(hexciri-theme-ansi red)Error: Initramfs generation may have failed. Review logs before restart.\\e[0m'",
+                        'echo -e "$(hexciri-theme-ansi red)Error: Initramfs generation may have failed. Review logs before restart.\\e[0m"')
     write(_p, _t)
     print("  update: theme-matched green/red in %s" % _name)
