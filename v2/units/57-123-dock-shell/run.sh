@@ -33,6 +33,11 @@ _VALIDATE="$HEXCIRI_REPO_ROOT/v2/tests/workspace-layout-default-test.sh"
 bash "$_VALIDATE" "$FORK_OUT" || unit_die "$UNIT_ID" "workspace-layout-default hardening test failed"
 unset _VALIDATE
 
+_FOLDER_VALIDATE="$HEXCIRI_REPO_ROOT/v2/tests/dock-folders-test.sh"
+[ -f "$_FOLDER_VALIDATE" ] || unit_die "$UNIT_ID" "dock folders test missing: $_FOLDER_VALIDATE"
+bash "$_FOLDER_VALIDATE" "$FORK_OUT" || unit_die "$UNIT_ID" "dock folders test failed"
+unset _FOLDER_VALIDATE
+
 # qmllint when present, warning only (missing Quickshell imports fail it
 # even for valid files).
 if command -v qmllint >/dev/null 2>&1; then
