@@ -16,7 +16,11 @@ for f in \
   shell/plugins/desktop-icons/manifest.json \
   shell/plugins/bar/widgets/ActiveWindow.qml \
   bin/hexciri-desktop-icons \
-  bin/hexciri-shell-config; do
+  bin/hexciri-shell-config \
+  shell/plugins/bar/widgets/MenuBar.qml \
+  shell/plugins/bar/widgets/MenuBar.manifest.json \
+  shell/plugins/bar/widgets/OpenWindows.qml \
+  shell/Commons/MinimizedWindows.qml; do
   need_file "$f"
 done
 [ -x "$ROOT/bin/hexciri-desktop-icons" ] || fail "bin/hexciri-desktop-icons is not executable"
@@ -33,6 +37,10 @@ grep -Fq '"id": "hexciri.desktop-icons"' "$ROOT/shell/plugins/desktop-icons/mani
 grep -Fq 'minLabelWidth' "$ROOT/shell/plugins/bar/widgets/ActiveWindow.qml" || fail "ActiveWindow minLabelWidth missing"
 grep -Fq 'tooltipHovered' "$ROOT/shell/plugins/bar/widgets/ActiveWindow.qml" || fail "ActiveWindow tooltipHovered missing"
 grep -Fq '"desktopIcons.home"' "$ROOT/default/i18n/en/shell.json" || fail "desktopIcons i18n keys missing"
+grep -Fq '"menuBar.hexciriMenu"' "$ROOT/default/i18n/en/shell.json" || fail "menuBar i18n keys missing"
+grep -Fq 'setting("app", "start") !== "end"' "$ROOT/shell/plugins/bar/widgets/MenuBar.qml" || fail "MenuBar app=end hunk missing"
+grep -Fq 'hexciri.menu-bar' "$ROOT/shell/plugins/bar/widgets/MenuBar.qml" || fail "MenuBar moduleName fork id missing"
+grep -Fq 'singleton MinimizedWindows 1.0 MinimizedWindows.qml' "$ROOT/shell/Commons/qmldir" || fail "Commons/qmldir MinimizedWindows missing"
 grep -Fq 'shown_config' "$ROOT/bin/hexciri-bar" || fail "hexciri-bar does not read shown_config"
 grep -Fq 'shown_config' "$ROOT/bin/hexciri-dock" || fail "hexciri-dock does not read shown_config"
 grep -Fq 'commit_defaults bar' "$ROOT/bin/hexciri-bar" || fail "hexciri-bar defaults missing commit_defaults"
