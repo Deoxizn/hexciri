@@ -78,6 +78,11 @@ _WIDGET_TEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-widgets-test.sh"
 bash "$_WIDGET_TEST" "$FORK_OUT" || unit_die "$UNIT_ID" "widget helpers test failed"
 unset _WIDGET_TEST
 
+_LAYOUT_TEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-layout-test.sh"
+[ -f "$_LAYOUT_TEST" ] || unit_die "$UNIT_ID" "theme layout test missing: $_LAYOUT_TEST"
+bash "$_LAYOUT_TEST" "$FORK_OUT" || unit_die "$UNIT_ID" "theme layout test failed"
+unset _LAYOUT_TEST
+
 if [ "${HEXCIRI_VISUAL_TEST:-0}" = "1" ]; then
   _VTEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-consumers-visual-test.sh"
   if [ -f "$_VTEST" ]; then
