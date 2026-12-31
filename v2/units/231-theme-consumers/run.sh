@@ -73,6 +73,11 @@ _TEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-consumers-qml-test.sh"
 bash "$_TEST" "$FORK_OUT" || unit_die "$UNIT_ID" "consumer QML load test failed"
 unset _TEST
 
+_WIDGET_TEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-widgets-test.sh"
+[ -f "$_WIDGET_TEST" ] || unit_die "$UNIT_ID" "widget QML test missing: $_WIDGET_TEST"
+bash "$_WIDGET_TEST" "$FORK_OUT" || unit_die "$UNIT_ID" "widget helpers test failed"
+unset _WIDGET_TEST
+
 if [ "${HEXCIRI_VISUAL_TEST:-0}" = "1" ]; then
   _VTEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-consumers-visual-test.sh"
   if [ -f "$_VTEST" ]; then

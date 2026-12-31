@@ -3,7 +3,6 @@ import Quickshell.Networking
 import Quickshell.Services.UPower
 import qs.Commons
 import qs.Commons as Commons
-import "../panels/clock" as Clock
 import "../panels/network/Model.js" as NetworkModel
 import "../panels/power/Model.js" as PowerModel
 
@@ -98,7 +97,7 @@ Item {
     return fallback
   }
 
-  Clock.WallClock { id: clock }
+  Commons.WallClock { id: clock }
 
   Timer {
     interval: 3000
