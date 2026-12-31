@@ -54,8 +54,8 @@ if grep -q 'power.lastSleep' "$FORK_OUT/shell/plugins/panels/power/Panel.qml"; t
   die "removed power.lastSleep reference survived in Panel.qml"
 fi
 grep -q 'shouldSaveUsage' "$FORK_OUT/shell/plugins/services/battery/BatteryModel.js" || die "BatteryModel.js lost shouldSaveUsage"
-grep -q 'usageSavedAt' "$FORK_OUT/shell/plugins/services/battery/Service.qml" || die "battery Service.qml lost usageSavedAt"
-grep -q 'shouldSaveUsage(usageSavedAt' "$FORK_OUT/shell/plugins/services/battery/Service.qml" || die "battery Service.qml lost shouldSaveUsage call"
+grep -q 'usageSaved' "$FORK_OUT/shell/plugins/services/battery/Service.qml" || die "battery Service.qml lost usageSaved"
+grep -q 'record\.persist' "$FORK_OUT/shell/plugins/services/battery/Service.qml" || die "battery Service.qml lost record.persist usage save"
 if grep -q 'newHour' "$FORK_OUT/shell/plugins/services/battery/Service.qml"; then
   die "superseded newHour persist logic survived in battery Service.qml"
 fi

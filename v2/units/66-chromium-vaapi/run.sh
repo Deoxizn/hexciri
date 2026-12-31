@@ -15,7 +15,6 @@ FORK_OUT="${FORK_OUT:?FORK_OUT not set}"
 FEATURES=(
   AcceleratedVideoDecodeLinuxGL
   AcceleratedVideoDecodeLinuxZeroCopyGL
-  AcceleratedVideoEncoder
 )
 
 

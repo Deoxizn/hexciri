@@ -10,7 +10,7 @@ def _die(msg):
 
 
 OLD = "--enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar"
-NEW = OLD + ",AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder"
+NEW = OLD + ",AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL"
 
 try:
     with open(target, encoding="utf-8") as f:
@@ -34,7 +34,7 @@ with open(target, encoding="utf-8") as f:
     raw = f.read()
 if raw.count(NEW) != 1:
     _die("VA-API enable-features line occurs %d times after edit" % raw.count(NEW))
-for feature in ("AcceleratedVideoDecodeLinuxGL", "AcceleratedVideoDecodeLinuxZeroCopyGL", "AcceleratedVideoEncoder"):
+for feature in ("AcceleratedVideoDecodeLinuxGL", "AcceleratedVideoDecodeLinuxZeroCopyGL"):
     if feature not in raw:
         _die("feature %s lost after edit" % feature)
 if "/usr/share/hexciri/default/chromium/extensions/" not in raw:
