@@ -25,6 +25,30 @@ def edit(path, old, new, label):
     print("patched: %s" % label)
 
 
+# Caps Lock + Shift+Caps Lock compose only when /etc/xkb actually defines the
+# custom option; stock XKB emits [XKB-595] and ignores it on every boot/reload.
+edit("default/hypr/input.lua",
+     """-- Caps Lock is Caps Lock, and Shift + Caps Lock is the compose key. Stock XKB
+-- has no such option, so Hexciri defines it in /etc/xkb.
+local kb_options = "omarchy:shift_caps_compose"
+""",
+     """-- Caps Lock is Caps Lock, and Shift + Caps Lock is the compose key when
+-- /etc/xkb/rules/evdev actually defines omarchy:shift_caps_compose. Stock XKB
+-- has no such option and otherwise logs [XKB-595] on every boot/reload.
+local kb_options = ""
+do
+  local evdev = io.open("/etc/xkb/rules/evdev", "r")
+  if evdev then
+    local rules = evdev:read("a") or ""
+    evdev:close()
+    if rules:find("omarchy:shift_caps_compose", 1, true) then
+      kb_options = "omarchy:shift_caps_compose"
+    end
+  end
+end
+""",
+     "input: only set omarchy:shift_caps_compose when /etc/xkb defines it")
+
 # Upstream #23294: grp:alts_toggle turns Right Alt into Alt_R, so AltGr
 # symbols (/ and ? on br) stop working once a non-Latin layout joins.
 edit("default/hypr/input.lua",
@@ -33,7 +57,7 @@ edit("default/hypr/input.lua",
 """,
      """  -- Reach the original layout with Left Alt + Right Alt. grp:alt_altgr_toggle
   -- keeps Right Alt as AltGr, which grp:alts_toggle would turn into Alt_R.
-  kb_options = kb_options .. ",grp:alt_altgr_toggle"
+  kb_options = (kb_options ~= "" and (kb_options .. ",") or "") .. "grp:alt_altgr_toggle"
 """,
      "input: keep Right Alt as AltGr for the non-Latin toggle")
 
@@ -48,7 +72,7 @@ edit("default/hypr/input.lua",
      """      kb_options = kb_options .. ",grp:alts_toggle"
       break
 """,
-     """      kb_options = kb_options .. ",grp:alt_altgr_toggle"
+     """      kb_options = (kb_options ~= "" and (kb_options .. ",") or "") .. "grp:alt_altgr_toggle"
       break
 """,
      "input: keep Right Alt as AltGr on a saved multi-layout")

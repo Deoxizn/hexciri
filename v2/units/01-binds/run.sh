@@ -28,3 +28,7 @@ if grep -qF 'tui = o.cmd_present("hyprsm")' "$FORK_OUT/default/hypr/bindings/uti
   die "utilities.lua still wraps hyprsm in the terminal TUI launcher"
 fi
 grep -q 'o.cmd_present("hyprcalc")' "$FORK_OUT/default/hypr/bindings/applications.lua" || die "applications.lua lost the hyprcalc/gnome-calculator switch"
+if command -v luac >/dev/null 2>&1; then
+  luac -p "$FORK_OUT/default/hypr/input.lua" || die "input.lua syntax failed"
+fi
+grep -q '/etc/xkb/rules/evdev' "$FORK_OUT/default/hypr/input.lua" || die "input.lua lost the /etc/xkb guard for omarchy:shift_caps_compose"
