@@ -45,6 +45,8 @@ fi
 # 644-mirrored bin would fail the installer's [ -x ] guard.
 bash -n "$FORK_OUT/bin/hexciri-repo-sync" || unit_die "$UNIT_ID" "bash -n failed on hexciri-repo-sync"
 chmod +x "$FORK_OUT/bin/hexciri-repo-sync"
+bash -n "$FORK_OUT/bin/hexciri-repo-pkgs" || unit_die "$UNIT_ID" "bash -n failed on hexciri-repo-pkgs"
+chmod +x "$FORK_OUT/bin/hexciri-repo-pkgs"
 # The edited wrapper must still parse, in both its homes.
 bash -n "$INSTALLER_DIR/hexciri-update-hexciri" || unit_die "$UNIT_ID" "bash -n failed on edited hexciri-update-hexciri"
 bash -n "$FORK_OUT/bin/hexciri-update-hexciri" || unit_die "$UNIT_ID" "bash -n failed on fork hexciri-update-hexciri"
@@ -52,18 +54,38 @@ node --check "$FORK_OUT/shell/plugins/menu/MenuModel.js" || unit_die "$UNIT_ID" 
 grep -q 'function cardWidth(configured, own)' "$FORK_OUT/shell/plugins/menu/MenuModel.js" || unit_die "$UNIT_ID" "MenuModel.js lost cardWidth"
 grep -q 'appearance.workspace-layout.monocle' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost monocle layout row"
 grep -q '"trigger.power-profile".*"provider":"power-profiles"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost power profile trigger row"
-grep -q '"install.hexciri-pkgs".*"label":"Hexciri Pkgs"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost install.hexciri-pkgs submenu"
-grep -q '"install.hexciri-pkgs.hyprsm".*"action":"hexciri-install-and-launch hyprsm hyprsm hyprsm"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost install.hexciri-pkgs.hyprsm row"
-grep -q '"install.hexciri-pkgs.hyprcalc".*"action":"hexciri-install-and-launch hyprcalc hyprcalc hyprcalc"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost install.hexciri-pkgs.hyprcalc row"
-if grep -q '"install\.hyprsm"\|"install\.hyprcalc"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc"; then
-  unit_die "$UNIT_ID" "old top-level install.hyprsm/hyprcalc rows survived"
+grep -q '"install.hexciri-pkgs".*"command":"hexciri-repo-pkgs list"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost dynamic install.hexciri-pkgs provider"
+grep -q '"install.hexciri-pkgs".*"action":"hexciri-repo-pkgs install"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "menu jsonc lost install.hexciri-pkgs action"
+if grep -q '"install\.hyprsm"\|"install\.hyprcalc"\|"install\.hexciri-pkgs\.hyprsm"\|"install\.hexciri-pkgs\.hyprcalc"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc"; then
+  unit_die "$UNIT_ID" "hardcoded install.hexciri-pkgs/install hyprsm/hyprcalc rows survived"
 fi
-python3 - "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" <<'PY' || unit_die "$UNIT_ID" "Hexciri Pkgs is not the first Install submenu or wrong child order"
-import sys
+python3 - "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" <<'PY' || unit_die "$UNIT_ID" "Hexciri Pkgs is not the first Install submenu or invalid jsonc"
+import json, re, sys
 lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
 install_rows = [l for l in lines if '"install.' in l]
 assert install_rows[0].lstrip().startswith('"install.hexciri-pkgs"'), install_rows[0]
-assert install_rows[1].lstrip().startswith('"install.hexciri-pkgs.hyprsm"'), install_rows[1]
-assert install_rows[2].lstrip().startswith('"install.hexciri-pkgs.hyprcalc"'), install_rows[2]
+raw = "\n".join(l for l in lines if not l.lstrip().startswith("//"))
+raw = re.sub(r",(\s*[}\]])", r"\1", raw)
+parsed = json.loads(raw)
+prov = parsed["install.hexciri-pkgs"]["provider"]
+assert prov["command"] == "hexciri-repo-pkgs list", prov
+assert prov["action"] == "hexciri-repo-pkgs install", prov
+assert prov["volatile"] is True, prov
 PY
-info "  repo sync: hexciri repo-sync installed (sync code only, no system update; run before hexciri update to pull a fix first)"
+_pkg_fixture=$(mktemp -d)
+trap 'rm -rf "$_pkg_fixture"' EXIT
+cat > "$_pkg_fixture/pacman" <<'EOF'
+#!/bin/bash
+printf '%s\n' \
+  'hexciri hyprcalc 0.1.0-2 [installed]' \
+  'hexciri hyprshot 1.3.0-1' \
+  'hexciri hyprtoolkit 0.9.0-3 [installed: 0.9.0-2]' \
+  'hexciri maplemono-nf 8.0-1 [installed]'
+EOF
+chmod +x "$_pkg_fixture/pacman"
+_listed="$(PATH="$_pkg_fixture:$PATH" "$FORK_OUT/bin/hexciri-repo-pkgs" list)"
+printf '%s\n' "$_listed" | grep -qx $'hyprcalc\thyprcalc\thyprcalc' || unit_die "$UNIT_ID" "hexciri-repo-pkgs failed [installed] row"
+printf '%s\n' "$_listed" | grep -qx $'hyprshot\thyprshot\t' || unit_die "$UNIT_ID" "hexciri-repo-pkgs failed uninstalled row"
+printf '%s\n' "$_listed" | grep -qx $'hyprtoolkit\thyprtoolkit\thyprtoolkit' || unit_die "$UNIT_ID" "hexciri-repo-pkgs failed [installed: old] row"
+printf '%s\n' "$_listed" | grep -qx $'maplemono-nf\tmaplemono-nf\tmaplemono-nf' || unit_die "$UNIT_ID" "hexciri-repo-pkgs failed maplemono-nf row"
+info "  repo sync: hexciri repo-sync + dynamic hexciri-repo-pkgs provider installed (sync code only; Hexciri Pkgs lists all [hexciri] packages live)"

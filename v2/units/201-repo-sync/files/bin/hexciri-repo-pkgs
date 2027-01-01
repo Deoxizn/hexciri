@@ -1,0 +1,50 @@
+#!/bin/bash
+
+# omarchy:summary=List or install packages published in the [hexciri] pacman repository
+# omarchy:args=[list|install <package>]
+# omarchy:examples=hexciri-repo-pkgs list | hexciri-repo-pkgs install hyprshot
+
+set -euo pipefail
+
+usage() {
+  echo "Usage: hexciri-repo-pkgs [list|install <package>]" >&2
+  exit 1
+}
+
+verb="${1-list}"
+
+case "$verb" in
+  list)
+    pacman -Sl hexciri 2>/dev/null | awk '
+      NF >= 3 {
+        pkg = $2
+        cur = ($4 ~ /^\[installed/) ? pkg : ""
+        printf "%s\t%s\t%s\n", pkg, pkg, cur
+      }
+    '
+    ;;
+  install)
+    pkg="${2-}"
+    [[ -n $pkg ]] || usage
+    if [[ ! $pkg =~ ^[A-Za-z0-9@._+-]+$ ]]; then
+      echo "Invalid package name: $pkg" >&2
+      exit 1
+    fi
+    if ! pacman -Slq hexciri 2>/dev/null | grep -Fxq -- "$pkg"; then
+      echo "Package not found in [hexciri]: $pkg" >&2
+      exit 1
+    fi
+
+    printf -v install_message '%q' "Installing ${pkg}..."
+    printf -v pkg_arg '%q' "$pkg"
+    launch_cmd=""
+    if [[ -f "/usr/share/applications/${pkg}.desktop" ]]; then
+      launch_cmd=" && (setsid uwsm-app -- gtk-launch ${pkg_arg} >/dev/null 2>&1 &)"
+    fi
+    exec hexciri-launch-floating-terminal-with-presentation \
+      "echo ${install_message}; hexciri-pkg-add ${pkg_arg}${launch_cmd}"
+    ;;
+  *)
+    usage
+    ;;
+esac
