@@ -232,15 +232,21 @@ if [ "$UNITS_TREE" = "fresh" ] && [ -n "${HEXCIRI_FORK_CHANGED:-}" ] && [ -f "$H
   declare -A _rb_sha=()
   _rb_ok=0
   if [ "$(head -1 "$STATE" 2>/dev/null)" = "hexciri-unit-state-v1" ]; then
-    _rb_ok=1
-    while IFS= read -r _line || [ -n "$_line" ]; do
-      case "$_line" in
-        'hexciri-unit-state-v1'|'pin '*|'cache '*) continue ;;
-      esac
-      _sha="${_line%%  *}"; _id="${_line##*  }"
-      if [ -z "$_sha" ] || [ -z "$_id" ] || [ "$_sha" = "$_line" ]; then _rb_ok=0; break; fi
-      _rb_sha["$_id"]="$_sha"
-    done < "$STATE" 2>/dev/null
+    _rb_state_cache="$(sed -n '3p' "$STATE" 2>/dev/null)"
+    _rb_tree_fp="$(cat "$(dirname "$HEXCIRI_CACHED_FORK_OUT")/patch-fingerprint" 2>/dev/null || true)"
+    if [ -n "$_rb_tree_fp" ] && [ "$_rb_state_cache" = "cache $_rb_tree_fp" ]; then
+      _rb_ok=1
+      while IFS= read -r _line || [ -n "$_line" ]; do
+        case "$_line" in
+          'hexciri-unit-state-v1'|'pin '*|'cache '*) continue ;;
+        esac
+        _sha="${_line%%  *}"; _id="${_line##*  }"
+        if [ -z "$_sha" ] || [ -z "$_id" ] || [ "$_sha" = "$_line" ]; then _rb_ok=0; break; fi
+        _rb_sha["$_id"]="$_sha"
+      done < "$STATE" 2>/dev/null
+    else
+      printf 'units: rebase not possible (unit-state cache line does not match cached fork-out patch-fingerprint), full replay\n' >>"$_patch_log"
+    fi
   fi
   if [ "$_rb_ok" = "1" ]; then
     _REBASE=1

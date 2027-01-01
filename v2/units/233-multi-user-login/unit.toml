@@ -11,6 +11,8 @@
 # upstream migrations/, docs/, manual/, agents/, and unit 181's non-TPM2 answer wrapper.
 # Hexciri binaries live in /usr/share/hexciri/bin; sudoers, systemd, PAM, and
 # helper PATH entries all target /usr/share/hexciri/bin.
+# 2027-01-01 FW13 self-heal: hash bump forces anchor_edit full replay on
+# machines whose 5ba4cce cache was poisoned by the pre-fix re-exec rebase.
 id = "233-multi-user-login"
 kind = "fork"
 group = "login"
