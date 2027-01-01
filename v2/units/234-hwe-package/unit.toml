@@ -1,0 +1,25 @@
+# New feature unit (2027-01-01): package Deoxizn/hwe in the [hexciri] pacman
+# repository and migrate existing manual source installs to it.
+# - packages/hwe/PKGBUILD builds the binaries with Meson (plus the lock feed
+#   QML plugin with CMake), installs hwe-idle, the packaged user unit and the
+#   systemd user wants link, and ships its alpm install hook that removes the
+#   ~/.local/bin/hwe, hwed, hwe-render shadows, old user unit and local QML
+#   plugin while preserving ~/.config/hwe/config.toml.
+# - .github/workflows/packages.yml builds and publishes hwe to [hexciri] on
+#   upstream main movement; package updates then ride normal pacman/hexciri
+#   updates. Install > Hexciri Pkgs lists hwe through the existing dynamic
+#   hexciri-repo-pkgs provider.
+# - This unit adds the late-machine migration trigger in install.sh after
+#   unit 206's [hexciri] repo step. Fresh installs without a manual HWE install
+#   do nothing; existing machines install the package once, and its install
+#   hook cleans the local shadows and restarts the packaged daemon.
+# Own-vs-upstream: Hexciri-original. The install.sh block is an anchor edit;
+# the migration helper ships under files/bin/.
+id = "234-hwe-package"
+kind = "fork"
+group = "desktop"
+after = ["206-hexciri-packages-repo", "233-multi-user-login"]
+provides = ["desktop:hwe-package"]
+needs = []
+merges = []
+anchor_edit = true

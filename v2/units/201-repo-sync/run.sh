@@ -80,7 +80,8 @@ printf '%s\n' \
   'hexciri hyprcalc 0.1.0-2 [installed]' \
   'hexciri hyprshot 1.3.0-1' \
   'hexciri hyprtoolkit 0.9.0-3 [installed: 0.9.0-2]' \
-  'hexciri maplemono-nf 8.0-1 [installed]'
+  'hexciri maplemono-nf 8.0-1 [installed]' \
+  'hexciri hwe 0.2.21.hwe.1.g92c9d82 [installed]'
 EOF
 chmod +x "$_pkg_fixture/pacman"
 _listed="$(PATH="$_pkg_fixture:$PATH" "$FORK_OUT/bin/hexciri-repo-pkgs" list)"
@@ -88,4 +89,5 @@ printf '%s\n' "$_listed" | grep -qx $'hyprcalc\thyprcalc\thyprcalc' || unit_die 
 printf '%s\n' "$_listed" | grep -qx $'hyprshot\thyprshot\t' || unit_die "$UNIT_ID" "hexciri-repo-pkgs failed uninstalled row"
 printf '%s\n' "$_listed" | grep -qx $'hyprtoolkit\thyprtoolkit\thyprtoolkit' || unit_die "$UNIT_ID" "hexciri-repo-pkgs failed [installed: old] row"
 printf '%s\n' "$_listed" | grep -qx $'maplemono-nf\tmaplemono-nf\tmaplemono-nf' || unit_die "$UNIT_ID" "hexciri-repo-pkgs failed maplemono-nf row"
+printf '%s\n' "$_listed" | grep -qx $'hwe\thwe\thwe' || unit_die "$UNIT_ID" "hexciri-repo-pkgs failed hwe install row"
 info "  repo sync: hexciri repo-sync + dynamic hexciri-repo-pkgs provider installed (sync code only; Hexciri Pkgs lists all [hexciri] packages live)"

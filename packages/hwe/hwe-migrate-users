@@ -1,0 +1,133 @@
+#!/bin/bash
+# Clean up a manual HWE source install after the hwe package is installed.
+# Runs as root from hwe.install (pacman), or with --home/--no-service for tests.
+# Removes the ~/.local/bin shadows (hwe, hwed, hwe-render, hwe-idle), the old
+# user unit and local QML plugin, seeds ~/.config/hwe/config.toml only when it
+# is missing, then restarts the packaged hwed in active graphical sessions.
+set -u
+
+sample_config=/usr/share/hwe/config.toml
+skip_service=0
+single_home=""
+
+while (( $# )); do
+  case "$1" in
+    --home)
+      [[ $# -ge 2 ]] || { echo "hwe-migrate-users: --home needs a directory" >&2; exit 2; }
+      single_home=$2
+      shift 2
+      ;;
+    --no-service)
+      skip_service=1
+      shift
+      ;;
+    *)
+      echo "usage: hwe-migrate-users [--home DIR] [--no-service]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+user_systemctl() {
+  local user=$1 uid=$2 home=$3
+  shift 3
+  runuser -u "$user" -- env HOME="$home" XDG_RUNTIME_DIR="/run/user/$uid" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+    systemctl --user "$@"
+}
+
+remove_file() {
+  local path=$1
+  [[ -e $path || -L $path ]] || return 0
+  if rm -f -- "$path"; then
+    echo "hwe: removed $path"
+    return 0
+  fi
+  echo "hwe: warning: could not remove $path" >&2
+  return 1
+}
+
+migrate_home() {
+  local home=$1 user=$2 uid=$3 gid=$4
+  local had_manual=0 bin=$home/.local/bin
+  local unit=$home/.config/systemd/user/hwed.service
+  local wants=$home/.config/systemd/user/graphical-session.target.wants/hwed.service
+  local qml_dir=$home/.local/lib/qt6/qml/Hwe/LockFeed
+  local name target
+
+  for name in hwe hwed hwe-render hwe-idle; do
+    if [[ -e $bin/$name || -L $bin/$name ]]; then
+      had_manual=1
+      remove_file "$bin/$name" || true
+    fi
+  done
+
+  if [[ -f $unit ]] && grep -qE '(\.local/bin/hwed|%h/\.local/bin/hwed)' "$unit" 2>/dev/null; then
+    had_manual=1
+    remove_file "$unit" || true
+  fi
+
+  if [[ -L $wants ]]; then
+    target=$(readlink -- "$wants" 2>/dev/null || true)
+    case "$target" in
+      *".config/systemd/user/hwed.service"|"../hwed.service"|"%h/.config/systemd/user/hwed.service")
+        remove_file "$wants" || true
+        ;;
+    esac
+  fi
+
+  if [[ -d $qml_dir ]]; then
+    had_manual=1
+    remove_file "$qml_dir/libhwe_lockfeed.so" || true
+    remove_file "$qml_dir/qmldir" || true
+    rmdir -- "$qml_dir" "$home/.local/lib/qt6/qml/Hwe" "$home/.local/lib/qt6/qml" 2>/dev/null || true
+  fi
+
+  local active=0
+  if (( ! skip_service && EUID == 0 )) && [[ -S /run/user/$uid/bus ]]; then
+    if user_systemctl "$user" "$uid" "$home" is-active --quiet graphical-session.target 2>/dev/null; then
+      active=1
+    fi
+  fi
+
+  # Keep the user's config. Seed the sample only for a manual migration or an
+  # active session so package installation does not scatter config in homes
+  # that have never used HWE.
+  if (( had_manual || active )) && [[ ! -e $home/.config/hwe/config.toml && ! -L $home/.config/hwe/config.toml ]] && [[ -f $sample_config ]]; then
+    if (( EUID == 0 )); then
+      install -d -m 755 -o "$uid" -g "$gid" -- "$home/.config/hwe" 2>/dev/null || \
+        install -d -m 755 -- "$home/.config/hwe" 2>/dev/null || true
+      install -m 644 -o "$uid" -g "$gid" -- "$sample_config" "$home/.config/hwe/config.toml" 2>/dev/null || \
+        install -m 644 -- "$sample_config" "$home/.config/hwe/config.toml" 2>/dev/null || true
+    else
+      install -d -m 755 -- "$home/.config/hwe" 2>/dev/null || true
+      install -m 644 -- "$sample_config" "$home/.config/hwe/config.toml" 2>/dev/null || true
+    fi
+  fi
+
+  if (( ! skip_service && EUID == 0 && (had_manual || active) )) && [[ -S /run/user/$uid/bus ]]; then
+    user_systemctl "$user" "$uid" "$home" daemon-reload >/dev/null 2>&1 || true
+    if ! user_systemctl "$user" "$uid" "$home" is-enabled --quiet hwed.service 2>/dev/null; then
+      user_systemctl "$user" "$uid" "$home" enable hwed.service >/dev/null 2>&1 || true
+    fi
+    if user_systemctl "$user" "$uid" "$home" restart hwed.service >/dev/null 2>&1; then
+      echo "hwe: restarted hwed.service from the packaged unit for $user"
+    else
+      echo "hwe: warning: could not restart hwed.service for $user; it starts at the next login" >&2
+    fi
+  fi
+}
+
+if [[ -n $single_home ]]; then
+  skip_service=1
+  migrate_home "$single_home" "$(id -un)" "$(id -u)" "$(id -g)"
+  exit 0
+fi
+
+while IFS=: read -r user _ uid gid _ home _; do
+  [[ $uid =~ ^[0-9]+$ ]] || continue
+  (( uid >= 1000 && uid < 60000 )) || continue
+  [[ $home == /* && -d $home ]] || continue
+  migrate_home "$home" "$user" "$uid" "$gid"
+done < <(getent passwd)
+exit 0

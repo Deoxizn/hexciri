@@ -158,11 +158,14 @@ lock screen has no badge image, it just shows the current wallpaper.
 - Specs: H.264, `yuv420p`, `+faststart` (moov up front), no audio track,
   ~10 s loop is the norm. HWE decodes through libmpv and accepts mp4, mkv,
   webm, mov, avi, mpeg, ts, wmv, flv, ogv, and 3gp.
-- HWE is a manual source install (`packaging/install.sh` in `Deoxizn/hwe`,
-  version `0.2.21+hwe.1`); it is not delivered by `hexciri update` yet. When
-  Wallcraft is installed it drives per-output video instead, with
-  `hwe set <output> <path>` / `hwe stop <output>` as the IPC contract
-  (Wallcraft never plays video itself; HWE owns rendering).
+- HWE is packaged as `hwe` in `[hexciri]` (`Deoxizn/hwe`, version
+  `0.2.21+hwe.1`), built with Meson and updated via pacman / `hexciri update`.
+  Install it from Install > Hexciri Pkgs or let `hexciri update` migrate an
+  older manual `~/.local/bin` source install (its config in
+  `~/.config/hwe/config.toml` is kept). When Wallcraft is installed it drives
+  per-output video instead, with `hwe set <output> <path>` /
+  `hwe stop <output>` as the IPC contract (Wallcraft never plays video itself;
+  HWE owns rendering).
 - Intro clip: `backgrounds/intros/<stem>.mp4`, where `<stem>` must match the
   still's stem (e.g. still `foo.jpg` plays `intros/foo.mp4`), ~5 s. Plays on
   login and on theme switch, then settles on the still, never loops. HWE caps

@@ -152,6 +152,7 @@ What is in it (built via GitHub Actions from pinned upstream commits, uploaded t
 | `hyprtoolkit` | `hyprwm/hyprtoolkit` | Newer toolkit than Arch extra's 0.8.0 |
 | `hyprgraphics8` | `hyprwm/hyprgraphics` | Soname 8 library, side by side with Arch's |
 | `hyprshot` | `Gustash/hyprshot` (GPL-3) | Screenshot handler (window select, freeze, clipboard) |
+| `hwe` | `Deoxizn/hwe` | Hexciri wallpaper engine (video wallpaper daemon, renderer, lock feed) |
 
 Get them through the Install menu (`Install > Hexciri Pkgs`) or directly with pacman once configured. The workflow checks upstream `main` and republishes on changes.
 

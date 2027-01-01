@@ -1,0 +1,61 @@
+# Maintainer: Hexciri
+
+# HWE, the Hexciri wallpaper engine, pinned to Deoxizn/hwe main and built
+# with Meson from source. Published in the [hexciri] pacman repository.
+# Installing it migrates an older manual ~/.local/bin source install: the
+# package install scriptlet removes those shadows and the old user unit,
+# preserving ~/.config/hwe/config.toml and restarting hwed from /usr/bin.
+
+pkgname=hwe
+pkgdesc="Hexciri wallpaper engine daemon, renderer, and lock feed"
+pkgrel=1
+arch=('x86_64')
+url="https://github.com/Deoxizn/hwe"
+license=('MIT')
+_upstream=Deoxizn/hwe
+_commit=92c9d82fd3a4680c946b402a6441c85c245d9322
+pkgver=0.2.21.hwe.1.g${_commit:0:7}
+depends=('glibc' 'libgcc' 'libstdc++' 'wayland' 'libglvnd' 'libepoxy' 'mpv' 'ffmpeg'
+         'systemd-libs' 'systemd' 'util-linux' 'qt6-base' 'qt6-declarative' 'socat')
+makedepends=('meson' 'ninja' 'cmake' 'gcc' 'pkgconf' 'git' 'wayland-protocols')
+install='hwe.install'
+options=('!debug')
+source=("$pkgname::git+https://github.com/${_upstream}.git#commit=$_commit"
+        'hwe-migrate-users')
+sha256sums=('SKIP'
+            'c29a5c4d9f5d5ac0cac8010316f170699aa24396bb6c96945bc1998e4ea4768e')
+
+build() {
+  cd "$srcdir/$pkgname"
+
+  meson setup build \
+    --prefix=/usr \
+    --buildtype=release
+  meson compile -C build
+
+  cmake -S qml-plugin -B build-qml \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DBUILD_TESTING=OFF
+  cmake --build build-qml -j "$(nproc)"
+}
+
+package() {
+  cd "$srcdir/$pkgname"
+
+  DESTDIR="$pkgdir" meson install -C build
+  DESTDIR="$pkgdir" cmake --install build-qml
+
+  install -Dm755 hooks/hwe-idle "$pkgdir/usr/bin/hwe-idle"
+  install -Dm644 config/config.toml "$pkgdir/usr/share/hwe/config.toml"
+
+  install -d "$pkgdir/usr/lib/systemd/user"
+  sed 's|^ExecStart=%h/.local/bin/hwed$|ExecStart=/usr/bin/hwed|' systemd/hwed.service \
+    > "$pkgdir/usr/lib/systemd/user/hwed.service"
+  grep -q '^ExecStart=/usr/bin/hwed$' "$pkgdir/usr/lib/systemd/user/hwed.service"
+  install -d "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants"
+  ln -s ../hwed.service "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants/hwed.service"
+
+  install -Dm755 "$srcdir/hwe-migrate-users" "$pkgdir/usr/lib/hwe/hwe-migrate-users"
+}

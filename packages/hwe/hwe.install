@@ -1,0 +1,9 @@
+post_install() {
+  if [[ -x /usr/lib/hwe/hwe-migrate-users ]]; then
+    /usr/lib/hwe/hwe-migrate-users || true
+  fi
+}
+
+post_upgrade() {
+  post_install
+}

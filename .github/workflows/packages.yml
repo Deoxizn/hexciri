@@ -1,7 +1,7 @@
 name: Hexciri packages repo
 
-# Checks upstream hyprtoolkit, hyprsm, hyprcalc, and hyprshot main commits and
-# subframe7536/maple-font stable releases, builds packages in Arch, and
+# Checks upstream hyprtoolkit, hyprsm, hyprcalc, hyprshot, and hwe main commits
+# and subframe7536/maple-font stable releases, builds packages in Arch, and
 # publishes the [hexciri] pacman repo database + packages to the `packages`
 # GitHub release.
 #
@@ -61,6 +61,8 @@ jobs:
         run: |
           pacman -Sy --noconfirm --needed \
             base-devel shadow cmake git pkgconf pacman-contrib github-cli \
+            meson ninja wayland-protocols libepoxy mpv ffmpeg systemd-libs \
+            qt6-base qt6-declarative socat \
             hyprwayland-scanner libqalculate \
             aquamarine cairo file glib2 hyprgraphics hyprlang hyprutils iniparser libdrm \
             libglvnd libjpeg-turbo libpng librsvg libwebp libjxl pango pixman \
@@ -74,7 +76,7 @@ jobs:
           useradd -m builder
           chown -R builder:builder packages
           mkdir -p repo
-          for pkg in hyprtoolkit hyprsm hyprcalc hyprshot maplemono-nf; do
+          for pkg in hyprtoolkit hyprsm hyprcalc hyprshot maplemono-nf hwe; do
             su builder -c "cd '$PWD/packages/$pkg' && makepkg -f --nodeps --noconfirm --cleanbuild"
             built=$(ls "$PWD/packages/$pkg/$pkg"-*.pkg.tar.zst)
             pacman -U --noconfirm "$built"
@@ -84,6 +86,11 @@ jobs:
           hyprsm --help | grep -q 'hyprsm v'
           hyprcalc --help | grep -q 'hyprcalc v'
           test -f /usr/share/fonts/MapleMono-NF/MapleMono-NF-Regular.ttf
+          hwe --version | grep -q '^hwe '
+          test -x /usr/bin/hwed && test -x /usr/bin/hwe-render && test -x /usr/bin/hwe-idle
+          test -f /usr/lib/qt6/qml/Hwe/LockFeed/libhwe_lockfeed.so
+          grep -q '^ExecStart=/usr/bin/hwed$' /usr/lib/systemd/user/hwed.service
+          test -L /usr/lib/systemd/user/graphical-session.target.wants/hwed.service
           cd repo
           repo-add hexciri.db.tar.gz ./*.pkg.tar.zst
           mkdir -p ../release

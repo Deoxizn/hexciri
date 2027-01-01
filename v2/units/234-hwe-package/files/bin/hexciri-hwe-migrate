@@ -1,0 +1,43 @@
+#!/bin/bash
+# Migrate a manual HWE source install (~/.local/bin/hwe, hwed, hwe-render,
+# old user unit or local LockFeed plugin) to the [hexciri] hwe package.
+# The package's install hook removes the local shadows, keeps
+# ~/.config/hwe/config.toml, and restarts hwed from the packaged unit.
+set -u
+
+home=${HOME:?HOME is required}
+manual=0
+for path in \
+  "$home/.local/bin/hwe" \
+  "$home/.local/bin/hwed" \
+  "$home/.local/bin/hwe-render" \
+  "$home/.config/systemd/user/hwed.service" \
+  "$home/.local/lib/qt6/qml/Hwe/LockFeed/libhwe_lockfeed.so"; do
+  if [[ -e $path || -L $path ]]; then
+    manual=1
+    break
+  fi
+done
+
+(( manual )) || exit 0
+if pacman -Q hwe >/dev/null 2>&1; then
+  exit 0
+fi
+
+echo "hwe: migrating manual source install to the [hexciri] package"
+if ! pacman -Slq hexciri 2>/dev/null | grep -Fxq hwe; then
+  sudo pacman -Sy --noconfirm >/dev/null 2>&1 || true
+fi
+
+if command -v hexciri-pkg-add >/dev/null 2>&1; then
+  if hexciri-pkg-add hwe; then
+    exit 0
+  fi
+else
+  if sudo pacman -S --needed --noconfirm hwe; then
+    exit 0
+  fi
+fi
+
+echo "hwe: could not install the hwe package from [hexciri]; the manual install was left in place" >&2
+exit 1
