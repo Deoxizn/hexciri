@@ -1,8 +1,9 @@
 name: Hexciri packages repo
 
-# Checks upstream hyprgraphics, hyprtoolkit, hyprsm and hyprcalc main commits,
-# builds pinned packages in Arch, and publishes the [hexciri] pacman repo
-# database + packages to the `packages` GitHub release.
+# Checks upstream hyprtoolkit, hyprsm, hyprcalc, and hyprshot main commits and
+# subframe7536/maple-font stable releases, builds packages in Arch, and
+# publishes the [hexciri] pacman repo database + packages to the `packages`
+# GitHub release.
 #
 # Triggers: changes to packages/ or this workflow, a daily upstream check,
 # and manual dispatch. On schedule the build is skipped when all pins match
@@ -36,8 +37,10 @@ jobs:
           ref: nyx
           fetch-depth: 0
 
-      - name: Check upstream commits
+      - name: Check upstream commits and releases
         id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: bash packages/check-upstream.sh
 
@@ -71,7 +74,7 @@ jobs:
           useradd -m builder
           chown -R builder:builder packages
           mkdir -p repo
-          for pkg in hyprtoolkit hyprsm hyprcalc hyprshot; do
+          for pkg in hyprtoolkit hyprsm hyprcalc hyprshot maplemono-nf; do
             su builder -c "cd '$PWD/packages/$pkg' && makepkg -f --nodeps --noconfirm --cleanbuild"
             built=$(ls "$PWD/packages/$pkg/$pkg"-*.pkg.tar.zst)
             pacman -U --noconfirm "$built"
@@ -80,6 +83,7 @@ jobs:
           ldconfig
           hyprsm --help | grep -q 'hyprsm v'
           hyprcalc --help | grep -q 'hyprcalc v'
+          test -f /usr/share/fonts/MapleMono-NF/MapleMono-NF-Regular.ttf
           cd repo
           repo-add hexciri.db.tar.gz ./*.pkg.tar.zst
           mkdir -p ../release

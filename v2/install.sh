@@ -1324,8 +1324,8 @@ fi
 # 50-omarchy.conf makes, which Hexciri never placed). A user font-set
 # choice (~/.config/fontconfig/fonts.conf, prepend_first) still wins over
 # this system rule, and Maple Mono stays listable/selectable if the user
-# installs it themselves (Install > Style > Font > Maple Mono CN, or
-# yay -S maplemono-nf). ttf-jetbrains-mono-nerd is in CORE_PKGS and
+# installs it themselves (Install > Style > Font > Maple Mono NF, or
+# hexciri-pkg-add maplemono-nf from [hexciri]). ttf-jetbrains-mono-nerd is in CORE_PKGS and
 # kitty.conf already sets font_family JetBrainsMono Nerd Font.
 if [ -f "$HEXCIRI_REPO_ROOT/v2/hexciri-monospace.conf" ]; then
   if sudo install -Dm644 "$HEXCIRI_REPO_ROOT/v2/hexciri-monospace.conf" /etc/fonts/conf.d/50-hexciri-monospace.conf 2>/dev/null; then

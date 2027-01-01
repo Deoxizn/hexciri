@@ -1,0 +1,27 @@
+# Maintainer: Hexciri
+
+# Maple Mono NF (unhinted) pinned to the latest stable GitHub release from
+# subframe7536/maple-font and published in the [hexciri] pacman repository.
+# Matches the installed AUR maplemono-nf layout (/usr/share/fonts/MapleMono-NF)
+# and replaces any legacy AUR maplemono-nf* / maple-mono-nf* package cleanly.
+
+pkgname=maplemono-nf
+pkgdesc="Open source monospace font with round corner, ligatures and Nerd-Font (unhinted)"
+pkgver=8.0
+pkgrel=1
+arch=('any')
+url="https://github.com/subframe7536/maple-font"
+license=('OFL-1.1')
+_upstream=subframe7536/maple-font
+_tag=v8.0
+_variant=MapleMono-NF-unhinted
+provides=('maplemono-nf-unhinted')
+conflicts=('maplemono-nf-unhinted' 'maple-mono-nf' 'maple-mono-nf-unhinted')
+replaces=('maplemono-nf-unhinted' 'maple-mono-nf' 'maple-mono-nf-unhinted')
+source=("${_variant}-${pkgver}.zip::https://github.com/${_upstream}/releases/download/${_tag}/${_variant}.zip")
+sha256sums=('7766fccdbe4320e70c9ef77511c9e037feaa9ce58b7101e86992620b8d0bb7af')
+
+package() {
+  install -Dm644 "$srcdir"/MapleMono-NF-*.ttf -t "$pkgdir/usr/share/fonts/MapleMono-NF"
+  install -Dm644 "$srcdir/LICENSE.txt" "$pkgdir/usr/share/licenses/MapleMono-NF/LICENSE.txt"
+}

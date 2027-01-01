@@ -9,9 +9,10 @@ pacman repository by `.github/workflows/packages.yml`.
 | `hyprcalc` | `hyprwm/hyprcalc` | Optional calculator |
 | `hyprtoolkit` | `hyprwm/hyprtoolkit` | Newer toolkit than Arch extra's 0.8.0 |
 | `hyprshot` | `Gustash/hyprshot` | Screenshot handler (window select, freeze, clipboard), GPL-3 |
+| `maplemono-nf` | `subframe7536/maple-font` | Maple Mono NF unhinted font (latest stable release) |
 
-Current commit pins live in `_commit=` in each `PKGBUILD` (the workflow updates
-them from upstream `main`).
+Current commit pins live in `_commit=` in each hyprland `PKGBUILD` (updated from
+upstream `main`); `maplemono-nf` tracks `_tag=` from GitHub `releases/latest`.
 
 ## Repository
 
@@ -30,10 +31,11 @@ replace the older Arch extra package. Re-runs relocate an existing appended
 `[hexciri]` stanza ahead of `[extra]`.
 
 Packages and the repo database (`hexciri.db`, `hexciri.files`) are rebuilt by the
-workflow and uploaded to the `packages` release. The workflow checks upstream
-`main` commits for all four repos; on a schedule it skips when unchanged, and
-otherwise updates `_commit` in the PKGBUILDs, builds, publishes, then commits the
-new pins with `[skip ci]`.
+workflow and uploaded to the `packages` release. The workflow checks upstream `main` commits for the four commit-pinned repos
+and the latest stable GitHub release for `subframe7536/maple-font`; on a
+schedule it skips when unchanged, and otherwise updates `_commit` or
+`_tag`/`pkgver`/`sha256sums` in the PKGBUILDs, builds, publishes, then commits
+the new pins with `[skip ci]`.
 
 ## hyprtoolkit dependency
 
@@ -57,3 +59,10 @@ calculator keybinds from gnome-calculator to hyprcalc. An alpm hook reloads
 Hyprland on install/upgrade/remove, so removing either package reverts its
 keybinds to the default. `bottom` (btm) and `gnome-calculator` stay the
 defaults until the live test swaps them.
+
+Install > Style > Font > Maple Mono NF installs `maplemono-nf` directly from
+`[hexciri]` via `hexciri-install-font` (no AUR build). Existing AUR installs of
+`maplemono-nf` (e.g. `7.9-1`) upgrade straight to `[hexciri]` on `pacman -Syu`
+because `[hexciri]` precedes `[extra]` and uses the same package name with a
+newer version; `maplemono-nf-unhinted`, `maple-mono-nf`, and
+`maple-mono-nf-unhinted` are covered by `provides`/`conflicts`/`replaces`.
