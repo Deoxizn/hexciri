@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "hexciri.adduser",
+  "name": "Add User",
+  "version": "1.0.0",
+  "author": "Hexciri",
+  "description": "Full-screen setup for adding a person to this computer. Open with: hexciri-shell hexciri.adduser open",
+  "hexciri": {
+    "capabilities": [
+      "authentication"
+    ]
+  },
+  "keepLoaded": true,
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "Panel.qml"
+  }
+}

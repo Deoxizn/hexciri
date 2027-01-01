@@ -28,20 +28,21 @@ with tempfile.TemporaryDirectory() as d:
     sudo_pam.configure(pam, True)
     assert sudo_pam.enabled(pam) is True
     lines = pam.read_bytes().splitlines()
-    # The #%PAM-1.0 header stays first; the gate + fprintd pair follow it.
-    assert lines[1] == sudo_pam.GATE and lines[2] == sudo_pam.FINGERPRINT
+    # The #%PAM-1.0 header stays first; the non-TTY gate + clamshell gate + fprintd triple follow it.
+    assert lines[1] == sudo_pam.TTY_GATE and lines[2] == sudo_pam.GATE and lines[3] == sudo_pam.FINGERPRINT
     sudo_pam.configure(pam, True)  # already on: no-op, same bytes
     assert sudo_pam.enabled(pam) is True
     sudo_pam.configure(pam, False)
     assert sudo_pam.enabled(pam) is False
     assert b"pam_fprintd" not in pam.read_bytes()
+    assert b"pam_succeed_if.so" not in pam.read_bytes()
     # FIDO2 first (setup-security-fido2 ran after fingerprint)...
     pam.write_bytes(b"auth    sufficient pam_u2f.so cue authfile=/etc/fido2/fido2\n"
                     + sudo_pam.GATE + b"\n" + sudo_pam.FINGERPRINT + b"\n"
                     b"auth include system-auth\naccount include system-auth\n")
     assert sudo_pam.enabled(pam) is True
     # ...and FIDO2 last (fingerprint ran after FIDO2).
-    pam.write_bytes(sudo_pam.GATE + b"\n" + sudo_pam.FINGERPRINT + b"\n"
+    pam.write_bytes(sudo_pam.TTY_GATE + b"\n" + sudo_pam.GATE + b"\n" + sudo_pam.FINGERPRINT + b"\n"
                     b"auth    sufficient pam_u2f.so cue authfile=/etc/fido2/fido2\n"
                     b"auth include system-auth\naccount include system-auth\n")
     assert sudo_pam.enabled(pam) is True
@@ -53,9 +54,10 @@ with tempfile.TemporaryDirectory() as d:
         raise SystemExit("custom stack was edited, refusing")
     except ValueError as e:
         assert "Custom sudo PAM" in str(e)
-    # Gate path is the fork's, identical to patch 40's helper line.
-    helper = (root + "/bin/hexciri-apply-fingerprint-pam")
-    assert sudo_pam.GATE.decode() in open(helper).read(), "gate drifted from hexciri-apply-fingerprint-pam"
+    # Gate paths are the fork's, identical to patch 40's helper lines.
+    helper_text = open(root + "/bin/hexciri-apply-fingerprint-pam").read()
+    assert sudo_pam.GATE.decode() in helper_text, "gate drifted from hexciri-apply-fingerprint-pam"
+    assert sudo_pam.TTY_GATE.decode() in helper_text, "tty gate drifted from hexciri-apply-fingerprint-pam"
 
 # names: slots get stable numbers, renames stick, removed slots prune.
 with tempfile.TemporaryDirectory() as d:

@@ -44,13 +44,13 @@ if command -v luac >/dev/null 2>&1; then
   luac -p "$FORK_OUT/default/hypr/toggles.lua" || unit_die "$UNIT_ID" "toggles.lua syntax failed"
 fi
 
-for _j in "$FORK_OUT/default/i18n/en/cli.json" "$FORK_OUT/default/i18n/en/menu.json" "$FORK_OUT/default/i18n/en/shell.json" "$FORK_OUT/config/shell.json" "$FORK_OUT/shell/plugins/panels/people/manifest.json"; do
+for _j in "$FORK_OUT/default/i18n/en/cli.json" "$FORK_OUT/default/i18n/en/menu.json" "$FORK_OUT/default/i18n/en/shell.json" "$FORK_OUT/config/shell.json" "$FORK_OUT/shell/plugins/panels/people/manifest.json" "$FORK_OUT/shell/plugins/panels/adduser/manifest.json"; do
   python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$_j" || unit_die "$UNIT_ID" "invalid JSON: $_j"
 done
 unset _j
 
 # Check balanced braces across edited/added QML files.
-python3 - "$FORK_OUT/default/splash/ui/greeter.qml" "$FORK_OUT/default/splash/ui/Splash.qml" "$FORK_OUT/shell/plugins/lock/Service.qml" "$FORK_OUT/shell/plugins/menu/Menu.qml" "$FORK_OUT/shell/plugins/panels/people/Panel.qml" <<'PY' || unit_die "$UNIT_ID" "QML brace balance check failed"
+python3 - "$FORK_OUT/default/splash/ui/greeter.qml" "$FORK_OUT/default/splash/ui/Splash.qml" "$FORK_OUT/shell/plugins/lock/Service.qml" "$FORK_OUT/shell/plugins/menu/Menu.qml" "$FORK_OUT/shell/plugins/panels/people/Panel.qml" "$FORK_OUT/shell/plugins/panels/adduser/Panel.qml" "$FORK_OUT/shell/plugins/panels/adduser/Vault.qml" "$FORK_OUT/shell/Ui/TextField.qml" <<'PY' || unit_die "$UNIT_ID" "QML brace balance check failed"
 import sys
 for path in sys.argv[1:]:
     text = open(path).read()
@@ -114,9 +114,25 @@ if grep -RInE '/usr/(share|bin)/omarchy|/etc/omarchy|/var/lib/omarchy|/run/(lock
   "$FORK_OUT"/bin/hexciri-login-* "$FORK_OUT"/bin/hexciri-user-* "$FORK_OUT/etc/sudoers.d/hexciri-login" \
   "$FORK_OUT/etc/systemd/system/hexciri-greetd@.service" "$FORK_OUT/etc/systemd/system/hexciri-login-select.service" \
   "$FORK_OUT/etc/systemd/system/sysinit.target.d/10-hexciri-login-select.conf" \
-  "$FORK_OUT/etc/tmpfiles.d/hexciri-people.conf" "$FORK_OUT/shell/plugins/panels/people" 2>/dev/null \
+  "$FORK_OUT/etc/tmpfiles.d/hexciri-people.conf" "$FORK_OUT/shell/plugins/panels/people" "$FORK_OUT/shell/plugins/panels/adduser" 2>/dev/null \
   | grep -v '^.*:# omarchy:' | grep -q .; then
   unit_die "$UNIT_ID" "omarchy path/command leaked into unit 233 files"
+fi
+
+# Unit test AddUserModel.js if node is available.
+if command -v node >/dev/null 2>&1; then
+  node -e '
+    const assert = require("assert");
+    const m = require(process.argv[1]);
+    assert.deepStrictEqual(m.parseEvent("hello encrypted"), { kind: "hello", value: "encrypted" });
+    assert.deepStrictEqual(m.parseEvent("ask 3"), { kind: "ask", value: 3 });
+    assert.deepStrictEqual(m.parseEvent("done"), { kind: "done", value: "" });
+    assert.strictEqual(m.parseEvent("bogus foo"), null);
+    assert.strictEqual(m.stepProgress("key"), 0.7);
+    assert.strictEqual(m.sanitizeUsername("12Alice!"), "alice");
+    assert.strictEqual(m.validDemoScenario("disklock"), "disklock");
+    assert.strictEqual(m.validDemoScenario("nope"), "");
+  ' "$FORK_OUT/shell/plugins/panels/adduser/AddUserModel.js" || unit_die "$UNIT_ID" "AddUserModel.js unit test failed"
 fi
 
 if [ "$CHANGED" = "1" ]; then

@@ -76,5 +76,5 @@ user_as_root() {
     hexciri-i18n users.wrongPassword
     return 1
   fi
-  printf '%s\n' "$mine" "$mine" "$new" | setsid -w sudo -S -p '' hexciri-user-helper "$@"
+  printf '%s\n' "$mine" "$mine" "$new" | setsid -w sudo -S -p '' /usr/share/hexciri/bin/hexciri-user-helper "$@"
 }

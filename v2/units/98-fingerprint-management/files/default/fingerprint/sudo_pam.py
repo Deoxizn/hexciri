@@ -9,6 +9,7 @@ import sys
 import tempfile
 
 PAM = Path("/etc/pam.d/sudo")
+TTY_GATE = b"auth      [success=2 default=ignore] pam_succeed_if.so quiet tty in :unknown"
 GATE = b"auth      [success=1 default=ignore] pam_exec.so quiet /usr/share/hexciri/bin/hexciri-hw-laptop-closed"
 FINGERPRINT = b"auth      sufficient pam_fprintd.so"
 PASSWORD = b"auth include system-auth".split()
@@ -38,6 +39,8 @@ def rules(contents):
     return auth[0][0], ()
   if kinds == [GATE.split(), FINGERPRINT.split(), PASSWORD]:
     return auth[-1][0], (auth[0][0], auth[1][0])
+  if kinds == [TTY_GATE.split(), GATE.split(), FINGERPRINT.split(), PASSWORD]:
+    return auth[-1][0], (auth[0][0], auth[1][0], auth[2][0])
   raise ValueError("Custom sudo PAM configuration")
 
 
@@ -66,7 +69,7 @@ def configure(path, enable):
       return
     lines = original.splitlines(keepends=True)
     if enable:
-      lines[password:password] = [GATE + b"\n", FINGERPRINT + b"\n"]
+      lines[password:password] = [TTY_GATE + b"\n", GATE + b"\n", FINGERPRINT + b"\n"]
     else:
       for index in reversed(pair):
         del lines[index]
