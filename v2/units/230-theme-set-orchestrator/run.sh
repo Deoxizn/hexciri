@@ -68,4 +68,8 @@ _TEST2="$HEXCIRI_REPO_ROOT/v2/tests/theme-set-toml-test.sh"
 [ -f "$_TEST2" ] || unit_die "$UNIT_ID" "theme.toml test missing: $_TEST2"
 bash "$_TEST2" "$FORK_OUT" || unit_die "$UNIT_ID" "theme.toml end-to-end test failed"
 info "  theme-set: theme.toml end-to-end test passed (unpack/templates/layout/color/mode + hooks)"
-unset _TEST _TEST2
+_TEST3="$HEXCIRI_REPO_ROOT/v2/tests/theme-thpm-hook-test.sh"
+[ -f "$_TEST3" ] || unit_die "$UNIT_ID" "THPM hook test missing: $_TEST3"
+bash "$_TEST3" "$HEXCIRI_REPO_ROOT" || unit_die "$UNIT_ID" "THPM/Spotify/Steam hook test failed"
+info "  theme-set: THPM hook test passed (Spotify backup self-heal + Steam v5 palette)"
+unset _TEST _TEST2 _TEST3

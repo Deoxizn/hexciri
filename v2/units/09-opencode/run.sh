@@ -60,3 +60,12 @@ else
   warn "  agents: v2/hexciri-agent-cpu-supported not in the installer tree, Bun CPU guard skipped"
 fi
 unset CPU_HELPER
+
+# Theme hook (OpenCode 2 cli.json + generated theme): validate it and run
+# the isolated unit test.
+OC_HOOK="$UNIT_DIR/hooks/24-hexciri-opencode"
+if [ -f "$OC_HOOK" ]; then
+  bash -n "$OC_HOOK" || unit_die "$UNIT_ID" "hooks/24-hexciri-opencode fails bash -n"
+  bash "$HEXCIRI_REPO_ROOT/v2/tests/theme-opencode-hook-test.sh" "$HEXCIRI_REPO_ROOT" || unit_die "$UNIT_ID" "opencode theme hook test failed"
+  info "  opencode: theme hook validated (cli.json + themes/hexciri.json, legacy tui.json)"
+fi

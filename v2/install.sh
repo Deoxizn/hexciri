@@ -3000,44 +3000,37 @@ if [ -x "$THPM_SRC/install.sh" ]; then
     info "  THPM already installed: $(thpm --version 2>/dev/null || echo thpm), skipping source reinstall"
   fi
 fi
-# steam-adwaita checkout: THPM's steam integration (and v1's 40-steam.sh)
-# install the active palette through it. Pinned to tag 3.17, the last v3
-# installer (2026-11-25): THPM 1.0.0's steam integration is built on the
-# v3 contract, a flat install.py that writes steamui/libraryroot.custom.css
-# into a bare staging dir and patches library.css with a /*patched*/
-# header. Upstream master is now v4 (Release 4.5, scripts/installer
-# package): it never writes libraryroot.custom.css, it patches three CSS
-# files (library, gamerecording, gamenotes) with an /* Adwaita-for-Steam */
-# header, and it refuses any target that is not a valid Steam dir, so a
-# THPM staging dir (library.css only) is skipped with exit 0 and THPM
-# then fails validation on the missing loader file. An unpinned clone
-# pulls master and steam theming can never apply; 3.17 keeps the v3
-# contract THPM validates against. Existing checkouts are moved to the
-# tag (THPM's generated omarchy.css in the checkout is untracked, so the
-# checkout succeeds); a checkout that refuses the move warns and steam
-# stays broken until it is fixed by hand. Before the first theme-set
-# after this pin, restore Steam's own files once with the old installer
-# (`~/.local/share/steam-adwaita/install.py --uninstall` while it is
-# still v4, or `thpm disable steam`), so v3 does not stage on top of a
-# v4-patched library.css.
+# steam-adwaita checkout: Hexciri's theme hook 20 renders the active palette
+# into it and applies it to Steam. Pinned to Adwaita-for-Steam v5.0
+# (8af0dd9, scripts/installer package): Steam's 2026-12 UI update removed
+# steamui/css/library.css, which THPM 1.0.0's Steam integration requires, so
+# THPM's steam target is disabled and the Hexciri hook calls the v5 installer
+# directly (staging the skin, then patching Steam's steamui/index.html and
+# publishing steamui/adwaita). The old 3.17 checkout is moved to this pin;
+# its untracked generated omarchy color theme is harmless. The installer's
+# THPM steam step below disables THPM steam so its old v3 skin files are
+# cleaned up before the hook installs v5.
 STEAM_ADWAITA="$HOME/.local/share/steam-adwaita"
-STEAM_ADWAITA_PIN="3.17"
+STEAM_ADWAITA_PIN="8af0dd93048dca6609e7a05ff9cd8083531be9c4"
 if command -v git >/dev/null 2>&1; then
   if [ -d "$STEAM_ADWAITA/.git" ]; then
-    _steam_head="$(git -C "$STEAM_ADWAITA" describe --tags --exact-match 2>/dev/null || echo "")"
+    _steam_head="$(git -C "$STEAM_ADWAITA" rev-parse HEAD 2>/dev/null || echo "")"
     if [ "$_steam_head" != "$STEAM_ADWAITA_PIN" ]; then
-      git -C "$STEAM_ADWAITA" fetch --tags --quiet origin 2>/dev/null || true
+      git -C "$STEAM_ADWAITA" fetch --quiet origin 2>/dev/null || true
+      if ! git -C "$STEAM_ADWAITA" cat-file -e "$STEAM_ADWAITA_PIN^{commit}" 2>/dev/null; then
+        git -C "$STEAM_ADWAITA" fetch --quiet --depth 1 origin "$STEAM_ADWAITA_PIN" 2>/dev/null || true
+      fi
       if git -C "$STEAM_ADWAITA" checkout --quiet "$STEAM_ADWAITA_PIN" 2>/dev/null; then
-        info "  steam-adwaita pinned to $STEAM_ADWAITA_PIN (last v3 installer THPM 1.0.0 supports; master is v4, no libraryroot.custom.css)"
+        info "  steam-adwaita pinned to v5 installer $STEAM_ADWAITA_PIN (Hexciri Steam theme hook)"
       else
-        warn "  steam-adwaita pin to $STEAM_ADWAITA_PIN failed, THPM steam stays broken until the checkout is at $STEAM_ADWAITA_PIN (see ${INSTALL_DETAIL_LOG:-/tmp/hexciri-install.log})"
+        warn "  steam-adwaita checkout to $STEAM_ADWAITA_PIN failed, Steam theming stays skipped until it is fixed (git -C $STEAM_ADWAITA checkout $STEAM_ADWAITA_PIN)"
       fi
     else
-      info "  steam-adwaita already at $STEAM_ADWAITA_PIN"
+      info "  steam-adwaita already at pinned v5 $STEAM_ADWAITA_PIN"
     fi
     unset _steam_head
   elif [ ! -d "$STEAM_ADWAITA" ]; then
-    git clone --quiet --branch "$STEAM_ADWAITA_PIN" --depth 1 https://github.com/tkashkin/Adwaita-for-Steam "$STEAM_ADWAITA" 2>/dev/null && info "  steam-adwaita checkout cloned at $STEAM_ADWAITA_PIN: $STEAM_ADWAITA" || warn "  steam-adwaita clone failed, THPM steam integration stays unavailable (thpm report steam)"
+    git clone --quiet https://github.com/tkashkin/Adwaita-for-Steam "$STEAM_ADWAITA" 2>/dev/null && git -C "$STEAM_ADWAITA" checkout --quiet "$STEAM_ADWAITA_PIN" 2>/dev/null && info "  steam-adwaita cloned, pinned v5 $STEAM_ADWAITA_PIN: $STEAM_ADWAITA" || warn "  steam-adwaita clone failed, Hexciri Steam theming stays unavailable until it is installed"
   fi
 fi
 unset STEAM_ADWAITA_PIN
@@ -3047,7 +3040,7 @@ if command -v thpm >/dev/null 2>&1; then
     mkdir -p "$HOME/.config/hexciri/hooks/theme-set.d"
     ln -sfn "$HOME/.config/omarchy/hooks/theme-set.d/90-thpm" "$HOME/.config/hexciri/hooks/theme-set.d/90-thpm" && info "  THPM hook bridged: ~/.config/hexciri/hooks/theme-set.d/90-thpm -> omarchy hook dir" || warn "  could not bridge THPM 90-thpm hook, hook 20-hexciri-thpm still runs thpm on theme switch"
   fi
-  info "  THPM steam integration is enabled after the theme is applied (theme-hook step below), not here: no theme is staged yet"
+  info "  THPM steam integration stays off (Hexciri hook 20 themes Steam via steam-adwaita v5)"
 fi
 unset THPM_SRC THPM_NEED_INSTALL STEAM_ADWAITA
 
@@ -6900,18 +6893,22 @@ _thpm_enabled() {
   command -v python3 >/dev/null 2>&1 || return 1
   thpm status --json 2>/dev/null | python3 -c 'import sys,json; _id=sys.argv[1]; d=json.load(sys.stdin); sys.exit(0 if any(p.get("id")==_id and p.get("enabled") for p in d.get("plugins",[])) else 1)' "$_id" 2>/dev/null
 }
-# Enable THPM steam here, not in the THPM step: the theme is applied
-# by now, so THPM can generate the Steam palette from the staged
-# colors.toml. Only when Steam is installed and the steam-adwaita
-# checkout exists; otherwise it stays disabled for `thpm enable steam`.
-if command -v thpm >/dev/null 2>&1 && command -v steam >/dev/null 2>&1 && [ -d "$HOME/.local/share/steam-adwaita" ]; then
+# Steam is themed by Hexciri theme hook 20 through Adwaita-for-Steam v5,
+# not THPM: THPM 1.0.0's steam target validates the old
+# steamui/css/library.css file Steam's 2026-12 UI update removed, so it
+# always skipped. Disable a previously enabled THPM steam integration once
+# so THPM stops warning "skipped" every switch; its cleanup removes the old
+# v3 skin outputs before hook 20 installs the v5 skin on the next theme-set.
+if command -v thpm >/dev/null 2>&1; then
   if _thpm_enabled steam; then
-    info "  THPM steam integration already enabled, skipping re-enable (no theme refresh, no notification)"
+    if thpm disable steam >/tmp/hexciri-thpm-steam-disable.log 2>&1; then
+      info "  THPM steam integration disabled (Hexciri hook 20 themes Steam via steam-adwaita v5)"
+    else
+      warn "  could not disable THPM steam integration (see /tmp/hexciri-thpm-steam-disable.log), theme switch will keep reporting a skipped steam integration"
+    fi
   else
-    thpm enable steam >/tmp/hexciri-thpm-steam.log 2>&1 && info "  THPM steam integration enabled (Steam + steam-adwaita present)" || warn "  thpm enable steam failed (see /tmp/hexciri-thpm-steam.log), Steam theming stays off until: thpm doctor steam"
+    info "  THPM steam integration off (Hexciri hook 20 themes Steam via steam-adwaita v5)"
   fi
-elif command -v thpm >/dev/null 2>&1; then
-  info "  THPM steam integration left disabled (enable with: thpm enable steam, once Steam is installed)"
 fi
 # Enable THPM heroic here, not in the THPM step: the theme is applied
 # by now, so THPM can render the Heroic stylesheet from the staged
@@ -7417,7 +7414,7 @@ command -v thpm >/dev/null 2>&1 && hc_info "  thpm: $(thpm --version 2>/dev/null
 if command -v theme-link >/dev/null 2>&1; then hc_info "  theme-link: $(theme-link --version 2>/dev/null || echo present) (trusted theme symlinks, restores theme Lua)"; else warn "  theme-link: NOT installed, hexciri theme link is unavailable (install: git clone ministry-of-taste/theme-link, make install)"; fi
 if command -v theme-link >/dev/null 2>&1 && theme-link config show 2>/dev/null | grep -q "themes_dir = \"$HOME/.config/hexciri/themes\""; then hc_info "  theme-link config: themes_dir = ~/.config/hexciri/themes (links land where Hexciri reads them)"; elif command -v theme-link >/dev/null 2>&1; then warn "  theme-link config: themes_dir is not ~/.config/hexciri/themes, hexciri theme link refuses until it does (theme-link config show)"; fi
 [ -x "$HEXCIRI_PATH/bin/hexciri-theme-link" ] && hc_info "  theme link: hexciri-theme-link present (hexciri theme link <git-url>)" || warn "  theme link: hexciri-theme-link missing from $HEXCIRI_PATH/bin, hexciri theme link will fail (theme-link add still works)"
-[ -d "$HOME/.local/share/steam-adwaita" ] && [ "$(git -C "$HOME/.local/share/steam-adwaita" describe --tags --exact-match 2>/dev/null || echo "")" = "3.17" ] && hc_info "  steam-adwaita: checkout at 3.17 (THPM steam target, last v3 installer)" || warn "  steam-adwaita: checkout missing or not at 3.17, THPM steam will fail until hexciri update re-pins it (thpm report steam)"
+[ -d "$HOME/.local/share/steam-adwaita" ] && [ "$(git -C "$HOME/.local/share/steam-adwaita" rev-parse HEAD 2>/dev/null || echo "")" = "8af0dd93048dca6609e7a05ff9cd8083531be9c4" ] && hc_info "  steam-adwaita: checkout at pinned v5 installer (Hexciri Steam theme hook)" || warn "  steam-adwaita: checkout missing or not at pinned v5 installer, Steam theming will skip until hexciri update fixes it"
 if command -v grim >/dev/null 2>&1 && command -v slurp >/dev/null 2>&1; then hc_info "  screenshot: grim + slurp present (PRINT, hexciri-capture-screenshot)"; else warn "  screenshot: grim/slurp missing, PRINT will fail"; fi
 command -v tesseract >/dev/null 2>&1 && hc_info "  OCR: tesseract present (SUPER+CTRL+PRINT capture-text)" || warn "  OCR: tesseract NOT installed, capture-text will fail"
 if [ "$HC_FAIL" -eq 0 ]; then
