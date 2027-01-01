@@ -32,6 +32,13 @@ PanelWindow {
   WlrLayershell.namespace: "hexciri-splash"
   color: colors.background
 
+  function focusInput() {
+    if (visible) input.forceActiveFocus()
+  }
+
+  Component.onCompleted: Qt.callLater(focusInput)
+  onVisibleChanged: if (visible) Qt.callLater(focusInput)
+
   // The one font the login screen draws the password in, at its system path.
   FontLoader {
     id: mono
@@ -61,8 +68,9 @@ PanelWindow {
   }
 
   function reveal(shown, held) {
-    password.revealHeld = !!held && shown && field.visible
-    password.revealed = shown && field.visible
+    const allow = field.visible && password.editable
+    password.revealHeld = !!held && shown && allow
+    password.revealed = shown && allow
   }
 
   Logo {
@@ -82,9 +90,14 @@ PanelWindow {
   Item {
     id: field
     visible: window.shell.phase === "password"
-    onVisibleChanged: if (!visible) {
-      pointer.moved = false
-      window.reveal(false)
+    opacity: window.password.editable ? 1 : 0.6
+    onVisibleChanged: {
+      if (visible) {
+        window.focusInput()
+      } else {
+        pointer.moved = false
+        window.reveal(false)
+      }
     }
     width: 286
     height: 48
@@ -125,7 +138,7 @@ PanelWindow {
       MouseArea {
         anchors.fill: parent
         anchors.margins: -8
-        onClicked: window.reveal(!window.password.revealed)
+        onClicked: if (window.password.editable) window.reveal(!window.password.revealed)
       }
     }
 
@@ -260,11 +273,16 @@ PanelWindow {
   // method; composed text lands in `text`. Every key event is handled here,
   // so the TextInput never edits on its own.
   TextInput {
+    id: input
     width: 1
     height: 1
     opacity: 0
     focus: true
     echoMode: TextInput.Password
+
+    readonly property bool windowActive: Window.active
+    onWindowActiveChanged: if (windowActive) forceActiveFocus()
+    onActiveFocusChanged: if (!activeFocus && window.visible) Qt.callLater(window.focusInput)
 
     onTextChanged: {
       if (text === "") return

@@ -48,7 +48,7 @@ done
 unset _j
 
 # Check balanced braces across edited/added QML files.
-python3 - "$FORK_OUT/default/splash/ui/greeter.qml" "$FORK_OUT/shell/plugins/lock/Service.qml" "$FORK_OUT/shell/plugins/menu/Menu.qml" "$FORK_OUT/shell/plugins/panels/people/Panel.qml" <<'PY' || unit_die "$UNIT_ID" "QML brace balance check failed"
+python3 - "$FORK_OUT/default/splash/ui/greeter.qml" "$FORK_OUT/default/splash/ui/Splash.qml" "$FORK_OUT/shell/plugins/lock/Service.qml" "$FORK_OUT/shell/plugins/menu/Menu.qml" "$FORK_OUT/shell/plugins/panels/people/Panel.qml" <<'PY' || unit_die "$UNIT_ID" "QML brace balance check failed"
 import sys
 for path in sys.argv[1:]:
     text = open(path).read()

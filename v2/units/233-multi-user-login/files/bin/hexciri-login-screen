@@ -27,9 +27,99 @@ showing() {
   [[ $(loginctl show-session "$mine" -p Active --value) == "yes" ]]
 }
 
+mono_ms() {
+  local up sec frac
+  read -r up _ </proc/uptime
+  sec=${up%.*}
+  frac=${up#*.}
+  printf '%d' "$(( 10#$sec * 1000 + 10#$frac * 10 ))"
+}
+
+ms_to_sec() {
+  local ms=$1
+  (( ms > 10 )) || ms=10
+  printf '%d.%03d' "$(( ms / 1000 ))" "$(( ms % 1000 ))"
+}
+
+user_systemctl() {
+  local limit=$1
+  shift
+  timeout -k 0.05 "$limit" setpriv --reuid="$SUDO_UID" --regid="${SUDO_GID:-$(id -g "$SUDO_USER")}" --clear-groups \
+    env XDG_RUNTIME_DIR="/run/user/$SUDO_UID" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$SUDO_UID/bus" \
+    systemctl --user "$@"
+}
+
+# Returns 0 if audio handles are still open, 1 if confirmed released, 2 if
+# inspection timed out or errored before reaching a verdict.
+user_holds_audio() {
+  local deadline=$1
+  local -a pids=() proc_dirs=()
+  local pid pgrep_out="" match="" rem_ms=0 limit="" rc=0
+
+  rem_ms=$(( deadline - $(mono_ms) - 50 ))
+  (( rem_ms > 0 )) || return 2
+  limit=$(ms_to_sec "$rem_ms")
+  pgrep_out=$(timeout -k 0.05 "$limit" pgrep -u "$SUDO_UID" -x 'wireplumber|pipewire' 2>/dev/null) || rc=$?
+  if (( rc == 1 )); then
+    return 1
+  elif (( rc != 0 )); then
+    return 2
+  fi
+  [[ -n $pgrep_out ]] || return 1
+  mapfile -t pids <<<"$pgrep_out"
+
+  for pid in "${pids[@]}"; do
+    [[ -d /proc/$pid/fd ]] && proc_dirs+=("/proc/$pid/fd")
+  done
+  (( ${#proc_dirs[@]} )) || return 1
+
+  rem_ms=$(( deadline - $(mono_ms) - 50 ))
+  (( rem_ms > 0 )) || return 2
+  limit=$(ms_to_sec "$rem_ms")
+  rc=0
+  match=$(timeout -k 0.05 "$limit" find "${proc_dirs[@]}" -maxdepth 1 \( -lname '/dev/snd/control*' -o -lname '/dev/snd/pcm*' \) -print -quit 2>/dev/null) || rc=$?
+  if (( rc == 124 || rc == 137 )); then
+    return 2
+  fi
+  [[ -n $match ]]
+}
+
 install -d -m 700 "$run"
 back=$run/back-$SUDO_UID
+resuming=$run/resuming-$SUDO_UID
+audio_marker=$run/audio-$SUDO_UID
 rm -f "$back"
+
+restore_audio() {
+  [[ -e $audio_marker ]] || return 0
+  (
+    exec </dev/null >/dev/null 2>&1
+    local attempt
+    for attempt in {1..5}; do
+      if user_systemctl 1 is-active --quiet wireplumber.service; then
+        rm -f "$audio_marker"
+        exit 0
+      fi
+      user_systemctl 1 start --no-block wireplumber.service || true
+      sleep 0.5
+    done
+    if user_systemctl 1 is-active --quiet wireplumber.service; then
+      rm -f "$audio_marker"
+    else
+      logger -t hexciri-login-screen "wireplumber.service did not become active for uid $SUDO_UID" || true
+    fi
+  ) &
+}
+
+finger=""
+cleanup() {
+  [[ -z $finger ]] || kill "$finger" 2>/dev/null || true
+  if showing; then
+    restore_audio
+  fi
+}
+trap cleanup EXIT
 
 # Only whoever is at the screen gets to change what is on it. A desktop locked
 # while someone else's is up just waits for its owner.
@@ -46,13 +136,49 @@ if showing; then
     fi
   done
   [[ -n $vt ]] || exit 1
+  # Release this user's ALSA handles before handing the seat off (300ms bound).
+  audio_deadline=$(( $(mono_ms) + 300 ))
+  wp_rc=0
+  user_systemctl 0.12 is-active --quiet wireplumber.service 2>/dev/null || wp_rc=$?
+  if (( wp_rc == 0 )); then
+    touch "$audio_marker"
+    rem_ms=$(( audio_deadline - $(mono_ms) ))
+    if (( rem_ms > 0 )); then
+      stop_limit=$(( rem_ms < 120 ? rem_ms : 120 ))
+      if ! user_systemctl "$(ms_to_sec "$stop_limit")" stop --no-block wireplumber.service 2>/dev/null; then
+        logger -t hexciri-login-screen "failed to stop wireplumber.service for uid $SUDO_UID before switching to tty$vt" || true
+      fi
+    fi
+  elif (( wp_rc != 3 && wp_rc != 4 )); then
+    logger -t hexciri-login-screen "wireplumber.service status check failed (rc=$wp_rc) for uid $SUDO_UID before switching to tty$vt" || true
+  fi
+  audio_released=0
+  while :; do
+    rem_ms=$(( audio_deadline - $(mono_ms) ))
+    (( rem_ms > 50 )) || break
+    check_rc=0
+    user_holds_audio "$audio_deadline" || check_rc=$?
+    if (( check_rc == 1 )); then
+      audio_released=1
+      break
+    elif (( check_rc == 2 )); then
+      break
+    fi
+    rem_ms=$(( audio_deadline - $(mono_ms) ))
+    (( rem_ms > 0 )) || break
+    sleep_ms=$(( rem_ms < 20 ? rem_ms : 20 ))
+    sleep "$(ms_to_sec "$sleep_ms")"
+  done
+  if (( ! audio_released )); then
+    logger -t hexciri-login-screen "uid $SUDO_UID audio handles were not confirmed released within 300ms before switching to tty$vt" || true
+  fi
   # greetd would also switch when a desktop on its console ends unseen, away
   # from whoever is at the screen, so the switch is made here instead.
   sed -e "s/^vt = .*/vt = $vt\nswitch = false/" -e '/^switch = /d' -e '/^\[initial_session\]/,$d' /etc/greetd/config.toml >"$run/$vt.toml"
   waiting=$run/waiting-$vt
   touch "$waiting"
   chvt "$vt"
-  systemctl start "hexciri-greetd@$vt" || { rm -f "$waiting"; loginctl activate "$mine"; exit 1; }
+  systemctl start "hexciri-greetd@$vt" || { rm -f "$waiting"; loginctl activate "$mine"; restore_audio; exit 1; }
 fi
 
 fingers=0
@@ -62,12 +188,21 @@ fi
 
 # The screen stops waiting once a password is accepted there
 # (hexciri-login-resume), which leaves the reader to whoever that was.
-finger="" next=0
-trap '[[ -z $finger ]] || kill "$finger" 2>/dev/null || true' EXIT
+next=0
 while [[ ! -e $back ]]; do
   status=0
   read -r -t 0.2 _ || status=$?
   if (( status <= 128 )); then
+    # Re-check $back first in case hexciri-login-resume published $back and
+    # cleared $resuming between the loop condition and stdin EOF.
+    [[ ! -e $back ]] || break
+    if [[ -e $resuming ]]; then
+      wait_end=$(( $(mono_ms) + 10500 ))
+      while [[ ! -e $back && -e $resuming ]] && (( $(mono_ms) < wait_end )); do
+        sleep 0.02
+      done
+      [[ ! -e $back ]] || break
+    fi
     # Unlocked on its own console: nobody needs the login screen. While that is
     # showing it stays, since only the desktop's shell has gone, to come back.
     if [[ -e $waiting ]] && showing; then
