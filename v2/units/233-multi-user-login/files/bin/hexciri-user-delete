@@ -1,0 +1,21 @@
+#!/bin/bash
+
+# omarchy:summary=Delete a person from this computer
+# omarchy:args=NAME
+# omarchy:requires-sudo=true
+
+set -euo pipefail
+source "$HEXCIRI_PATH/install/helpers/user-prompts.sh"
+
+name=${1:?Usage: hexciri-user-delete NAME}
+keep=$(hexciri-i18n users.keepFiles)
+delete=$(hexciri-i18n users.deleteFiles)
+flags=()
+gone=$(hexciri-i18n users.keptBody "$(getent passwd "$name" | cut -d: -f6)")
+case $(user_choose "$(hexciri-i18n users.confirmDelete "$name")" "$(hexciri-i18n users.cancel)" "$keep" "$delete") in
+  "$keep") ;;
+  "$delete") flags=(--delete-home) gone=$(hexciri-i18n users.deletedBody) ;;
+  *) exit 1 ;;
+esac
+user_helper "" 󰀕 "$(hexciri-i18n users.deleting "$name")" "$(hexciri-i18n users.deleteFailed "$name")" \
+  "$(hexciri-i18n users.deleted "$name")" "$gone" delete "$name" "${flags[@]}"

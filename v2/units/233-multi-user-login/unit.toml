@@ -1,0 +1,21 @@
+# New feature unit (2027-01-01): port upstream Omarchy multi-user login stack
+# across Stage 1-4:
+#   Stage 1 (#24764): core user/login helpers, sudoers, systemd units, tmpfiles,
+#     menu/CLI/i18n wiring, People panel, greeter match/resume/DPMS, lock handoff.
+#   Stage 2 (#26189): greeter/lock isolation, PipeWire/WirePlumber drop-ins,
+#     peopleFile handoff (preserving unit 180/207 fingerprint hint and unit 181 Splash.qml).
+#   Stage 3 (#26226): login-screen monitor layout capture/apply and PAM open_session hook.
+#   Stage 4 (#26187): Add User panel, Vault helper, PAM tty gate for sudo fingerprint.
+#
+# Skipped by scope: Go halves (cmd/omarchy-boot/luks/*, cmd/omarchy-theme/*),
+# upstream migrations/, docs/, manual/, agents/, and unit 181's non-TPM2 answer wrapper.
+# Hexciri binaries live in /usr/share/hexciri/bin; sudoers, systemd, PAM, and
+# helper PATH entries all target /usr/share/hexciri/bin.
+id = "233-multi-user-login"
+kind = "fork"
+group = "login"
+after = ["232-theme-cursors"]
+provides = ["login:multi-user", "users:cli", "users:people-panel", "users:adduser-panel"]
+needs = []
+merges = []
+anchor_edit = true
