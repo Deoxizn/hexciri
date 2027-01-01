@@ -53,10 +53,18 @@ if grep -RInE 'omarchy-(cursor|theme-|notification|menu|git-url|i18n)|Omarchy-[0
   unit_die "$UNIT_ID" "omarchy reference leaked into cursor feature files"
 fi
 
+grep -Fq '"appearance.cursor"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "Appearance > Cursor menu entry missing"
+grep -Fq '"command":"hexciri-cursors menu"' "$FORK_OUT/default/hexciri/hexciri-menu.jsonc" || unit_die "$UNIT_ID" "Cursor menu provider missing"
+
 _TEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-cursor-test.sh"
 [ -f "$_TEST" ] || unit_die "$UNIT_ID" "cursor test missing: $_TEST"
 bash "$_TEST" "$FORK_OUT" || unit_die "$UNIT_ID" "cursor test failed"
 unset _TEST
+
+_MENU_TEST="$HEXCIRI_REPO_ROOT/v2/tests/theme-cursor-menu-test.sh"
+[ -f "$_MENU_TEST" ] || unit_die "$UNIT_ID" "cursor menu test missing: $_MENU_TEST"
+bash "$_MENU_TEST" "$FORK_OUT" || unit_die "$UNIT_ID" "cursor menu test failed"
+unset _MENU_TEST
 
 if [ "$CHANGED" = "1" ]; then
   info "  theme-cursors: renderer/sets/CLI staged, install.sh deps+seed wired, dispatcher/i18n updated"

@@ -1,3 +1,4 @@
+# 2026-12-31: Appearance > Cursor is a declared menu provider (`hexciri-cursors menu` / `hexciri-cursors set`) listing Kite, Tint, Tint Arc, Tint Tail plus the current custom cursor; it uses the existing cursor state and leaves custom themes untouched.
 # 2026-12-31: port ahmed-zekry/tint-cursors (MIT) as dynamic built-in stock sets tint, tint-arc and tint-tail: Tint shapes + small-size snapping recolored from the active theme palette by the existing renderer; theme.toml [cursors] name = "Tint"/"Tint Arc"/"Tint Tail" resolves through the existing named-set path. Cursor Studio plugin skipped (6.7 MB, 266-theme/176 MB download catalog, Omarchy state/hook paths and duplicate cursor manager); no new config paths.
 # New feature unit (2026-12-27): port upstream PR #8720's theme cursor
 # support (Omarchy 4): vector cursor sets rendered in the active theme's

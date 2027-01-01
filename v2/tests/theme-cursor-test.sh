@@ -185,6 +185,45 @@ arc3="$(<"$STATE3/cursors.theme")"
 run_cursor_env "$HOME3" hexciri-cursors set "Tint Tail"
 tail3="$(<"$STATE3/cursors.theme")"
 [[ "$(<"$STATE3/cursors.name")" == "tint-tail" && $tail3 != "$arc3" && $tail3 != "$tint_tokyo" ]] || fail "Tint Tail pick failed"
+# 7. Appearance > Cursor menu provider: curated rows plus the current custom
+#    cursor, set through hexciri-cursors without touching the custom theme.
+node - "$FORK_OUT" <<'JS' || fail "Appearance > Cursor menu provider missing from menu jsonc"
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const root = process.argv[2]
+const model = require(path.join(root, 'shell/plugins/menu/MenuModel.js'))
+const raw = fs.readFileSync(path.join(root, 'default/hexciri/hexciri-menu.jsonc'), 'utf8')
+const rows = model.parseMenuJsonc(raw)
+const entry = rows.find(row => row.id === 'appearance.cursor')
+assert(entry && entry.kind === 'menu' && entry.providerSpec, 'appearance.cursor provider entry missing')
+assert.equal(entry.label, 'Cursor')
+assert.equal(entry.providerSpec.command, 'hexciri-cursors menu')
+assert.equal(entry.providerSpec.action, 'hexciri-cursors set')
+assert.equal(entry.providerSpec.volatile, true)
+JS
+menu_out="$(run_cursor_env "$HOME2" hexciri-cursors menu)"
+[[ $(printf '%s\n' "$menu_out" | wc -l) -eq 5 ]] || fail "custom cursor menu should list four curated rows plus current"
+for _line in \
+  $'Kite\tkite\tFuture-dark-cursors' \
+  $'Tint\ttint\tFuture-dark-cursors' \
+  $'Tint Arc\ttint-arc\tFuture-dark-cursors' \
+  $'Tint Tail\ttint-tail\tFuture-dark-cursors' \
+  $'Current: Future Dark Cursors\tFuture-dark-cursors\tFuture-dark-cursors'; do
+  printf '%s\n' "$menu_out" | grep -Fxq "$_line" || fail "menu row missing: $_line"
+done
+unset _line
+run_cursor_env "$HOME2" hexciri-cursors set tint
+[[ "$(<"$HOME2/.local/state/hexciri/current/cursors.name")" == "tint" ]] || fail "menu action did not set tint"
+[[ -f "$HOME2/.icons/Future-dark-cursors/index.theme" && -s "$HOME2/.icons/Future-dark-cursors/cursors/default" ]] || fail "custom cursor was not preserved after menu set"
+run_cursor_env "$HOME2" hexciri-cursors list | grep -Fqx 'Future Dark Cursors' || fail "custom cursor left the cursor list"
+run_cursor_env "$HOME2" hexciri-cursors set Future-dark-cursors
+[[ "$(<"$HOME2/.local/state/hexciri/current/cursors.name")" == "Future-dark-cursors" ]] || fail "custom cursor could not be reselected"
+menu_kite_out="$(run_cursor_env "$HOME3" hexciri-cursors menu)"
+[[ $(printf '%s\n' "$menu_kite_out" | wc -l) -eq 4 ]] || fail "curated cursor should have four menu rows"
+printf '%s\n' "$menu_kite_out" | grep -Fxq $'Tint Tail\ttint-tail\ttint-tail' || fail "curated current row not marked"
+pass "Appearance > Cursor lists curated cursors and current custom cursor"
+
 # Live cursor handoff: without headless mode, a theme switch re-applies the
 # recolored Tint theme to Hyprland and GSettings through the desktop helpers.
 mkdir -p "$TMP/livebin"

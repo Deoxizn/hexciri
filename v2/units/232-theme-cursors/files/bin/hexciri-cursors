@@ -8,8 +8,9 @@
 # omarchy:subcommand=remove [name] — Remove a cursor set of your own
 # omarchy:examples=hexciri cursors set Kite | hexciri cursors install https://github.com/example/hexciri-example-cursors.git
 
-# The menu also uses `switcher`, and hexciri-theme-set-cursors uses `refresh`.
-# One lock covers the selection, rendering, publication and live handoff.
+# The menu also uses `menu` and `switcher`, and hexciri-theme-set-cursors uses
+# `refresh`. One lock covers the selection, rendering, publication and live
+# handoff.
 
 import fcntl
 import os
@@ -31,6 +32,9 @@ THEMED = CURRENT / "theme/cursors"
 NAMED = CURRENT / "theme/unpacked/cursors"
 # Where libXcursor and Hyprland look for cursor themes, first match wins.
 ROOTS = (ICONS, HOME/".icons", Path("/usr/local/share/icons"), Path("/usr/share/icons"))
+# Curated rows in Appearance > Cursor. A custom/current choice outside these is
+# appended by the menu provider so it stays visible and selectable.
+MENU_CURSORS = ("kite", "tint", "tint-arc", "tint-tail")
 # Installed theme names reach hyprctl, Lua and the environment: keep them plain.
 THEME = re.compile("[A-Za-z0-9][A-Za-z0-9._+-]{0,99}")
 
@@ -164,6 +168,15 @@ def pick(name, theme=None):
   if shown != theme:
     subprocess.run(["hexciri-notification-send", "-u", "low", "-g", "󰍽", ask(*"hexciri-i18n cursors.themed".split()), ask(*"hexciri-i18n cursors.themedBody".split())])
 
+def menu_rows():
+  now = current()
+  available = {key(name): name for name in choices()}
+  for name in MENU_CURSORS:
+    if key(name) in available:
+      print(f"{label(name)}\t{name}\t{now}")
+  if now not in MENU_CURSORS and key(now) in available:
+    print(f"Current: {label(now)}\t{now}\t{now}")
+
 def switcher():
   cache = Path(os.getenv("XDG_CACHE_HOME") or Path.home()/".cache") / "hexciri/cursors-selector"
   cache.mkdir(parents=True, exist_ok=True)
@@ -254,7 +267,7 @@ def ask_remove():
   return ask("hexciri-menu-select", ask(*"hexciri-i18n cursors.removeExtraTitle".split()), *names, "--", "--width", "520", "--maxheight", "520")
 
 def main(action, arg=""):
-  require(action in ("list", "current", "set", "install", "remove", "switcher", "refresh"), f"Unknown command: {action}")
+  require(action in ("list", "current", "set", "install", "remove", "menu", "switcher", "refresh"), f"Unknown command: {action}")
   if not arg and action in ("install", "remove"):
     arg = ask_url() if action == "install" else ask_remove()
     if not arg:
@@ -265,6 +278,8 @@ def main(action, arg=""):
       print(label(name))
   elif action == "current":
     print(current() if arg == "--id" else label(current()))
+  elif action == "menu":
+    menu_rows()
   elif action == "switcher":
     switcher()
   elif action == "install":
@@ -284,7 +299,7 @@ def main(action, arg=""):
           pick("kite")
 
 try:
-  require(2 <= len(sys.argv) <= 3, "Usage: hexciri cursors list|current|set|install|remove [name]")
+  require(2 <= len(sys.argv) <= 3, "Usage: hexciri cursors list|current|set|install|remove|menu|switcher|refresh [name]")
   main(*sys.argv[1:])
 except INVALID as e:
   sys.exit(f"hexciri cursors: {e}")
