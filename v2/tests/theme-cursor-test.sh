@@ -139,4 +139,84 @@ run_cursor_env "$HOME2" hexciri-theme-set-cursors
 [[ "$(cat "$state2/cursors.theme")" == "Future-dark-cursors" ]] || fail "adopted cursor theme should survive a palette change"
 pass "a lone legacy ~/.icons cursor theme is adopted and survives theme changes"
 
+# 6. Built-in Tint families render in theme colors, follow a theme switch,
+#    and can be named by theme.toml [cursors] without changing the user pick.
+HOME3="$TMP/tint"
+STATE3="$HOME3/.local/state/hexciri/current"
+mkdir -p "$STATE3/theme/unpacked"
+cp "$FORK_OUT/themes/tokyo-night/colors.toml" "$STATE3/theme/colors.toml"
+run_cursor_env "$HOME3" hexciri-cursors list | grep -Fxq 'Tint' || fail "Tint family not listed"
+run_cursor_env "$HOME3" hexciri-cursors list | grep -Fxq 'Tint Arc' || fail "Tint Arc family not listed"
+run_cursor_env "$HOME3" hexciri-cursors list | grep -Fxq 'Tint Tail' || fail "Tint Tail family not listed"
+run_cursor_env "$HOME3" hexciri-cursors set Kite
+kite3="$(<"$STATE3/cursors.theme")"
+printf 'Tint\n' >"$STATE3/theme/unpacked/cursors"
+run_cursor_env "$HOME3" hexciri-theme-set-cursors
+named3="$(<"$STATE3/cursors.theme")"
+[[ $named3 != "$kite3" && "$(run_cursor_env "$HOME3" hexciri-cursors current --id)" == "kite" ]] || fail "theme.toml Tint name did not show while keeping Kite pick"
+icons3="$HOME3/.local/share/icons"
+tint_names=$(find "$icons3/$named3/cursors" -mindepth 1 -maxdepth 1 | wc -l)
+[[ $tint_names -eq 147 ]] || fail "Tint cursor theme has $tint_names names, want 147"
+[[ -s "$icons3/$named3/cursors/default" && -s "$icons3/$named3/cursors/up-arrow" && -L "$icons3/$named3/cursors/up_arrow" ]] || fail "Tint shapes/aliases missing"
+[[ "$(readlink "$icons3/$named3/cursors/up_arrow")" == "up-arrow" ]] || fail "Tint up_arrow alias wrong"
+cp "$FORK_OUT/themes/rose-pine/colors.toml" "$STATE3/theme/colors.toml"
+run_cursor_env "$HOME3" hexciri-theme-set-cursors
+named_rose="$(<"$STATE3/cursors.theme")"
+[[ $named_rose != "$named3" ]] || fail "theme.toml Tint cursor did not recolor on theme switch"
+! cmp -s "$icons3/$named3/cursors/default" "$icons3/$named_rose/cursors/default" || fail "Tint cursor pixels did not change on theme switch"
+cp "$FORK_OUT/themes/tokyo-night/colors.toml" "$STATE3/theme/colors.toml"
+rm -rf "$STATE3/theme/unpacked"
+run_cursor_env "$HOME3" hexciri-theme-set-cursors
+[[ "$(<"$STATE3/cursors.theme")" == "$kite3" ]] || fail "removing theme.toml cursor name did not restore user pick"
+run_cursor_env "$HOME3" hexciri-cursors set Tint
+tint_tokyo="$(<"$STATE3/cursors.theme")"
+[[ "$(<"$STATE3/cursors.name")" == "tint" && $tint_tokyo != "$kite3" ]] || fail "Tint pick not saved"
+cp "$FORK_OUT/themes/rose-pine/colors.toml" "$STATE3/theme/colors.toml"
+run_cursor_env "$HOME3" hexciri-theme-set-cursors
+tint_rose="$(<"$STATE3/cursors.theme")"
+[[ $tint_rose != "$tint_tokyo" ]] || fail "Tint pick did not recolor on theme switch"
+! cmp -s "$icons3/$tint_tokyo/cursors/default" "$icons3/$tint_rose/cursors/default" || fail "Tint pick pixels did not change on theme switch"
+cp "$FORK_OUT/themes/tokyo-night/colors.toml" "$STATE3/theme/colors.toml"
+run_cursor_env "$HOME3" hexciri-cursors set Tint
+[[ "$(<"$STATE3/cursors.theme")" == "$tint_tokyo" ]] || fail "Tint Tokyo Night cache not reused"
+run_cursor_env "$HOME3" hexciri-cursors set "Tint Arc"
+arc3="$(<"$STATE3/cursors.theme")"
+[[ "$(<"$STATE3/cursors.name")" == "tint-arc" && $arc3 != "$tint_tokyo" ]] || fail "Tint Arc pick failed"
+run_cursor_env "$HOME3" hexciri-cursors set "Tint Tail"
+tail3="$(<"$STATE3/cursors.theme")"
+[[ "$(<"$STATE3/cursors.name")" == "tint-tail" && $tail3 != "$arc3" && $tail3 != "$tint_tokyo" ]] || fail "Tint Tail pick failed"
+# Live cursor handoff: without headless mode, a theme switch re-applies the
+# recolored Tint theme to Hyprland and GSettings through the desktop helpers.
+mkdir -p "$TMP/livebin"
+for _cmd in hyprctl gsettings dbus-update-activation-environment xrdb flatpak; do
+  cat >"$TMP/livebin/$_cmd" <<EOF
+#!/bin/sh
+printf '%s %s\n' "$_cmd" "\$*" >>"$TMP/live.log"
+EOF
+  chmod +x "$TMP/livebin/$_cmd"
+done
+unset _cmd
+run_live_cursor_env() {
+  env HOME="$HOME3" \
+    XDG_DATA_HOME="$HOME3/.local/share" \
+    XDG_CONFIG_HOME="$HOME3/.config" \
+    XDG_CACHE_HOME="$HOME3/.cache" \
+    XDG_STATE_HOME="$HOME3/.local/state" \
+    HEXCIRI_PATH="$FORK_OUT" \
+    HYPRLAND_INSTANCE_SIGNATURE=test \
+    DBUS_SESSION_BUS_ADDRESS=unix:path="$TMP/fake-bus" \
+    DISPLAY=:0 \
+    PATH="$TMP/livebin:$FORK_OUT/bin:/usr/bin:/bin" \
+    "$@"
+}
+run_cursor_env "$HOME3" hexciri-cursors set Tint
+cp "$FORK_OUT/themes/rose-pine/colors.toml" "$STATE3/theme/colors.toml"
+: >"$TMP/live.log"
+run_live_cursor_env hexciri-theme-set-cursors
+[[ "$(<"$STATE3/cursors.theme")" == "$tint_rose" ]] || fail "live theme switch did not select recolored Tint theme"
+grep -Fq "hyprctl setcursor $tint_rose 24" "$TMP/live.log" || fail "live Hyprland cursor handoff missing recolored Tint"
+grep -Fq "gsettings set org.gnome.desktop.interface cursor-theme $tint_rose" "$TMP/live.log" || fail "live GSettings cursor handoff missing recolored Tint"
+grep -Fq "dbus-update-activation-environment --systemd" "$TMP/live.log" || fail "live activation environment not updated"
+pass "built-in Tint families match theme colors, theme.toml [cursors] names, and live switch handoff"
+
 echo "theme-cursor test passed"

@@ -29,7 +29,16 @@ chmod 755 "$FORK_OUT/bin/hexciri-cursors" "$FORK_OUT/bin/hexciri-theme-set-curso
 for _set in arcade kite monolith; do
   [ -f "$FORK_OUT/default/cursors/sets/$_set/cursors.toml" ] || unit_die "$UNIT_ID" "cursor set missing: $_set"
 done
+for _set in tint tint-arc tint-tail; do
+  [ -f "$FORK_OUT/default/cursors/sets/$_set/tint.toml" ] || unit_die "$UNIT_ID" "Tint cursor set missing: $_set"
+done
 unset _set
+for _py in tint.py tint_shapes.py tint_snap.py; do
+  [ -f "$FORK_OUT/default/cursors/$_py" ] || unit_die "$UNIT_ID" "Tint cursor renderer missing: $_py"
+  python3 -c "import ast; ast.parse(open('$FORK_OUT/default/cursors/$_py').read())" || unit_die "$UNIT_ID" "Tint cursor $_py syntax failed"
+done
+[ -f "$FORK_OUT/default/cursors/TINT-LICENSE" ] || unit_die "$UNIT_ID" "Tint license missing"
+unset _py
 bash -n "$FORK_OUT/bin/hexciri-theme-set-cursors" || unit_die "$UNIT_ID" "hexciri-theme-set-cursors fails bash -n"
 python3 -c "import ast; ast.parse(open('$FORK_OUT/bin/hexciri-cursors').read())" || unit_die "$UNIT_ID" "hexciri-cursors syntax failed"
 python3 -c "import ast; ast.parse(open('$FORK_OUT/default/cursors/render.py').read())" || unit_die "$UNIT_ID" "render.py syntax failed"

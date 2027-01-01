@@ -17,6 +17,8 @@ import gi
 gi.require_version("Rsvg", "2.0")
 from gi.repository import GLib, Rsvg
 
+import tint as tint_cursors
+
 INVALID = (ValueError, OSError, ET.ParseError, GLib.Error, RecursionError, subprocess.CalledProcessError)
 
 HOME = Path.home()
@@ -77,6 +79,10 @@ def contrast(first, second):
   low, high = sorted((luminance(first), luminance(second)))
   return (high+.05) / (low+.05)
 
+def rgb_distance(first, second):
+  channels = (tuple(int(color[i:i+2], 16) for i in (1, 3, 5)) for color in (first, second))
+  return sum((a-b)**2 for a, b in zip(*channels)) ** .5
+
 def palette(theme):
   rows = subprocess.check_output(["hexciri-theme-color", "--file", theme / "colors.toml", "--all"], text=True)
   colors = dict(row.split("\t", 1) for row in rows.splitlines())
@@ -90,7 +96,18 @@ def palette(theme):
   while contrast(accent, edge) < 4.5:
     pairs = zip(bytes.fromhex(accent[1:]), bytes.fromhex(body[1:]))
     accent = "#" + bytes((a + b) // 2 for a, b in pairs).hex()
-  return {"body": body, "edge": edge, "accent": accent}
+  # Tint draws the cursor in the accent, the foreground facet and the
+  # background outline. If the theme's accent equals its foreground, pick a
+  # distinct named theme color for the cursor fill, as Tint itself does.
+  tint = accent
+  if rgb_distance(accent, body) < 30:
+    for name in ("blue", "cyan", "magenta", "green", "orange", "yellow", "red"):
+      candidate = colors.get(name, "")
+      if (re.fullmatch("#[0-9a-fA-F]{6}", candidate)
+          and rgb_distance(candidate, body) >= 30 and rgb_distance(candidate, edge) >= 30):
+        tint = candidate
+        break
+  return {"body": body, "edge": edge, "accent": accent, "tint": tint}
 
 # Rebuild a new document from a small drawing vocabulary. The XML parser
 # never sees declarations, entities, processing instructions or non-ASCII.
@@ -136,7 +153,9 @@ def sources(folder, colors):
   spec = tomllib.loads(files.pop("cursors.toml", b"").decode())
   require("default" in spec and spec.keys() <= ALIASES.keys(), "Unknown shape or missing default")
   digest = hashlib.sha256(Path(__file__).read_bytes())
-  digest.update(str(colors).encode())
+  # Keep the historical digest shape so existing caches stay valid when the
+  # palette dict gained Tint's additional accent key.
+  digest.update(str({"body": colors["body"], "edge": colors["edge"], "accent": colors["accent"]}).encode())
   frames = {}
   count = 0
   for name, values in spec.items():
@@ -168,22 +187,65 @@ def raster(handle, size):
   require(pixels[3::4].count(255) >= 8, "Empty cursor frame")
   return pixels
 
+def pack_xcursor(entries):
+  # libXcursor's little-endian TOC followed by premultiplied ARGB32 chunks.
+  # entries holds (nominal size, hotspot x, hotspot y, delay, pixels).
+  kind = 0xfffd0002
+  count = len(entries)
+  header = bytearray(struct.pack("<4sIII", b"Xcur", 16, 0x10000, count))
+  table = bytearray()
+  data = bytearray()
+  offset = 16 + 12*count
+  for size, x, y, delay, pixels in entries:
+    table.extend(struct.pack("<III", kind, size, offset + len(data)))
+    data.extend(struct.pack("<9I", 36, kind, size, 1, size, size, x, y, delay))
+    data.extend(pixels)
+  return header + table + data
+
 def encode(x, y, delay, images, colors):
   images = [drawing(raw, colors) for raw in images]
-  # libXcursor's little-endian TOC followed by premultiplied ARGB32 chunks.
-  kind = 0xfffd0002
-  count = len(SIZES) * len(images)
-  header = bytearray(struct.pack("<4sIII", b"Xcur", 16, 0x10000, count))
-  data = bytearray()
+  entries = []
   for size in SIZES:
     for image in images:
-      header.extend(struct.pack("<III", kind, size, 16 + 12*count + len(data)))
-      data.extend(struct.pack("<9I", 36, kind, size, 1, size, size, round(x*size/24), round(y*size/24), delay))
-      data.extend(raster(image, size))
-  return header + data
+      entries.append((size, round(x*size/24), round(y*size/24), delay, raster(image, size)))
+  return pack_xcursor(entries)
+
+def tint_style(folder):
+  if folder.parent != STOCK:
+    return None
+  marker = folder / "tint.toml"
+  if marker.is_symlink() or not marker.is_file():
+    return None
+  try:
+    family = tomllib.loads(marker.read_text()).get("family")
+  except (OSError, tomllib.TOMLDecodeError):
+    return None
+  return tint_cursors.FAMILIES.get(family)
+
+def tint_name(style, colors):
+  digest = hashlib.sha256(Path(__file__).read_bytes())
+  digest.update(tint_cursors.source_bytes())
+  digest.update(str(style).encode())
+  digest.update(str({key: colors[key] for key in ("body", "edge", "accent", "tint")}).encode())
+  return "Hexciri-" + digest.hexdigest()[:20]
+
+def encode_tint(style, key, colors):
+  palette = tint_cursors.colors(colors)
+  entries = []
+  for size in SIZES:
+    hot, delay, sources = tint_cursors.images(style, key, size, palette)
+    for source in sources:
+      handle = Rsvg.Handle.new_from_data(source.encode())
+      entries.append((size, hot[0], hot[1], delay, raster(handle, size)))
+  return pack_xcursor(entries)
 
 def render(folder, colors):
-  frames, name = sources(folder, colors)
+  style = tint_style(folder)
+  frames = {}
+  if style is None:
+    frames, name = sources(folder, colors)
+  else:
+    name = tint_name(style, colors)
   target = ICONS / name
   if not target.exists():
     ICONS.mkdir(parents=True, exist_ok=True)
@@ -191,23 +253,32 @@ def render(folder, colors):
       stage = Path(tmp) / name
       dest = stage / "cursors"
       dest.mkdir(parents=True)
-      for shape, aliases in ALIASES.items():
-        path = dest / shape
-        if shape in frames:
-          path.write_bytes(encode(*frames[shape], colors))
-        else:
-          fallback = ADWAITA / shape
-          if fallback.is_file():
-            shutil.copyfile(fallback, path)
+      if style is None:
+        for shape, aliases in ALIASES.items():
+          path = dest / shape
+          if shape in frames:
+            path.write_bytes(encode(*frames[shape], colors))
           else:
-            path.symlink_to("default")
-        for alias in aliases.split():
-          (dest / alias).symlink_to(shape)
+            fallback = ADWAITA / shape
+            if fallback.is_file():
+              shutil.copyfile(fallback, path)
+            else:
+              path.symlink_to("default")
+          for alias in aliases.split():
+            (dest / alias).symlink_to(shape)
+      else:
+        for key, names in tint_cursors.NAMES.items():
+          (dest / names[0]).write_bytes(encode_tint(style, key, colors))
+          for alias in names[1:]:
+            (dest / alias).symlink_to(names[0])
       (stage / "index.theme").write_text(f"[Icon Theme]\nName={name}\nInherits=Adwaita\n")
       (stage / ".hexciri-cursor").touch()
       stage.rename(target)
+  expected = ALIASES if style is None else [
+    name for names in tint_cursors.NAMES.values() for name in names
+  ]
   require(not target.is_symlink() and (target / ".hexciri-cursor").is_file() and
-          all((target / "cursors" / shape).is_file() for shape in ALIASES), "Invalid cursor cache")
+          all((target / "cursors" / shape).is_file() for shape in expected), "Invalid cursor cache")
   target.touch()
   # Only retire our own completed renders, leaving recently used themes
   # available to processes which still have an older name.
@@ -241,13 +312,18 @@ def shape_file(cursors, shape):
 def preview(folder, colors, output, cursors=ADWAITA):
   # Use the same images applications will see: a set's own drawings, then the
   # theme's files (Adwaita's for a set), then Adwaita's arrow.
-  frames = sources(folder, colors)[0] if folder else {}
+  style = tint_style(folder) if folder else None
+  frames = {} if style is not None else (sources(folder, colors)[0] if folder else {})
   sheet = cairo.ImageSurface(cairo.FORMAT_ARGB32, 768, 432)
   ctx = cairo.Context(sheet)
   ctx.set_source_rgb(*(int(colors["edge"][i:i+2], 16)/255 for i in (1, 3, 5)))
   ctx.paint()
   for i, shape in enumerate(("default", "pointer", "text", "grab", "move", "copy", "zoom-in", "wait")):
-    if shape in frames:
+    if style is not None and shape in tint_cursors.PREVIEW:
+      w = h = 96
+      svg = tint_cursors.preview_svg(style, tint_cursors.PREVIEW[shape], colors)
+      pixels = bytearray(raster(Rsvg.Handle.new_from_data(svg.encode()), w))
+    elif shape in frames:
       w = h = 96
       pixels = bytearray(raster(drawing(frames[shape][3][0], colors), w))
     else:

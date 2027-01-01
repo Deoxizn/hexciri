@@ -172,6 +172,9 @@ background = "background"
 selected_background = "accent magenta 0deg"
 shadow_alpha = 0.5
 
+[cursors]
+name = "Tint"
+
 [dark.colors]
 background = "#1a1b26"
 foreground = "#c0caf5"
@@ -208,6 +211,7 @@ fi
 grep -Fxq 'mode = "dark"' "$STATE_CURRENT/theme/colors.toml" || fail "dark mode not written to colors.toml"
 grep -Fxq 'background = "#1a1b26"' "$STATE_CURRENT/theme/colors.toml" || fail "dark background not unpacked"
 [ "$(cat "$STATE_CURRENT/theme/unpacked/layout" 2>/dev/null)" = "floating" ] || fail "unpacked layout missing"
+[ "$(cat "$STATE_CURRENT/theme/unpacked/cursors" 2>/dev/null)" = "Tint" ] || fail "unpacked theme cursors missing"
 grep -Fxq 'background_opacity 0.9' "$STATE_CURRENT/theme/unpacked/settings/kitty.conf" || fail "terminal opacity not unpacked"
 grep -Fq 'background_blur 20' "$STATE_CURRENT/theme/unpacked/settings/kitty.conf" || fail "terminal blur not unpacked"
 grep -Fq 'background_opacity 0.9' "$STATE_CURRENT/theme/kitty.conf" || fail "theme.toml terminal setting did not reach the generated kitty.conf"
