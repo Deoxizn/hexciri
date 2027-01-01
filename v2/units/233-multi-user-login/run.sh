@@ -40,6 +40,8 @@ bash -n "$INSTALLER_DIR/install.sh" || unit_die "$UNIT_ID" "install.sh fails bas
 
 if command -v luac >/dev/null 2>&1; then
   luac -p "$FORK_OUT/default/splash/greeter.lua" || unit_die "$UNIT_ID" "greeter.lua syntax failed"
+  luac -p "$FORK_OUT/default/hypr/monitor-login.lua" || unit_die "$UNIT_ID" "monitor-login.lua syntax failed"
+  luac -p "$FORK_OUT/default/hypr/toggles.lua" || unit_die "$UNIT_ID" "toggles.lua syntax failed"
 fi
 
 for _j in "$FORK_OUT/default/i18n/en/cli.json" "$FORK_OUT/default/i18n/en/menu.json" "$FORK_OUT/default/i18n/en/shell.json" "$FORK_OUT/config/shell.json" "$FORK_OUT/shell/plugins/panels/people/manifest.json"; do
@@ -95,6 +97,8 @@ grep -Fq 'Press Enter on an empty password to use the fingerprint reader' "$FORK
   || unit_die "$UNIT_ID" "unit 207 fingerprint hint missing from greeter.qml"
 grep -Fq 'pam_permit.so' "$FORK_OUT/etc/pam.d/greetd-greeter" \
   || unit_die "$UNIT_ID" "unit 179 pam_permit.so missing from greetd-greeter"
+grep -Fq '/usr/share/hexciri/bin/hexciri-login-monitors' "$FORK_OUT/etc/pam.d/greetd-greeter" \
+  || unit_die "$UNIT_ID" "Stage 3 hexciri-login-monitors missing from greetd-greeter"
 grep -Fq 'hexciri-greeter-fingerprint-skip' "$FORK_OUT/etc/pam.d/hexciri-login" \
   || unit_die "$UNIT_ID" "unit 180 fingerprint skip gate missing from hexciri-login"
 
