@@ -23,3 +23,8 @@ for _b in "$UNIT_DIR"/edits/block*.py; do
 done
 unset _b
 info "  reclaim-workspaces: workspaces orphaned by an unplug are reclaimed to the focused monitor (PR #20185)"
+if command -v luac >/dev/null 2>&1; then
+  luac -p "$FORK_OUT/default/hypr/monitor-workspaces.lua" || unit_die "$UNIT_ID" "monitor-workspaces.lua syntax failed"
+fi
+grep -qF 'local function clear_pending_removal(name)' "$FORK_OUT/default/hypr/monitor-workspaces.lua" \
+  || unit_die "$UNIT_ID" "monitor-workspaces.lua missing clear_pending_removal definition"

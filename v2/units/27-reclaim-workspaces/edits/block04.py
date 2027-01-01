@@ -22,7 +22,7 @@ def edit(path, old, new, label):
 
 edit('default/hypr/monitor-workspaces.lua',
      '-- Connector -> identity for the monitors plugged in now.\nlocal current = {}\n\nlocal function load_blocks()\n  local file = io.open(STATE_FILE, "r")\n  if not file then\n',
-     '-- Connector -> identity for the monitors plugged in now.\nlocal current = {}\n\n-- Connector -> callback for the latest deferred removal.\nlocal pending_removals = {}\n\nlocal function load_blocks()\n  local file = io.open(STATE_FILE, "r")\n  if not file then\n',
+     '-- Connector -> identity for the monitors plugged in now.\nlocal current = {}\n\n-- Connector -> callback for the latest deferred removal.\nlocal pending_removals = {}\n\nlocal function clear_pending_removal(name)\n  if name then\n    pending_removals[name] = nil\n  end\nend\n\nlocal function load_blocks()\n  local file = io.open(STATE_FILE, "r")\n  if not file then\n',
      'default/hypr/monitor-workspaces.lua hunk 1')
 
 edit('default/hypr/monitor-workspaces.lua',
