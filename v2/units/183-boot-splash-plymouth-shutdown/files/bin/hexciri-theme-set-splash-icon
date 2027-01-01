@@ -1,22 +1,23 @@
 #!/usr/bin/python3 -I
 
 # hexciri:summary=Render the themed Hexciri shutdown icon PNG
-# hexciri:args=<accent> <output>
+# hexciri:args=<accent> <output> [logo_path]
 # hexciri:hidden=true
 
-# Port of the upstream shutdown-icon renderer (Omarchy 4.6.0): the same
-# pure-Python PNG writer and five-band shading, but the mark is the Hexciri
-# wordmark (Devi's block art, logo.txt / default/splash/ui/Logo.qml) instead
-# of upstream's 15x15 Omarchy mark. Same band curve as Logo.qml, so the
-# login screen and the shutdown splash show the same mark in the same
-# shades. Characters: full, lower/upper/left/right half block.
+# Pure-Python PNG writer using the five-band shading curve from Logo.qml.
+# Reads the published custom screensaver wordmark (/var/lib/hexciri/login/logo.txt
+# or the optional 3rd argument) and falls back to the default HEXCIRI block art
+# when absent or empty. Supports full, half-block, and light/medium/dark shade
+# glyphs (░ ▒ ▓).
 import colorsys
+import os
 import re
 import struct
 import sys
 import zlib
 
-ROWS = (
+DEFAULT_LOGO_PATH = "/var/lib/hexciri/login/logo.txt"
+DEFAULT_ROWS = (
     ' ▄  █ ▄███▄      ▄  ▄█▄    ▄█ █▄▄▄▄ ▄█',
     '█   █ █▀   ▀ ▀▄   █ █▀ ▀▄  ██ █  ▄▀ ██',
     '██▀▀█ ██▄▄     █ ▀  █   ▀  ██ █▀▀▌  ██',
@@ -24,11 +25,32 @@ ROWS = (
     '   █  ▀███▀  █   ▀▄ ▀███▀   ▐   █    ▐',
     '  ▀           ▀                ▀',
 )
-BAND_FOR_ROW = (0, 1, 2, 2, 3, 4)
-BLOCK_SIZE = 12
 
 
-def shade_bands(accent_hex: str) -> list[bytes]:
+def load_rows(logo_path: str) -> tuple[str, ...]:
+  if logo_path and os.path.isfile(logo_path):
+    try:
+      with open(logo_path, "r", encoding="utf-8", errors="replace") as fh:
+        raw = fh.read(16384)
+      lines = raw.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+      while lines and lines[0].strip() == "":
+        lines.pop(0)
+      while lines and lines[-1].strip() == "":
+        lines.pop()
+      if 1 <= len(lines) <= 40 and max(len(r) for r in lines) <= 200:
+        return tuple(lines)
+    except OSError:
+      pass
+  return DEFAULT_ROWS
+
+
+def band_for_row(row_index: int, total_rows: int) -> int:
+  if total_rows == 6:
+    return (0, 1, 2, 2, 3, 4)[row_index]
+  return min(4, (row_index * 5) // max(1, total_rows))
+
+
+def shade_bands(accent_hex: str) -> list[tuple[int, int, int]]:
   r = int(accent_hex[0:2], 16) / 255.0
   g = int(accent_hex[2:4], 16) / 255.0
   b = int(accent_hex[4:6], 16) / 255.0
@@ -49,7 +71,7 @@ def shade_bands(accent_hex: str) -> list[bytes]:
   bands = []
   for li, si in zip(lightnesses, saturations):
     rr, gg, bb = colorsys.hls_to_rgb(h, li, si)
-    bands.append(bytes((round(rr * 255), round(gg * 255), round(bb * 255))))
+    bands.append((round(rr * 255), round(gg * 255), round(bb * 255)))
   return bands
 
 
@@ -62,41 +84,52 @@ def png_chunk(tag: bytes, data: bytes) -> bytes:
   )
 
 
-def cell_fills(ch: str):
-  """(x0, y0, x1, y1) pixel rect inside a BLOCK_SIZE cell, or None."""
-  b = BLOCK_SIZE
+def scale_rgb(rgb: tuple[int, int, int], factor: float) -> bytes:
+  return bytes((round(rgb[0] * factor), round(rgb[1] * factor), round(rgb[2] * factor)))
+
+
+def cell_spec(ch: str, block_size: int):
+  """Return (x0, y0, x1, y1, shade_factor) inside a block_size cell, or None."""
+  b = block_size
   h = b // 2
   return {
-      "\u2588": (0, 0, b, b),
-      "\u2584": (0, h, b, b),
-      "\u2580": (0, 0, b, h),
-      "\u258c": (0, 0, h, b),
-      "\u2590": (h, 0, b, b),
+      "\u2588": (0, 0, b, b, 1.0),
+      "\u2584": (0, h, b, b, 1.0),
+      "\u2580": (0, 0, b, h, 1.0),
+      "\u258c": (0, 0, h, b, 1.0),
+      "\u2590": (h, 0, b, b, 1.0),
+      "\u2593": (0, 0, b, b, 0.75),
+      "\u2592": (0, 0, b, b, 0.50),
+      "\u2591": (0, 0, b, b, 0.25),
       " ": None,
-  }.get(ch, (0, 0, b, b))
+  }.get(ch, (0, 0, b, b, 0.85))
 
 
-def render_png(accent_hex: str) -> bytes:
+def render_png(accent_hex: str, logo_path: str = DEFAULT_LOGO_PATH) -> bytes:
+  art_rows = load_rows(logo_path)
   bands = shade_bands(accent_hex)
-  width = max(len(row) for row in ROWS)
-  size_w, size_h = width * BLOCK_SIZE, len(ROWS) * BLOCK_SIZE
+  width = max(len(row) for row in art_rows)
+  block_size = max(4, min(12, 480 // max(width, 1)))
+  size_w, size_h = width * block_size, len(art_rows) * block_size
   black = b"\x00\x00\x00"
   rows = []
-  for row_index, pattern in enumerate(ROWS):
-    color = bands[BAND_FOR_ROW[row_index]]
+  n_rows = len(art_rows)
+  for row_index, pattern in enumerate(art_rows):
+    base_rgb = bands[band_for_row(row_index, n_rows)]
     pattern = pattern.ljust(width)
-    for py in range(BLOCK_SIZE):
+    for py in range(block_size):
       scanline = b""
       for ch in pattern:
-        fill = cell_fills(ch)
-        if fill is None:
-          scanline += black * BLOCK_SIZE
+        spec = cell_spec(ch, block_size)
+        if spec is None:
+          scanline += black * block_size
           continue
-        x0, y0, x1, y1 = fill
+        x0, y0, x1, y1, factor = spec
         if y0 <= py < y1:
-          scanline += color * (x1 - x0) + black * (BLOCK_SIZE - (x1 - x0))
+          color = scale_rgb(base_rgb, factor)
+          scanline += black * x0 + color * (x1 - x0) + black * (block_size - x1)
         else:
-          scanline += black * BLOCK_SIZE
+          scanline += black * block_size
       rows.append(b"\x00" + scanline)
 
   ihdr = struct.pack(">IIBBBBB", size_w, size_h, 8, 2, 0, 0, 0)
@@ -109,12 +142,13 @@ def render_png(accent_hex: str) -> bytes:
 
 
 def main() -> int:
-  if len(sys.argv) != 3:
-    print("Usage: hexciri-theme-set-splash-icon <accent> <output>", file=sys.stderr)
+  if len(sys.argv) not in (3, 4):
+    print("Usage: hexciri-theme-set-splash-icon <accent> <output> [logo_path]", file=sys.stderr)
     return 1
 
   accent_hex = sys.argv[1].lstrip("#").lower()
   output_path = sys.argv[2]
+  logo_path = sys.argv[3] if len(sys.argv) == 4 else DEFAULT_LOGO_PATH
 
   if not re.fullmatch(r"[0-9a-f]{6}", accent_hex):
     print(
@@ -124,7 +158,7 @@ def main() -> int:
     return 1
 
   with open(output_path, "wb") as fh:
-    fh.write(render_png(accent_hex))
+    fh.write(render_png(accent_hex, logo_path))
   return 0
 
 

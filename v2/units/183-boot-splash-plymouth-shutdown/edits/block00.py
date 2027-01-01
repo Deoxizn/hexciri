@@ -87,6 +87,40 @@ publish_shutdown_icon() {
 }
 
 install -d -m 0755 -o root -g root "$SYSTEM_DIR"
+
+# Publishes the caller's custom screensaver wordmark (~/.config/hexciri/branding/screensaver.txt)
+# to /var/lib/hexciri/login/logo.txt, read as the caller UID/GID so root never
+# follows user symlinks. Falls back to /usr/share/hexciri/logo.txt when absent
+# or empty. Runs before publish_shutdown_icon so Plymouth renders the same logo.
+publish_logo() {
+  local dest=$1 caller_uid="" caller_gid="" caller_home="" candidate="" content=""
+  caller_uid=${SUDO_UID:-${PKEXEC_UID:-}}
+  if [[ $caller_uid =~ ^[0-9]+$ ]] && (( caller_uid > 0 )); then
+    IFS=: read -r _ _ _ caller_gid _ caller_home _ < <(getent passwd "$caller_uid" || true)
+    if [[ -n $caller_home && $caller_gid =~ ^[0-9]+$ ]]; then
+      candidate="$caller_home/.config/hexciri/branding/screensaver.txt"
+      content=$(timeout 2 setpriv --reuid="$caller_uid" --regid="$caller_gid" --clear-groups \
+        bash -c '[[ -f $1 && ! -L $1 ]] && head -c 16384 "$1"' _ "$candidate" 2>/dev/null || true)
+    fi
+  elif [[ -f ${HOME:-/nonexistent}/.config/hexciri/branding/screensaver.txt && ! -L ${HOME:-/nonexistent}/.config/hexciri/branding/screensaver.txt ]]; then
+    content=$(head -c 16384 "$HOME/.config/hexciri/branding/screensaver.txt" 2>/dev/null || true)
+  fi
+  if [[ -z ${content//[[:space:]]/} ]] && [[ -f /usr/share/hexciri/logo.txt ]]; then
+    content=$(head -c 16384 /usr/share/hexciri/logo.txt 2>/dev/null || true)
+  fi
+  if [[ -z ${content//[[:space:]]/} ]]; then
+    rm -f "$dest"
+    return 0
+  fi
+  staged=$(mktemp "${dest%/*}/.${dest##*/}.XXXXXXXX") || return 1
+  printf '%s\n' "$content" >"$staged" || { discard_staged; return 1; }
+  chmod 0644 "$staged" || { discard_staged; return 1; }
+  mv -fT -- "$staged" "$dest" || { discard_staged; return 1; }
+  staged=""
+}
+
+publish_logo "$SYSTEM_DIR/logo.txt" || echo "hexciri-theme-set-splash-colors: cannot write $SYSTEM_DIR/logo.txt" >&2
+
 if ! publish_shutdown_icon "$3" "$SYSTEM_DIR/shutdown.png"; then
   echo "hexciri-theme-set-splash-colors: cannot write $SYSTEM_DIR/shutdown.png" >&2
   rm -f "$SYSTEM_DIR/shutdown.png"
@@ -102,12 +136,12 @@ edit("caller", "caller-icon-path",
 """,
      """SYSTEM_COPY=${HEXCIRI_SPLASH_COLORS_PATH:-/var/lib/hexciri/login/colors}
 SHUTDOWN_ICON=${SYSTEM_COPY%/*}/shutdown.png
+SYSTEM_LOGO=${SYSTEM_COPY%/*}/logo.txt
 """,
      "SHUTDOWN_ICON=${SYSTEM_COPY")
 
-# 5. The caller: skip the privileged write only when the colors AND the
-# shutdown icon are already in place, or a missing icon never triggers
-# a rewrite and the shutdown screen keeps the packaged fallback.
+# 5. The caller: skip the privileged write only when the colors, shutdown icon,
+# AND logo.txt all match what the writer would publish.
 edit("caller", "caller-skip-icon",
      """# Skip the privileged write when the colors are already in place: this must
 # match what the writer writes, or every theme change writes again.
@@ -116,15 +150,36 @@ if [[ -f $SYSTEM_COPY && $(<"$SYSTEM_COPY") == "$expected" ]]; then
   exit 0
 fi
 """,
-     """# Skip the privileged write when the colors and the shutdown icon are
-# already in place: this must match what the writer writes, or every theme
-# change writes again.
+     """# Skip the privileged write only when colors, shutdown icon, and logo.txt
+# are all already in place and match the caller's screensaver art (or default).
 expected="background=#$background"$'\\n'"foreground=#$foreground"$'\\n'"accent=#$accent"$'\\n'"error=#$error"
-if [[ -f $SYSTEM_COPY && -f $SHUTDOWN_ICON && $(<"$SYSTEM_COPY") == "$expected" ]]; then
+logo_src=""
+logo_content=""
+if [[ -f $HOME/.config/hexciri/branding/screensaver.txt && ! -L $HOME/.config/hexciri/branding/screensaver.txt ]]; then
+  logo_content=$(head -c 16384 "$HOME/.config/hexciri/branding/screensaver.txt" 2>/dev/null || true)
+  if [[ -n ${logo_content//[[:space:]]/} ]]; then
+    logo_src="$HOME/.config/hexciri/branding/screensaver.txt"
+  fi
+fi
+if [[ -z $logo_src && -f /usr/share/hexciri/logo.txt ]]; then
+  logo_content=$(head -c 16384 /usr/share/hexciri/logo.txt 2>/dev/null || true)
+  if [[ -n ${logo_content//[[:space:]]/} ]]; then
+    logo_src="/usr/share/hexciri/logo.txt"
+  fi
+fi
+logo_ok=0
+if [[ -z $logo_src ]]; then
+  logo_ok=1
+elif [[ -f $SYSTEM_LOGO ]]; then
+  if cmp -s <(printf '%s\\n' "$logo_content") "$SYSTEM_LOGO"; then
+    logo_ok=1
+  fi
+fi
+if [[ -f $SYSTEM_COPY && -f $SHUTDOWN_ICON && $logo_ok -eq 1 && $(<"$SYSTEM_COPY") == "$expected" ]]; then
   exit 0
 fi
 """,
-     "-f $SHUTDOWN_ICON")
+     "logo_ok=0")
 
 # 6. The dracut start hook: mask Plymouth's boot splash for this boot.
 # The plymouth package wants plymouth-start.service from sysinit.target,

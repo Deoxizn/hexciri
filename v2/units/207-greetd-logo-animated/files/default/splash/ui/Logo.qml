@@ -2,20 +2,17 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The Hexciri wordmark, Devi's block art from the installer (logo.txt),
-// drawn as text in the theme's accent, shaded into the same five bands
-// the shutdown icon used (Logo.qml upstream): the top row lightest, the
-// bottom row darkest. Six rows over 38 columns at a 0.6em advance,
-// so the height is width * 6 / (38 * 0.6). Bigger than the
-// terminal logo: the greeter draws it at up to 810px wide.
+// Splash / greetd wordmark: prefers the published custom screensaver art
+// (/var/lib/hexciri/login/logo.txt on the live login screen, or
+// /usr/lib/hexciri-splash/logo.txt baked into the dracut initramfs), falling
+// back to Devi's default HEXCIRI block art (logo.txt) when absent or empty.
+// Drawn in the theme's accent shaded into five bands from top to bottom.
 //
-// Animated variant (unit 207): the rows reveal top-to-bottom with a
-// TTFx "print" style fade-and-settle, driven by a one-shot
-// NumberAnimation. The animation never gates input or login: it runs
-// on load and the field is interactive from the first frame. A static
-// fallback is used when HEXCIRI_GREETER_LOGO_STATIC=1 is set or the
-// /var/lib/hexciri/login/logo-static flag exists (no animation, all
-// rows shown immediately). Theme colors come from the same bands.
+// Animated variant (unit 207): rows reveal top-to-bottom with a TTFx "print"
+// style fade-and-settle, driven by a one-shot NumberAnimation. The animation
+// never gates input or login. A static fallback is used when
+// HEXCIRI_GREETER_LOGO_STATIC=1 is set or /var/lib/hexciri/login/logo-static
+// exists.
 Item {
   id: logo
 
@@ -27,6 +24,20 @@ Item {
     printErrors: false
   }
 
+  FileView {
+    id: liveLogo
+    path: "/var/lib/hexciri/login/logo.txt"
+    blockLoading: true
+    printErrors: false
+  }
+
+  FileView {
+    id: initrdLogo
+    path: "/usr/lib/hexciri-splash/logo.txt"
+    blockLoading: true
+    printErrors: false
+  }
+
   // Static fallback: skip the reveal animation entirely.
   readonly property bool staticMode: {
     if ((Quickshell.env("HEXCIRI_GREETER_LOGO_STATIC") ?? "") === "1") return true
@@ -34,13 +45,52 @@ Item {
     return false
   }
 
-  readonly property int maxChars: 38
-  readonly property real aspect: 6 / (maxChars * 0.6)
+  readonly property var defaultRows: [
+      " ▄  █ ▄███▄      ▄  ▄█▄    ▄█ █▄▄▄▄ ▄█",
+      "█   █ █▀   ▀ ▀▄   █ █▀ ▀▄  ██ █  ▄▀ ██",
+      "██▀▀█ ██▄▄     █ ▀  █   ▀  ██ █▀▀▌  ██",
+      "█   █ █▄   ▄▀ ▄ █   █▄  ▄▀ ▐█ █  █  ▐█",
+      "   █  ▀███▀  █   ▀▄ ▀███▀   ▐   █    ▐",
+      "  ▀           ▀                ▀"
+  ]
+
+  function parseLogo(raw) {
+    if (!raw || typeof raw !== "string") return null
+    const lines = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n")
+    // Strip leading/trailing completely blank lines while preserving internal spacing.
+    while (lines.length > 0 && lines[0].trim() === "") lines.shift()
+    while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop()
+    if (lines.length === 0 || lines.length > 40) return null
+    let maxW = 0
+    for (let i = 0; i < lines.length; i++) {
+      const w = [...lines[i]].length
+      if (w > maxW) maxW = w
+    }
+    if (maxW === 0 || maxW > 200) return null
+    return lines
+  }
+
+  readonly property var rows: {
+    let custom = null
+    try { custom = parseLogo(liveLogo.text()) } catch (e) {}
+    if (custom) return custom
+    try { custom = parseLogo(initrdLogo.text()) } catch (e) {}
+    if (custom) return custom
+    return defaultRows
+  }
+
+  readonly property int maxChars: {
+    let maxW = 1
+    for (let i = 0; i < rows.length; i++) {
+      const w = [...rows[i]].length
+      if (w > maxW) maxW = w
+    }
+    return maxW
+  }
+  readonly property real aspect: rows.length / (maxChars * 0.6)
   readonly property real pixelSize: width / (maxChars * 0.6)
 
-  // Same five-step lightness and saturation curve as upstream Logo.qml,
-  // mapped onto this logo's 6 rows: row 0 band 0, row 1 band 1,
-  // rows 2-3 band 2, row 4 band 3, row 5 band 4.
+  // Same five-step lightness and saturation curve as upstream Logo.qml.
   readonly property var bands: {
     const h = color.hslHue < 0 ? 0 : color.hslHue
     const l = color.hslLightness
@@ -54,7 +104,13 @@ Item {
       Qt.hsla(h, s * 0.50, Math.max(0.18, mid * 0.38), 1)
     ]
   }
-  readonly property var bandForRow: [0, 1, 2, 2, 3, 4]
+  readonly property var bandForRow: {
+    const n = rows.length
+    if (n === 6) return [0, 1, 2, 2, 3, 4]
+    const out = []
+    for (let i = 0; i < n; i++) out.push(Math.min(4, Math.floor((i * 5) / Math.max(1, n))))
+    return out
+  }
 
   // The one font the splash uses (Splash.qml), at the same path.
   FontLoader {
@@ -62,20 +118,10 @@ Item {
     source: "file:///usr/share/fonts/noto/NotoSansMono-Regular.ttf"
   }
 
-  readonly property var rows: [
-      " ▄  █ ▄███▄      ▄  ▄█▄    ▄█ █▄▄▄▄ ▄█",
-      "█   █ █▀   ▀ ▀▄   █ █▀ ▀▄  ██ █  ▄▀ ██",
-      "██▀▀█ ██▄▄     █ ▀  █   ▀  ██ █▀▀▌  ██",
-      "█   █ █▄   ▄▀ ▄ █   █▄  ▄▀ ▐█ █  █  ▐█",
-      "   █  ▀███▀  █   ▀▄ ▀███▀   ▐   █    ▐",
-      "  ▀           ▀                ▀"
-  ]
-
   // Reveal progress, 0 -> 1. Static mode starts (and stays) at 1.
   property real reveal: staticMode ? 1 : 0
 
   // Continuous, seamless loop: reveal in, brief hold, reveal out, repeat.
-  // No pause between cycles; retriggered after display wake via startDelay.
   Timer {
     id: startDelay
     interval: 500

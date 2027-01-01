@@ -48,7 +48,7 @@ for _f in "$FORK_OUT/default/splash/shutdown-handoff" \
 done
 python3 -c "compile(open('$FORK_OUT/bin/hexciri-theme-set-splash-icon').read(), 'hexciri-theme-set-splash-icon', 'exec')" || die "py_compile failed on hexciri-theme-set-splash-icon"
 _TMP_ICON="$(mktemp)"
-"$FORK_OUT/bin/hexciri-theme-set-splash-icon" a8cd76 "$_TMP_ICON" || die "shutdown icon render failed"
+"$FORK_OUT/bin/hexciri-theme-set-splash-icon" a8cd76 "$_TMP_ICON" /nonexistent-default-logo.txt || die "shutdown icon render failed"
 python3 - "$_TMP_ICON" <<'PY' || die "shutdown icon is not a 456x72 PNG"
 import struct
 import sys

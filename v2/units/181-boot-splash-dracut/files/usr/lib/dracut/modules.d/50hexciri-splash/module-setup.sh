@@ -234,6 +234,13 @@ install() {
     if [[ -f /var/lib/hexciri/login/colors ]]; then
         inst_simple /var/lib/hexciri/login/colors /usr/lib/hexciri-splash/colors
     fi
+    # Custom screensaver wordmark published by hexciri-theme-set-splash-colors,
+    # falling back to /usr/share/hexciri/logo.txt.
+    if [[ -f /var/lib/hexciri/login/logo.txt ]]; then
+        inst_simple /var/lib/hexciri/login/logo.txt /usr/lib/hexciri-splash/logo.txt
+    elif [[ -f /usr/share/hexciri/logo.txt ]]; then
+        inst_simple /usr/share/hexciri/logo.txt /usr/lib/hexciri-splash/logo.txt
+    fi
 
     # The splash's own scripts and UI. The login screen shares the QML
     # (all but greeter.qml) and runs it from the real root.

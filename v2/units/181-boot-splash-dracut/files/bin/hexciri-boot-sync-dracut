@@ -38,7 +38,8 @@ compute_hash() {
     "$ROOT/usr/share/hexciri/default/splash/"* \
     "$ROOT/usr/share/hexciri/default/splash/ui/"* \
     "$ROOT/etc/dracut.conf.d/hexciri-splash.conf" \
-    "$ROOT/var/lib/hexciri/login/colors"; do
+    "$ROOT/var/lib/hexciri/login/colors" \
+    "$ROOT/var/lib/hexciri/login/logo.txt"; do
     [[ -f $pattern || -L $pattern ]] || continue
     case $pattern in
     *.pacnew | *.pacsave | *.pacorig) continue ;;
