@@ -110,6 +110,35 @@ done <<<"$foreign_info"
 record_foreign_pkg
 
 _ignore_pkgs="gcc14,gcc14-libs"
+# Also skip any foreign package that a [hexciri] repo package replaces, so
+# yay never tries to rebuild a legacy AUR package (e.g. maplemono-nf-unhinted
+# or maple-mono-nf) against the [hexciri] replacement.
+repo_replaced=()
+if hexciri_repo_pkgs=$(pacman -Slq hexciri 2>/dev/null) && [[ -n $hexciri_repo_pkgs ]]; then
+  mapfile -t _hexciri_replaces < <(
+    LC_ALL=C pacman -Si $hexciri_repo_pkgs 2>/dev/null |
+      awk -F: '/^Replaces[[:space:]]*:/ { sub(/^[^:]+:[[:space:]]*/, ""); gsub(/[[:space:]]+/, "\\n"); print }' |
+      grep -vxE 'None|' | sort -u || true
+  )
+  for _r in "${_hexciri_replaces[@]}"; do
+    if printf '%s\\n' "${eligible_explicit[@]}" | grep -qxF -- "$_r"; then
+      repo_replaced+=("$_r")
+    fi
+  done
+  # Filter replaced packages out of eligible_explicit as well so --pending
+  # doesn't advertise them as AUR updates.
+  if (( ${#repo_replaced[@]} > 0 )); then
+    _filtered_eligible=()
+    for _e in "${eligible_explicit[@]}"; do
+      if ! printf '%s\\n' "${repo_replaced[@]}" | grep -qxF -- "$_e"; then
+        _filtered_eligible+=("$_e")
+      fi
+    done
+    eligible_explicit=("${_filtered_eligible[@]}")
+    _ignore_pkgs+=",$(IFS=,; echo "${repo_replaced[*]}")"
+    [[ $mode == "pending" ]] || echo "Skipping AUR packages replaced by [hexciri]: ${repo_replaced[*]}"
+  fi
+fi
 if (( ${#skipped_repo[@]} > 0 )); then
   _ignore_pkgs+=",$(IFS=,; echo "${skipped_repo[*]}")"
   echo "Skipping non-AUR foreign packages: ${skipped_repo[*]}"

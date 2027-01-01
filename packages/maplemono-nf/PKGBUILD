@@ -8,14 +8,14 @@
 pkgname=maplemono-nf
 pkgdesc="Open source monospace font with round corner, ligatures and Nerd-Font (unhinted)"
 pkgver=8.0
-pkgrel=1
+pkgrel=2
 arch=('any')
 url="https://github.com/subframe7536/maple-font"
 license=('OFL-1.1')
 _upstream=subframe7536/maple-font
 _tag=v8.0
 _variant=MapleMono-NF-unhinted
-provides=('maplemono-nf-unhinted')
+provides=('maplemono-nf-unhinted' 'maple-mono-nf' 'maple-mono-nf-unhinted')
 conflicts=('maplemono-nf-unhinted' 'maple-mono-nf' 'maple-mono-nf-unhinted')
 replaces=('maplemono-nf-unhinted' 'maple-mono-nf' 'maple-mono-nf-unhinted')
 source=("${_variant}-${pkgver}.zip::https://github.com/${_upstream}/releases/download/${_tag}/${_variant}.zip")

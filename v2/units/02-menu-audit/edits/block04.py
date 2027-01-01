@@ -15,10 +15,19 @@ fork = Path(sys.argv[1])
 menu_path = fork / "default/hexciri/hexciri-menu.jsonc"
 menu_lines = menu_path.read_text(encoding="utf-8").splitlines()
 row_key = '"install.style.font.maple-nf"'
+# Use --ask=4 narrowly on maplemono-nf when replacing legacy AUR names
+# (maplemono-nf-unhinted / maple-mono-nf / maple-mono-nf-unhinted): plain
+# `pacman -S --needed --noconfirm` answers [y/N] with N and fails.
+maple_nf_action = (
+    "hexciri-launch-floating-terminal-with-presentation "
+    "'echo Installing Maple Mono NF...; "
+    "sudo pacman -S --needed --noconfirm --ask=4 maplemono-nf "
+    "&& sleep 2 && hexciri-font-set \"Maple Mono NF\"'"
+)
 new_row = (
     '  "install.style.font.maple-nf": '
     '{"icon":"\ue659","label":"Maple Mono NF",'
-    '"action":"hexciri-install-font \'Maple Mono NF\' maplemono-nf \'Maple Mono NF\'"},'
+    '"action":' + json.dumps(maple_nf_action, ensure_ascii=False) + '},'
 )
 
 if any(row_key in line for line in menu_lines):
@@ -43,7 +52,7 @@ raw = "\n".join(
 )
 raw = re.sub(r",(\s*[}\]])", r"\1", raw)
 parsed = json.loads(raw)
-if parsed.get("install.style.font.maple-nf", {}).get("action") != "hexciri-install-font 'Maple Mono NF' maplemono-nf 'Maple Mono NF'":
+if "maplemono-nf" not in parsed.get("install.style.font.maple-nf", {}).get("action", "") or "--ask=4" not in parsed.get("install.style.font.maple-nf", {}).get("action", ""):
     raise SystemExit("menu maple-nf row action failed round-trip check")
 
 i18n_path = fork / "default/i18n/en/menu.json"
