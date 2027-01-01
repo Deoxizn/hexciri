@@ -6266,10 +6266,10 @@ else
 fi
 # Synchronous build: the plugin's Service.qml would build in the
 # background on shell enable, but hexciri update must leave the binary
-# behind now, not "in a minute". git clones preserve exec bits, but
-# belt and braces: chmod + bash invoke, never direct exec.
+# behind now, not "in a minute". Invoke via bash instead of chmodding
+# tracked scripts inside the plugin git checkout (mode-only changes
+# block `hexciri plugin update` fast-forward).
 if [ -f "$SETTINGS_PLUGIN_DIR/plugin/install" ]; then
-  chmod +x "$SETTINGS_PLUGIN_DIR/plugin/install" "$SETTINGS_PLUGIN_DIR/plugin/uninstall" "$SETTINGS_PLUGIN_DIR/bin/build" "$SETTINGS_PLUGIN_DIR/bin/install" "$SETTINGS_PLUGIN_DIR/bin/test" 2>/dev/null || true
   if bash "$SETTINGS_PLUGIN_DIR/plugin/install" --quiet; then
     info "  settings installed: hexciri-settings $(hexciri-settings --version 2>/dev/null || echo present) (Super+Ctrl+S, launcher: Hexciri Settings)"
   else
