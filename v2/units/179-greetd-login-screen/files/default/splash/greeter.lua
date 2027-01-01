@@ -26,6 +26,11 @@ hl.config({
     enabled = false,
   },
 
+  -- The login screen only runs native Wayland Quickshell.
+  xwayland = {
+    enabled = false,
+  },
+
   -- No pointer, as at the boot splash, until it moves with the password field
   -- up, for the field's eye (ui/greeter.qml turns it on); it hides again once
   -- it rests or a key is typed.
@@ -51,6 +56,15 @@ hl.config({
 if hl.get_config("misc.startup_hold_layer") ~= nil then
   hl.config({ misc = { startup_hold_layer = "overlay:hexciri-splash" } })
 end
+
+-- Hyprland leaves the keyboard with the window of a monitor that is unplugged, so
+-- nothing typed arrives until the pointer moves. Moving it to where it is, once
+-- that window is gone, hands the keyboard to the one on the monitor left.
+hl.on("layer.closed", function()
+  hl.timer(function()
+    hl.dispatch(hl.dsp.cursor.move(hl.get_cursor_pos()))
+  end, { type = "oneshot", timeout = 1 })
+end)
 
 hl.on("hyprland.start", function()
   -- Force Wayland: the greeter is a Quickshell layer surface, never X11.
