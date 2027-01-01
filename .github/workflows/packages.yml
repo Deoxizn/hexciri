@@ -30,7 +30,7 @@ jobs:
     steps:
       - name: Install checkout tools
         run: |
-          pacman -Sy --noconfirm --needed git curl github-cli
+          pacman -Sy --noconfirm --needed git curl github-cli python
 
       - uses: actions/checkout@v4
         with:
