@@ -2778,6 +2778,12 @@ if [ "${SKIP_UPSTREAM:-0}" = "0" ] && [ -n "${UP_FP:-}" ] && [ -n "${FORK_CACHE_
     warn "Upstream fork cache copy failed or incomplete, dropping the partial cache (next run full re-forks instead of trusting it)"
     rm -rf "$FORK_CACHE_DIR/upstream-out" "$FORK_CACHE_DIR/upstream-fingerprint"
   fi
+else
+  # Never inherit a stale fork-changed list from a previous pass (e.g. a
+  # patch-105 re-exec where Pass 1 saved upstream-out and Pass 2 hits the
+  # upstream cache). Without a fresh diff, apply.sh must not rebase.
+  HEXCIRI_FORK_CHANGED=""
+  export HEXCIRI_FORK_CHANGED
 fi
 # Emergency-mode guard, 2026-11-24: fail fast if the fork lost
 # bootstrap.lua, before patches run and before placement wipes the
@@ -2860,30 +2866,15 @@ else
   die "v2/units/apply.sh missing from the installer tree ($INSTALLER_DIR/units), cannot apply fork patches"
 fi
 
-# Patch 105: re-exec after the patch phase (installer self-patch race).
-# Patches rewrite v2/install.sh; they now write atomically (temp file +
-# os.replace), so the running bash keeps reading the OLD inode without
-# crashing -- but it would then run the PRE-patch code for the rest of
-# this invocation and the placement step would not run. Re-exec the new
-# install.sh exactly once so the rest of the run uses the patched code.
-# Guarded by HEXCIRI_INSTALL_REEXECED (exported, so the exec'd process
-# inherits it); only fires when install.sh actually changed, so runs
-# where patches touch only the fork tree pay no double-run cost. "$@" /
-# cwd / env are preserved by exec. The target is checked first because
-# a failed exec exits the shell at once (the || die branch never runs),
-# so the check is what makes a failure loud instead of silent.
-# (2026-12-01 laptop update + 2026-12-03 fresh bootstrap both died at
-# the menu-jsonc heredoc, install.sh line 3288, same token.)
-if [ -z "${HEXCIRI_INSTALL_REEXECED:-}" ] && [ "$(sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null | cut -d' ' -f1)" != "$_INSTALL_SH_SHA_BEFORE_PATCHES" ]; then
-  info "install.sh changed under the patch phase, re-execing the patched installer (once)"
-  [ -f "$INSTALLER_DIR/install.sh" ] || die "re-exec target $INSTALLER_DIR/install.sh missing, refusing to continue on the stale pre-patch copy"
-  exec env HEXCIRI_INSTALL_REEXECED=1 bash "$INSTALLER_DIR/install.sh" "$@"
-fi
-
-# Save the fully patched fork for the next re-run (fork cache,
-# 2026-11-24). Only when patches actually ran (SKIP_PATCHES=0) and
-# the fingerprints were computed (a real install, not sim7, which
-# sources only the fork block and has no PATCH_FP).
+# Save the fully patched fork BEFORE the patch-105 re-exec (2027-01-01 FW13
+# fix: 63ceabd -> 5ba4cce jump died with "staged etc/sudoers.d/hexciri-login
+# missing"). Re-execing before saving left FORK_CACHE_DIR/fork-out at the OLD
+# tree while unit-state already recorded the NEW units (including 233) and
+# HEXCIRI_FORK_CHANGED stayed exported into Pass 2. Pass 2 then rebased against
+# the stale fork-out, skipped unit 233 as "unchanged", and restored the old
+# tree without 233's files. Saving first lets Pass 2 hit SKIP_PATCHES=1 and
+# reuse this exact patched tree; unsetting HEXCIRI_FORK_CHANGED guarantees a
+# failed cache save falls back to a full replay instead of a stale rebase.
 if [ "${SKIP_PATCHES:-0}" = "0" ] && [ -n "${PATCH_FP:-}" ] && [ -n "${FORK_CACHE_DIR:-}" ]; then
   mkdir -p "$FORK_CACHE_DIR"
   rm -rf "$FORK_CACHE_DIR/fork-out"
@@ -2902,6 +2893,26 @@ if [ "${SKIP_PATCHES:-0}" = "0" ] && [ -n "${PATCH_FP:-}" ] && [ -n "${FORK_CACH
     warn "Fork cache copy failed or incomplete, dropping the partial cache and its fingerprint (next run re-applies patches instead of trusting it)"
     rm -rf "$FORK_CACHE_DIR/fork-out" "$FORK_CACHE_DIR/patch-fingerprint" "$FORK_CACHE_DIR/fork-fingerprint"
   fi
+fi
+
+# Patch 105: re-exec after the patch phase (installer self-patch race).
+# Patches rewrite v2/install.sh; they now write atomically (temp file +
+# os.replace), so the running bash keeps reading the OLD inode without
+# crashing -- but it would then run the PRE-patch code for the rest of
+# this invocation and the placement step would not run. Re-exec the new
+# install.sh exactly once so the rest of the run uses the patched code.
+# Guarded by HEXCIRI_INSTALL_REEXECED (exported, so the exec'd process
+# inherits it); only fires when install.sh actually changed, so runs
+# where patches touch only the fork tree pay no double-run cost. "$@" /
+# cwd / env are preserved by exec. The target is checked first because
+# a failed exec exits the shell at once (the || die branch never runs),
+# so the check is what makes a failure loud instead of silent.
+# (2026-12-01 laptop update + 2026-12-03 fresh bootstrap both died at
+# the menu-jsonc heredoc, install.sh line 3288, same token.)
+if [ -z "${HEXCIRI_INSTALL_REEXECED:-}" ] && [ "$(sha256sum "$INSTALLER_DIR/install.sh" 2>/dev/null | cut -d' ' -f1)" != "$_INSTALL_SH_SHA_BEFORE_PATCHES" ]; then
+  info "install.sh changed under the patch phase, re-execing the patched installer (once)"
+  [ -f "$INSTALLER_DIR/install.sh" ] || die "re-exec target $INSTALLER_DIR/install.sh missing, refusing to continue on the stale pre-patch copy"
+  exec env -u HEXCIRI_FORK_CHANGED HEXCIRI_INSTALL_REEXECED=1 bash "$INSTALLER_DIR/install.sh" "$@"
 fi
 
 else
