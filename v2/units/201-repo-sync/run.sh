@@ -29,6 +29,18 @@ for _b in "$UNIT_DIR"/edits/block*.py; do
   rm -f "$_PY_OUT"
 done
 unset _b
+bash -n "$INSTALLER_DIR/install.sh" || unit_die "$UNIT_ID" "install.sh fails bash -n after unit 201 edits"
+[ ! -e "$FORK_OUT/shell/plugins/panels/vm" ] || unit_die "$UNIT_ID" "VM panel survived cleanup"
+for _vm_bin in hexciri-vm hexciri-windows-vm hexciri-hw-vm; do
+  [ ! -e "$FORK_OUT/bin/$_vm_bin" ] || unit_die "$UNIT_ID" "VM bin survived cleanup: $_vm_bin"
+done
+unset _vm_bin
+if grep -RInE 'panels/vm|hexciri-vm(\b|$)|hexciri-windows-vm|windowsVm|omamox|ownerSetup\.tip\.windows|manual:28-windows-vm\.md' \
+  "$FORK_OUT" 2>/dev/null | grep -v '/__pycache__/' | grep -q .; then
+  unit_die "$UNIT_ID" "VM panel/bins/i18n/menu references remain"
+fi
+grep -qF '2027-01-02: remove stale VM panel/CLI leftovers on late machines' "$INSTALLER_DIR/install.sh" \
+  || unit_die "$UNIT_ID" "late-machine VM cleanup step missing from install.sh"
 # block00.py edits $INSTALLER_DIR/hexciri-update-hexciri (the repo
 # wrapper). Unit 08 already copied that file into FORK_OUT/bin/
 # earlier in MANIFEST order, so re-copy the edited file or the fork
