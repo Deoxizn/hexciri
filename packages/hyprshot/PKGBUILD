@@ -11,13 +11,23 @@ url="https://github.com/Gustash/hyprshot"
 license=('GPL-3.0-or-later')
 _upstream=Gustash/hyprshot
 _commit=f95068db7765b85a2bbae0f083e29074d7bee027
-pkgver=1.3.0.g${_commit:0:7}
+_version=1.3.0
+pkgver=$_version
 depends=('grim' 'slurp' 'wl-clipboard' 'jq' 'libnotify' 'hyprpicker')
 makedepends=('git')
 conflicts=()
 options=('!debug' '!strip')
 source=("$pkgname::git+https://github.com/${_upstream}.git#commit=$_commit")
 sha256sums=('SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  if git describe --tags --long >/dev/null 2>&1; then
+    git describe --tags --long --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+  else
+    printf '%s.r%s.g%s\n' "$_version" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+  fi
+}
 
 package() {
   install -Dm755 "$srcdir/$pkgname/hyprshot" "$pkgdir/usr/bin/hyprshot"

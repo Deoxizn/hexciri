@@ -5,13 +5,14 @@
 
 pkgname=hyprsm
 pkgdesc="A system monitor app written in Hyprtoolkit"
-pkgrel=2
+pkgrel=1
 arch=('x86_64')
 url="https://github.com/hyprwm/hyprsm"
 license=('BSD-3-Clause')
 _upstream=hyprwm/hyprsm
 _commit=2d4a29c23230f588e1add8eb4aa5b0ece7be8501
-pkgver=0.1.0.g${_commit:0:7}
+_version=0.1.0
+pkgver=$_version
 depends=('hyprtoolkit>=0.8.0.g' 'hyprgraphics' 'hyprutils' 'aquamarine' 'cairo' 'glib2' 'libdrm' 'libglvnd' 'libxkbcommon' 'pango' 'pixman' 'libgcc' 'libstdc++' 'glibc')
 makedepends=('cmake' 'git' 'pkgconf')
 conflicts=('hyprgraphics8')
@@ -19,6 +20,15 @@ replaces=('hyprgraphics8')
 options=('!debug' '!strip')
 source=("$pkgname::git+https://github.com/${_upstream}.git#commit=$_commit")
 sha256sums=('SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  if git describe --tags --long >/dev/null 2>&1; then
+    git describe --tags --long --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+  else
+    printf '%s.r%s.g%s\n' "$_version" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+  fi
+}
 
 build() {
   cmake -S "$pkgname" -B build \

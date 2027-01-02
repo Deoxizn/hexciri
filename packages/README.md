@@ -13,8 +13,10 @@ pacman repository by `.github/workflows/packages.yml`.
 | `hwe` | `Deoxizn/hwe` | Hexciri wallpaper engine daemon, renderer, and lock feed |
 
 Current commit pins live in `_commit=` in each git-sourced `PKGBUILD` (updated
-from upstream `main`); `maplemono-nf` tracks `_tag=` from GitHub
-`releases/latest`.
+from upstream `main`); their `pkgver()` derives `<tag>.r<count>.g<hash>` (or
+`<base>.r<count>.g<hash>` for untagged upstreams) from the checked-out commit,
+so pacman sees a monotonic upgrade when upstream moves even if the abbreviated
+hash sorts lower. `maplemono-nf` tracks `_tag=` from GitHub `releases/latest`.
 
 ## Repository
 

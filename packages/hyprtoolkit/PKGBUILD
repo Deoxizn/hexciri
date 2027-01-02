@@ -7,13 +7,14 @@
 
 pkgname=hyprtoolkit
 pkgdesc="A modern C++ Wayland-native GUI toolkit, pinned Hexciri build"
-pkgrel=3
+pkgrel=1
 arch=('x86_64')
 url="https://github.com/hyprwm/hyprtoolkit"
 license=('BSD-3-Clause')
 _upstream=hyprwm/hyprtoolkit
 _commit=e1d712722070fcbb1e926625c816e88032160814
-pkgver=0.9.0.g${_commit:0:7}
+_version=0.9.0
+pkgver=$_version
 depends=('libgcc' 'libstdc++' 'abseil-cpp' 'aquamarine' 'cairo' 'glib2' 'glibc' 'hyprgraphics' 'hyprlang' 'hyprutils' 'iniparser' 'libdrm' 'libglvnd' 'libxkbcommon' 'mesa' 'pango' 'pixman' 'wayland')
 makedepends=('cmake' 'git' 'pkgconf' 'hyprwayland-scanner')
 provides=('libhyprtoolkit.so=9-64')
@@ -22,6 +23,15 @@ replaces=('hyprgraphics8')
 options=('!debug' '!strip')
 source=("$pkgname::git+https://github.com/${_upstream}.git#commit=$_commit")
 sha256sums=('SKIP')
+
+pkgver() {
+  cd "$pkgname"
+  if git describe --tags --long >/dev/null 2>&1; then
+    git describe --tags --long --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+  else
+    printf '%s.r%s.g%s\n' "$_version" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+  fi
+}
 
 prepare() {
   cd "$pkgname"

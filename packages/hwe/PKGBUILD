@@ -13,8 +13,9 @@ arch=('x86_64')
 url="https://github.com/Deoxizn/hwe"
 license=('MIT')
 _upstream=Deoxizn/hwe
-_commit=92c9d82fd3a4680c946b402a6441c85c245d9322
-pkgver=0.2.21.hwe.1.g${_commit:0:7}
+_commit=e5f921ba818b1aa000c4ca2a416d7a2163eeedfc
+_version=0.2.21.hwe.1
+pkgver=$_version
 depends=('glibc' 'libgcc' 'libstdc++' 'wayland' 'libglvnd' 'libepoxy' 'mpv' 'ffmpeg'
          'systemd-libs' 'systemd' 'util-linux' 'qt6-base' 'qt6-declarative' 'socat')
 makedepends=('meson' 'ninja' 'cmake' 'gcc' 'pkgconf' 'git' 'wayland-protocols')
@@ -24,6 +25,15 @@ source=("$pkgname::git+https://github.com/${_upstream}.git#commit=$_commit"
         'hwe-migrate-users')
 sha256sums=('SKIP'
             'c29a5c4d9f5d5ac0cac8010316f170699aa24396bb6c96945bc1998e4ea4768e')
+
+pkgver() {
+  cd "$pkgname"
+  if git describe --tags --long >/dev/null 2>&1; then
+    git describe --tags --long --abbrev=7 | sed 's/^v//;s/\([^-]*-g\)/r\1/;s/-/./g'
+  else
+    printf '%s.r%s.g%s\n' "$_version" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+  fi
+}
 
 build() {
   cd "$srcdir/$pkgname"
